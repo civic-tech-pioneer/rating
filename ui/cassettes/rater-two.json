@@ -1,7 +1,7 @@
 {
   "space": "rating-demo",
   "identity": "local/rating",
-  "role": "rater-two",
+  "role": "demo-rater-two",
   "profile": "rating-demo-rater-b",
   "subject": {
     "kind": "local/rating#rating.todo",

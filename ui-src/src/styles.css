@@ -31,3 +31,10 @@ th { white-space: nowrap; }
 .score { font-size: 1.3rem; font-weight: 700; }
 small { color: var(--kit-muted); }
 @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+.dots { position: relative; height: 18px; margin: 8px 4px; border-top: 1px solid currentColor; }
+.dot { position: absolute; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: #255ed0; border: 1px solid white; }
+.dot.agent { background: #df7230; }
+.dot.assessment { border: 2px solid #222; }
+.quadrants { display: block; width: min(100%, 480px); height: auto; }
+.quadrant-point { fill: #255ed0; transition: transform 250ms ease; }
+.camps { display: flex; gap: 1rem; }

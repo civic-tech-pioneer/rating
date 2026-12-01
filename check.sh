@@ -21,7 +21,10 @@ if [ -f wit/world.wit ]; then
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
   step watane-dev doctor --json
   step watane-dev test --json
+  step watane-dev test --dir tests/consumer --json
   step python3 tests/role_flow.py  # slow: only a live provider and P12 session prove distinct verified voices.
+  step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
+  step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
 fi
 if [ -f ui-src/package.json ]; then
   if [ -f ../attitudes/scripts/copy-ui-kit.py ]; then

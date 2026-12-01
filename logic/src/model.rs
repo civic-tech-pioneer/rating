@@ -137,10 +137,14 @@ pub fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), Str
 
 pub fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
     let (subject, frame) = scale_frame(scale)?;
-    if text(&frame, "creator")? != creator() {
+    if !may_edit(&frame, &creator()) {
         return Err("creator_only".into());
     }
     Ok((subject, frame))
+}
+
+pub fn may_edit(frame: &Value, caller: &str) -> bool {
+    frame["creator"].as_str() == Some(caller)
 }
 
 pub fn dimension_value(dim: &api::Dimension) -> Value {
@@ -185,4 +189,16 @@ pub fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>, Strin
     }
     result.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creator_guard_uses_exact_identity() {
+        let frame = json!({"creator":"page"});
+        assert!(may_edit(&frame, "page"));
+        assert!(!may_edit(&frame, "local/other"));
+    }
 }

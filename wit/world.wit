@@ -21,12 +21,13 @@ interface api {
   open-scale: func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
   get: func(scale: string) -> result<scale-view, string>;
   set-frame: func(scale: string, frame: frame) -> result<_, string>;
+  archive: func(scale: string, on: bool) -> result<_, string>;
   set-dim: func(scale: string, dimension: dimension) -> result<string, string>;
   add: func(scale: string, subjects: list<string>) -> result<_, string>;
   allow-kind: func(scale: string, kind: string) -> result<_, string>;
   create: func(scale: string, title: string, body: string, link: option<string>) -> result<string, string>;
   remove: func(scale: string, subjects: list<string>) -> result<_, string>;
-  rate: func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, draft: bool, source: string) -> result<string, string>;
+  rate: func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, draft: bool, source: option<string>) -> result<string, string>;
   retract: func(scale: string, subject: string, dimension: string) -> result<_, string>;
   override: func(scale: string, subject: string, milli: option<u32>) -> result<_, string>;
   scores: func(scale: string, lens: lens) -> result<list<score-row>, string>;

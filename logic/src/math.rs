@@ -163,4 +163,35 @@ mod tests {
         assert!(!cell(&[5000, 7000]).split);
         assert_eq!(cell(&[]).mean, None);
     }
+
+    #[test]
+    fn scores_at_one_weighted_values_and_missing_cost() {
+        let dims = vec![
+            DimensionScore {
+                id: "v1".into(),
+                direction: Direction::Value,
+                weight: 1000,
+                ratings: vec![3000],
+            },
+            DimensionScore {
+                id: "v2".into(),
+                direction: Direction::Value,
+                weight: 3000,
+                ratings: vec![7000],
+            },
+            DimensionScore {
+                id: "c".into(),
+                direction: Direction::Cost,
+                weight: 1000,
+                ratings: vec![],
+            },
+        ];
+        let missing = score(&dims);
+        assert_eq!(missing.value, Some(6.0));
+        assert_eq!(missing.score, None);
+        assert_eq!(missing.missing, ["cost"]);
+        let mut complete = dims;
+        complete[2].ratings.push(2000);
+        assert_eq!(score(&complete).score, Some(3.0));
+    }
 }

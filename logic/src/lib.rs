@@ -96,6 +96,29 @@ fn frame_of(scale: &str) -> Result<(attitudes::SubjectRecord, Value, api::Frame)
     Ok((subject, value, frame))
 }
 
+fn write_dimension(scale: &str, space: &str, dimension: api::Dimension) -> Result<String, String> {
+    if dimension.name.trim().is_empty() || dimension.weight == 0 {
+        return Err("invalid_dimension".into());
+    }
+    let id = if dimension.id.is_empty() {
+        model::subject(
+            space,
+            model::DIMENSION,
+            &dimension.name,
+            &dimension.description,
+            vec![scale.into()],
+        )?
+    } else {
+        let existing = model::ensure_kind(&dimension.id, model::DIMENSION)?;
+        if existing.refs.first().is_none_or(|id| id != scale) {
+            return Err("dimension_missing".into());
+        }
+        dimension.id.clone()
+    };
+    model::write(space, &id, model::DIM, &model::dimension_value(&dimension))?;
+    Ok(id)
+}
+
 fn entries(scale: &str, space: &str) -> Result<Vec<api::Entry>, String> {
     let mut found = Vec::new();
     for inclusion in model::current(space, model::INCLUDE)? {
@@ -107,7 +130,15 @@ fn entries(scale: &str, space: &str) -> Result<Vec<api::Entry>, String> {
             continue;
         }
         let subject_id = entry.refs.get(1).ok_or("invalid_entry")?;
-        let subject = model::get(subject_id)?;
+        let subject = model::get(subject_id).unwrap_or_else(|_| attitudes::SubjectRecord {
+            id: subject_id.clone(),
+            space: entry.space.clone(),
+            kind: "unavailable".into(),
+            title: entry.title.clone(),
+            body: String::new(),
+            refs: Vec::new(),
+            origin: entry.origin.clone(),
+        });
         let link = subject
             .body
             .lines()
@@ -243,24 +274,156 @@ fn accepted(
     agg_lens.weight(&input).is_some()
 }
 
-fn cell_records(
-    space: &str,
-    entry: &str,
-    dimension: &str,
-) -> Result<Vec<attitudes::Attitude>, String> {
-    let mut by_voice = std::collections::BTreeMap::<String, attitudes::Attitude>::new();
+type CellRecords = std::collections::BTreeMap<(String, String), Vec<attitudes::Attitude>>;
+
+fn all_cell_records(space: &str) -> Result<CellRecords, String> {
+    let mut subjects = std::collections::BTreeMap::new();
+    let mut cells = std::collections::BTreeMap::<
+        (String, String),
+        std::collections::BTreeMap<String, attitudes::Attitude>,
+    >::new();
     for attitude in model::current(space, model::SCORE)? {
-        let subject = model::get(&attitude.subject)?;
+        let subject = if let Some(subject) = subjects.get(&attitude.subject) {
+            subject
+        } else {
+            subjects.insert(attitude.subject.clone(), model::get(&attitude.subject)?);
+            &subjects[&attitude.subject]
+        };
         if matches!(subject.kind.as_str(), model::CELL | model::TODO)
-            && subject.refs == [entry, dimension]
+            && let [entry, dimension] = subject.refs.as_slice()
         {
-            let key = attitude.voice.clone();
-            if by_voice.get(&key).is_none_or(|old| attitude.seq > old.seq) {
-                by_voice.insert(key, attitude);
+            let by_voice = cells.entry((entry.clone(), dimension.clone())).or_default();
+            if by_voice
+                .get(&attitude.voice)
+                .is_none_or(|old| attitude.seq > old.seq)
+            {
+                by_voice.insert(attitude.voice.clone(), attitude);
             }
         }
     }
-    Ok(by_voice.into_values().collect())
+    Ok(cells
+        .into_iter()
+        .map(|(key, records)| (key, records.into_values().collect()))
+        .collect())
+}
+
+fn cell_records<'a>(
+    records: &'a CellRecords,
+    entry: &str,
+    dimension: &str,
+) -> &'a [attitudes::Attitude] {
+    records
+        .get(&(entry.to_string(), dimension.to_string()))
+        .map_or(&[], Vec::as_slice)
+}
+
+fn cells_from_records(
+    entries: &[api::Entry],
+    dimensions: &[api::Dimension],
+    frame: &Value,
+    scale: &str,
+    all_records: &CellRecords,
+    lens: api::Lens,
+) -> Vec<api::CellRow> {
+    let mut rows = Vec::new();
+    for entry in entries {
+        let entry_id = &entry.id;
+        for dimension in dimensions.iter().filter(|dim| !dim.dropped) {
+            let records = cell_records(all_records, entry_id, &dimension.id);
+            let selected: Vec<&attitudes::Attitude> = records
+                .iter()
+                .filter(|item| accepted(item, lens, frame, scale, &dimension.id))
+                .collect();
+            let values: Vec<u32> = selected
+                .iter()
+                .filter_map(|item| parse_rating(&item.value))
+                .collect();
+            let stat = math::cell(&values);
+            let people: Vec<u32> = records
+                .iter()
+                .filter(|item| {
+                    item.voice == "self"
+                        && accepted(
+                            item,
+                            api::Lens {
+                                population: api::Population::People,
+                                basis: lens.basis,
+                            },
+                            frame,
+                            scale,
+                            &dimension.id,
+                        )
+                })
+                .filter_map(|item| parse_rating(&item.value))
+                .collect();
+            let agents: Vec<u32> = records
+                .iter()
+                .filter(|item| {
+                    item.voice != "self"
+                        && accepted(
+                            item,
+                            api::Lens {
+                                population: api::Population::Agents,
+                                basis: lens.basis,
+                            },
+                            frame,
+                            scale,
+                            &dimension.id,
+                        )
+                })
+                .filter_map(|item| parse_rating(&item.value))
+                .collect();
+            let divergence = math::cell(&people)
+                .mean
+                .zip(math::cell(&agents).mean)
+                .is_some_and(|(person, agent)| (person - agent).abs() >= 2.0);
+            rows.push(api::CellRow {
+                subject: entry.subject.clone(),
+                dimension: dimension.id.clone(),
+                count: stat.count as u32,
+                mean: stat.mean,
+                spread: stat.spread,
+                split: stat.split,
+                divergence,
+                ratings: selected.into_iter().map(rating_history).collect(),
+            });
+        }
+    }
+    rows
+}
+
+fn compare_score_rows(
+    a: &api::ScoreRow,
+    b: &api::ScoreRow,
+    counts: &std::collections::BTreeMap<String, u32>,
+    hidden_agent_scores: &std::collections::BTreeMap<String, Option<f64>>,
+) -> std::cmp::Ordering {
+    let effective = |row: &api::ScoreRow| {
+        row.override_value
+            .map(|n| f64::from(n) / 1000.0)
+            .or(row.score)
+    };
+    match (effective(a), effective(b)) {
+        (Some(left), Some(right)) => right
+            .total_cmp(&left)
+            .then(counts.get(&b.subject).cmp(&counts.get(&a.subject)))
+            .then(a.subject.cmp(&b.subject)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => {
+            let left = hidden_agent_scores
+                .get(&a.subject)
+                .copied()
+                .flatten()
+                .unwrap_or(-1.0);
+            let right = hidden_agent_scores
+                .get(&b.subject)
+                .copied()
+                .flatten()
+                .unwrap_or(-1.0);
+            right.total_cmp(&left).then(a.subject.cmp(&b.subject))
+        }
+    }
 }
 
 fn ensure_role_item(
@@ -269,6 +432,7 @@ fn ensure_role_item(
     subject: String,
     dimension: String,
 ) -> Result<(String, String, String), String> {
+    model::ensure_creator(&scale)?;
     let view = <Mod as api::Guest>::get(scale.clone())?;
     let entry = view
         .entries
@@ -324,6 +488,7 @@ fn ensure_role_item(
 impl api::Guest for Mod {
     fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         let mut rows = Vec::new();
+        let all_records = all_cell_records(&space)?;
         for item in model::current(&space, model::FRAME)? {
             let value = model::decode(&item.value)?;
             let frame = model::read_frame(&value)?;
@@ -331,13 +496,18 @@ impl api::Guest for Mod {
                 continue;
             }
             let entries = entries(&item.subject, &space)?;
-            let cells = Self::cells(
-                item.subject.clone(),
+            let dimensions = model::dimensions(&item.subject, &space)?;
+            let cells = cells_from_records(
+                &entries,
+                &dimensions,
+                &value,
+                &item.subject,
+                &all_records,
                 api::Lens {
                     population: api::Population::Both,
                     basis: api::BasisFilter::Both,
                 },
-            )?;
+            );
             rows.push(api::ScaleRow {
                 id: item.subject,
                 frame,
@@ -394,11 +564,11 @@ impl api::Guest for Mod {
                     weight: 1000,
                     dropped: false,
                 };
-                Self::set_dim(id.clone(), dim)?;
+                write_dimension(&id, &space, dim)?;
             }
         }
         for dimension in dimensions {
-            Self::set_dim(id.clone(), dimension)?;
+            write_dimension(&id, &space, dimension)?;
         }
         changed(&id);
         Ok(id)
@@ -439,32 +609,19 @@ impl api::Guest for Mod {
         changed(&scale);
         Ok(())
     }
+    fn archive(scale: String, on: bool) -> Result<(), String> {
+        let (subject, mut frame) = model::ensure_creator(&scale)?;
+        if frame["archived"] == on {
+            return Ok(());
+        }
+        frame["archived"] = json!(on);
+        model::write(&subject.space, &scale, model::FRAME, &frame)?;
+        changed(&scale);
+        Ok(())
+    }
     fn set_dim(scale: String, dimension: api::Dimension) -> Result<String, String> {
         let (subject, _) = model::ensure_creator(&scale)?;
-        if dimension.name.trim().is_empty() || dimension.weight == 0 {
-            return Err("invalid_dimension".into());
-        }
-        let id = if dimension.id.is_empty() {
-            model::subject(
-                &subject.space,
-                model::DIMENSION,
-                &dimension.name,
-                &dimension.description,
-                vec![scale.clone()],
-            )?
-        } else {
-            let existing = model::ensure_kind(&dimension.id, model::DIMENSION)?;
-            if existing.refs.first() != Some(&scale) {
-                return Err("dimension_missing".into());
-            }
-            dimension.id.clone()
-        };
-        model::write(
-            &subject.space,
-            &id,
-            model::DIM,
-            &model::dimension_value(&dimension),
-        )?;
+        let id = write_dimension(&scale, &subject.space, dimension)?;
         changed(&scale);
         Ok(id)
     }
@@ -481,13 +638,25 @@ impl api::Guest for Mod {
             if matching_entry(&scale, &subject, &scale_record.space).is_ok() {
                 continue;
             }
-            let entry = model::subject(
-                &scale_record.space,
-                model::ENTRY,
-                &target.title,
-                "",
-                vec![scale.clone(), subject],
-            )?;
+            let mut previous = None;
+            for inclusion in model::current(&scale_record.space, model::INCLUDE)? {
+                let entry = model::ensure_kind(&inclusion.subject, model::ENTRY)?;
+                if entry.refs == [scale.clone(), subject.clone()] {
+                    previous = Some(entry.id);
+                    break;
+                }
+            }
+            let entry = if let Some(id) = previous {
+                id
+            } else {
+                model::subject(
+                    &scale_record.space,
+                    model::ENTRY,
+                    &target.title,
+                    "",
+                    vec![scale.clone(), subject],
+                )?
+            };
             model::write(
                 &scale_record.space,
                 &entry,
@@ -568,10 +737,10 @@ impl api::Guest for Mod {
         value: api::RatingValue,
         basis: String,
         draft: bool,
-        source: String,
+        source: Option<String>,
     ) -> Result<String, String> {
-        if caller::identity() == "page" && !draft {
-            return Err("person_requires_draft".into());
+        if !draft && caller::identity() != "local/rating" {
+            return Err("caller_requires_draft".into());
         }
         let (record, _, _) = frame_of(&scale)?;
         let entry = matching_entry(&scale, &subject, &record.space)?;
@@ -599,7 +768,9 @@ impl api::Guest for Mod {
                 vec![entry.id, dimension],
             )?,
         };
-        let provenance = attitudes::SourceProvenance { source };
+        let provenance = attitudes::SourceProvenance {
+            source: source.unwrap_or_else(|| "rating".into()),
+        };
         let result = if draft {
             attitudes::draft(
                 &record.space,
@@ -628,6 +799,9 @@ impl api::Guest for Mod {
         if caller::identity() == "page" {
             return Err("use_attitudes_page".into());
         }
+        if caller::identity() != "local/rating" {
+            return Err("caller_voice_not_supported".into());
+        }
         let (record, _, _) = frame_of(&scale)?;
         let entry = matching_entry(&scale, &subject, &record.space)?;
         let cell = cell_subject(&record.space, &entry.id, &dimension)?.ok_or("cell_missing")?;
@@ -652,7 +826,16 @@ impl api::Guest for Mod {
     }
     fn scores(scale: String, lens: api::Lens) -> Result<Vec<api::ScoreRow>, String> {
         let view = Self::get(scale.clone())?;
-        let cells = Self::cells(scale.clone(), lens)?;
+        let (_, frame) = model::scale_frame(&scale)?;
+        let all_records = all_cell_records(&view.space)?;
+        let cells = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &frame,
+            &scale,
+            &all_records,
+            lens,
+        );
         let mut rows = Vec::new();
         for entry in &view.entries {
             let mut dims = Vec::new();
@@ -772,42 +955,58 @@ impl api::Guest for Mod {
             });
         }
         let hidden_agent_scores = if lens.population == api::Population::People {
-            Self::scores(
-                scale.clone(),
+            let agent_cells = cells_from_records(
+                &view.entries,
+                &view.dimensions,
+                &frame,
+                &scale,
+                &all_records,
                 api::Lens {
                     population: api::Population::Agents,
                     basis: lens.basis,
                 },
-            )?
-            .into_iter()
-            .map(|row| (row.subject, row.score))
-            .collect::<std::collections::BTreeMap<_, _>>()
+            );
+            view.entries
+                .iter()
+                .map(|entry| {
+                    let dims = view
+                        .dimensions
+                        .iter()
+                        .filter(|dim| !dim.dropped)
+                        .map(|dim| math::DimensionScore {
+                            id: dim.id.clone(),
+                            direction: match dim.direction {
+                                api::Direction::Value => math::Direction::Value,
+                                api::Direction::Factor => math::Direction::Factor,
+                                api::Direction::Cost => math::Direction::Cost,
+                            },
+                            weight: dim.weight,
+                            ratings: agent_cells
+                                .iter()
+                                .find(|row| row.subject == entry.subject && row.dimension == dim.id)
+                                .map(|row| {
+                                    row.ratings
+                                        .iter()
+                                        .filter_map(|rating| rating.value)
+                                        .collect()
+                                })
+                                .unwrap_or_default(),
+                        })
+                        .collect::<Vec<_>>();
+                    (entry.subject.clone(), math::score(&dims).score)
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
         } else {
             std::collections::BTreeMap::new()
         };
-        let rating_count = |subject: &str| {
-            cells
-                .iter()
-                .filter(|cell| cell.subject == subject)
-                .map(|cell| cell.count)
-                .sum::<u32>()
-        };
-        rows.sort_by(|a, b| {
-            let a_score = a.override_value.map(|n| f64::from(n) / 1000.0).or(a.score);
-            let b_score = b.override_value.map(|n| f64::from(n) / 1000.0).or(b.score);
-            b_score
-                .partial_cmp(&a_score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then(rating_count(&b.subject).cmp(&rating_count(&a.subject)))
-                .then_with(|| {
-                    let a_agent = hidden_agent_scores.get(&a.subject).copied().flatten();
-                    let b_agent = hidden_agent_scores.get(&b.subject).copied().flatten();
-                    b_agent
-                        .partial_cmp(&a_agent)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .then(a.subject.cmp(&b.subject))
-        });
+        let counts = cells.iter().fold(
+            std::collections::BTreeMap::<String, u32>::new(),
+            |mut acc, cell| {
+                *acc.entry(cell.subject.clone()).or_default() += cell.count;
+                acc
+            },
+        );
+        rows.sort_by(|a, b| compare_score_rows(a, b, &counts, &hidden_agent_scores));
         for (index, row) in rows.iter_mut().enumerate() {
             if row.score.is_some() || row.override_value.is_some() {
                 row.place = Some((index + 1) as u32);
@@ -818,71 +1017,15 @@ impl api::Guest for Mod {
     fn cells(scale: String, lens: api::Lens) -> Result<Vec<api::CellRow>, String> {
         let view = Self::get(scale.clone())?;
         let (_, frame) = model::scale_frame(&scale)?;
-        let mut rows = Vec::new();
-        for entry in &view.entries {
-            let entry_id = &entry.id;
-            for dimension in view.dimensions.iter().filter(|dim| !dim.dropped) {
-                let records = cell_records(&view.space, entry_id, &dimension.id)?;
-                let selected: Vec<&attitudes::Attitude> = records
-                    .iter()
-                    .filter(|item| accepted(item, lens, &frame, &scale, &dimension.id))
-                    .collect();
-                let values: Vec<u32> = selected
-                    .iter()
-                    .filter_map(|item| parse_rating(&item.value))
-                    .collect();
-                let stat = math::cell(&values);
-                let people: Vec<u32> = records
-                    .iter()
-                    .filter(|item| {
-                        item.voice == "self"
-                            && accepted(
-                                item,
-                                api::Lens {
-                                    population: api::Population::People,
-                                    basis: lens.basis,
-                                },
-                                &frame,
-                                &scale,
-                                &dimension.id,
-                            )
-                    })
-                    .filter_map(|item| parse_rating(&item.value))
-                    .collect();
-                let agents: Vec<u32> = records
-                    .iter()
-                    .filter(|item| {
-                        item.voice != "self"
-                            && accepted(
-                                item,
-                                api::Lens {
-                                    population: api::Population::Agents,
-                                    basis: lens.basis,
-                                },
-                                &frame,
-                                &scale,
-                                &dimension.id,
-                            )
-                    })
-                    .filter_map(|item| parse_rating(&item.value))
-                    .collect();
-                let divergence = math::cell(&people)
-                    .mean
-                    .zip(math::cell(&agents).mean)
-                    .is_some_and(|(person, agent)| (person - agent).abs() >= 2.0);
-                rows.push(api::CellRow {
-                    subject: entry.subject.clone(),
-                    dimension: dimension.id.clone(),
-                    count: stat.count as u32,
-                    mean: stat.mean,
-                    spread: stat.spread,
-                    split: stat.split,
-                    divergence,
-                    ratings: selected.into_iter().map(rating_history).collect(),
-                });
-            }
-        }
-        Ok(rows)
+        let all_records = all_cell_records(&view.space)?;
+        Ok(cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &frame,
+            &scale,
+            &all_records,
+            lens,
+        ))
     }
     fn worklist(
         scale: String,
@@ -900,12 +1043,13 @@ impl api::Guest for Mod {
             };
             let view = Self::get(scale)?;
             let drafts = attitudes::drafts(&view.space)?;
+            let all_records = all_cell_records(&view.space)?;
             let mut rows = Vec::new();
             for entry in &view.entries {
                 let mut coverage = 0u32;
                 let mut missing = Vec::new();
                 for dim in view.dimensions.iter().filter(|dim| !dim.dropped) {
-                    let current = cell_records(&view.space, &entry.id, &dim.id)?;
+                    let current = cell_records(&all_records, &entry.id, &dim.id);
                     let has_own = current.iter().any(|item| item.voice == voice)
                         || (voice == "self"
                             && drafts.iter().any(|item| {
@@ -993,13 +1137,14 @@ impl api::Guest for Mod {
             .find(|entry| entry.subject == subject)
             .ok_or("entry_missing")?;
         let mut result = Vec::new();
+        let all_records = all_cell_records(&view.space)?;
         for dim in view
             .dimensions
             .iter()
             .filter(|dim| dimension.as_ref().is_none_or(|id| id == &dim.id))
         {
             result.extend(
-                cell_records(&view.space, &entry.id, &dim.id)?
+                cell_records(&all_records, &entry.id, &dim.id)
                     .iter()
                     .map(rating_history),
             );
@@ -1111,3 +1256,119 @@ impl changes::Guest for Mod {
     }
 }
 export!(Mod);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attitude(voice: &str, basis: &str, state: &str, value: &[u8]) -> attitudes::Attitude {
+        attitudes::Attitude {
+            id: "a1".into(),
+            space: "s".into(),
+            author: "self".into(),
+            voice: voice.into(),
+            subject: "cell".into(),
+            kind: model::SCORE.into(),
+            value: value.to_vec(),
+            basis: basis.into(),
+            prov: attitudes::Provenance {
+                capability: "local/rating".into(),
+                space: "s".into(),
+                source: "test".into(),
+            },
+            seq: 1,
+            state: state.into(),
+        }
+    }
+
+    #[test]
+    fn parse_rating_accepts_decline_and_milli() {
+        assert_eq!(parse_rating(b"declined"), None);
+        assert_eq!(parse_rating(b"7"), Some(7000));
+        assert_eq!(parse_rating(b"7000"), Some(7000));
+        assert_eq!(parse_rating(b"10"), None);
+    }
+
+    #[test]
+    fn accepted_honors_state_mute_lens_and_judge_dimension() {
+        let lens = api::Lens {
+            population: api::Population::Both,
+            basis: api::BasisFilter::Both,
+        };
+        let frame = json!({"muted":["agent:other"], "roles":[
+            {"name":"judge", "profile":"p", "dimension":"effort", "judge":true}]});
+        assert!(!accepted(
+            &attitude("self", "opinion", "draft", b"7000"),
+            lens,
+            &frame,
+            "scale",
+            "effort"
+        ));
+        assert!(!accepted(
+            &attitude("agent:other", "opinion", "stated", b"7000"),
+            lens,
+            &frame,
+            "scale",
+            "effort"
+        ));
+        assert!(!accepted(
+            &attitude(
+                "agent:local/rating/judge/p",
+                "assessment",
+                "stated",
+                b"7000"
+            ),
+            lens,
+            &frame,
+            "scale",
+            "importance"
+        ));
+        assert!(accepted(
+            &attitude(
+                "agent:local/rating/judge/p",
+                "assessment",
+                "stated",
+                b"7000"
+            ),
+            lens,
+            &frame,
+            "scale",
+            "effort"
+        ));
+        assert!(!accepted(
+            &attitude("self", "opinion", "stated", b"7000"),
+            api::Lens {
+                population: api::Population::Agents,
+                basis: api::BasisFilter::Both
+            },
+            &frame,
+            "scale",
+            "effort"
+        ));
+    }
+
+    #[test]
+    fn unscored_place_uses_hidden_agent_score_before_rating_count() {
+        let row = |subject: &str| api::ScoreRow {
+            subject: subject.into(),
+            score: None,
+            override_value: None,
+            place: None,
+            value: None,
+            factor: None,
+            cost: None,
+            parts: Vec::new(),
+            missing: Vec::new(),
+            splits: Vec::new(),
+            divergences: Vec::new(),
+            quadrant: None,
+        };
+        let counts = std::collections::BTreeMap::from([("a".into(), 9), ("b".into(), 1)]);
+        let hidden =
+            std::collections::BTreeMap::from([("a".into(), Some(1.0)), ("b".into(), Some(4.0))]);
+        assert_eq!(
+            compare_score_rows(&row("b"), &row("a"), &counts, &hidden),
+            std::cmp::Ordering::Less
+        );
+    }
+}

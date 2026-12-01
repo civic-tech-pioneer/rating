@@ -2,7 +2,8 @@
 
 How rating does what `FUNCTIONAL.md` says. Interface names are proposals
 until the mod is adopted; section 8 holds the open questions. Store,
-drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
+drafts and lenses are `../attitudes`' (its `TECHNICAL.md`). Rating's
+worklist is read-only in S248; it does not take C1 claims.
 
 ## 1. The model
 
@@ -85,7 +86,7 @@ cell with n < 2 under the lens (priority 1000/(1+n)), `split` (700) and
 (F-WRK-2) keeps their own unrated cells only, entries by own coverage
 ascending, ties ordered by H(taker, cell): deterministic, and no score,
 mean or other author in it. A judge's view keeps only its dims. `done`
-once the taker rated every cell it may rate.
+once the taker rated every cell it may rate. Claim-taking is outside S248.
 
 ## 5. Roles and agents
 
@@ -97,38 +98,49 @@ once the taker rated every cell it may rate.
 - **`judge`** states `rating.score` in its own voice, basis `assessment`,
   for `rate` items on the dims the frame gives it, with the same blind ask.
   The creator enables it per scale in the frame (F-AGT-2).
-- **Outside agents** call the toolset (section 6). A coding agent rates in
-  its own voice, or with `draft` when the person wants the ratings as
-  theirs (F-AGT-3); it picks the basis. A judge service states assessments
-  in its own voice and counts once the frame names it judge. The voice
-  marks the population, and the lens reads it.
+- **Outside agents and mods** call C2 under a grant. Under C1's current
+  caller-voice rule, their calls through rating can submit drafts for the
+  participant to confirm; C1 will not let rating state as the external
+  caller. A requested stated rating returns `caller_requires_draft`. A
+  future C1 caller-chain rule (attitudes TECHNICAL 7, Q6) can enable their
+  own agent voices without allowing rating to impersonate them.
 
 ## 6. The interface
 
-`rating.wit` (C2 design). Served three ways (`../attitudes` TECHNICAL
-section 7): to rating's page, to other mods by mod-to-mod calls, and to
-agents as the MCP toolset `rating`, within the participant's consent. The
-page calls nothing else (F-API-1).
+`wit/world.wit` is C2 as built. Watane serves it to rating's page and to
+granted mods. The MCP toolset is outside S248. The page calls C2 only;
+its links hand the participant to attitudes for approval and confirmation.
 
 - `scales(space, archived: bool) -> list<scale-row>`: title, entries,
   ratings, split cells.
-- `open-scale(space, frame, preset?) -> scale`; `get(scale) -> scale-view`
-  (frame, dims, entries with origin).
-- `set-frame(scale, frame)`: rename, purpose, entry policy, raters,
-  judges, muted voices; `archive(scale, on: bool)`. Creator only.
+- `open-scale(space, frame, dimensions) -> scale`; the frame carries the
+  optional `preset` and the dimension list supplies custom dimensions.
+  `get(scale) -> scale-view` includes frame, dimensions, entries and roles.
+- `set-frame(scale, frame)` renames and edits purpose, entry policy and muted
+  voices; `archive(scale, on: bool)` changes the archived flag. Creator only.
 - `set-dim(scale, dim) -> dim`, creator only.
-- `add(scale, list<subject>)`, `create(scale, title, body?, link?) ->
-  subject`, `remove(scale, list<subject>)`: unchanged entries write
-  nothing; a vanished source keeps its entry until removed.
-- `rate(scale, subject, dim, milli | declined, basis, state | draft,
-  prov?)`; `retract(scale, subject, dim, state | draft)`. A caller cannot
-  choose an arbitrary voice. Rating's page submits the person's rating as a
-  draft to confirm on the attitudes page. Attitudes owns role voices.
+- `add(scale, list<subject>)`, `create(scale, title, body, link?) -> subject`,
+  `remove(scale, list<subject>)`; `allow-kind(scale, kind)` asks C1 for a
+  participant-approved read grant before an external subject may be added.
+  Re-adding a subject reuses its entry and ratings. An unreadable source
+  keeps its entry's copied title until removed.
+- `rate(scale, subject, dim, milli | declined, basis, draft, source?) -> id`;
+  `retract(scale, subject, dim)`. A caller cannot choose a voice. Rating's
+  page and outside callers submit drafts for confirmation on attitudes; a
+  caller may not use rating's agent voice for a stated rating. The person's
+  confirmed retraction also happens on attitudes. C1 does not let rating
+  retract another caller's voice.
 - `override(scale, subject, milli?)`, creator only.
 - `scores(scale, lens) -> list<row>`; `cells(scale, lens)`;
   `worklist(scale, lens, taker?)`.
-- `inspect(scale, subject, dim?) -> list<attitude>`: every rating behind a
-  cell or entry, with author, voice, basis, state, provenance and history.
+- `inspect(scale, subject, dim?) -> list<rating-history>`: current stated
+  ratings and pending drafts, with author, voice, basis, state, source and
+  sequence. Full history awaits attitudes#29.
+- `configure-role(scale, name, profile, dimension, judge)` declares the C1
+  role and records its dimension in the scale, creator only.
+  `prepare-role-item(scale, name, subject, dimension) -> item` writes its
+  blind ask; `run-role` starts and `complete-role` collects that C1 role.
+  Preparing and running require rating's own page or the scale creator.
 - event `scores-changed(scale)`.
 
 Drafts are confirmed in the attitudes page, never through this interface
@@ -136,17 +148,20 @@ Drafts are confirmed in the attitudes page, never through this interface
 
 ### C2 records and role wiring
 
-All calls return `result<_, error>`. Errors distinguish invalid input, not
-found, permission denied, unapproved attitudes kinds and dependency failure.
+All calls return `result<_, string>` with stable error codes. This follows
+C1's string errors and retains dependency-specific codes (`not_granted`,
+`creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`, etc.)
+without flattening them into the five proposed error classes.
 Scale, dimension, entry and subject IDs are strings, as in C1. A rating
 `milli` is a `u32` in [1000, 9000]; an override accepts [1, 9000]. A frame
-contains title, purpose, entry policy, optional preset, archived flag, rater
-profiles, judges with profile and dimension IDs, and muted agent voices. A
-dimension contains name, description, low/high anchors, direction
+contains title, purpose, entry policy, optional preset, archived flag and
+muted agent voices. `scale-view.roles` carries each rater or judge's name,
+profile, dimension and judge flag because C1 role declarations are separate
+from frame facts. A dimension contains name, description, low/high anchors, direction
 (VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
 people/agents/both and opinions/assessments/both.
 
-`scale-row` has title, entry count, rating count and split count. `scale-view`
+`scale-row` has a frame, entry count, rating count and split count. `scale-view`
 has frame, dimensions, entries and origins. `score-row` has subject, score,
 override, place, value, factor, cost, dimension contributions, missing sides,
 splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
@@ -158,6 +173,9 @@ re-read of the scale; it includes no private ratings. Rating keeps only an
 operational index of known scale IDs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
 Scale facts, ratings and aggregates remain in C1.
+S248's local deployment uses `local/rating` as its C1 kind owner and role
+identity. A published identity needs canonical kinds derived at deployment;
+the hard-coded identity is a known deployment limit.
 
 For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
@@ -196,7 +214,7 @@ calls directly; attitudes issue #31 tracks a direct handoff capability.
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, basis, lenses, claims | proposed (`attitudes.wit`) |
+| N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | proposed |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main; S250 supplies blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
