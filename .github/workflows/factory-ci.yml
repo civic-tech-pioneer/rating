@@ -30,14 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: main
+          ref: 195f6e709186547cccd2aa7b0e12d81152317364 # P1 main used by S248
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: main
+          ref: 5dfeb78876e3c11f5e50b53cc4fb7fd623ba5d21 # P12 mock with C5 fixture fixes
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's release (a mod's gate needs it)
@@ -51,8 +51,13 @@ jobs:
       - name: Connect local providers
         run: |
           cd attitudes
+          # watane-dev compares vendored provider WIT byte for byte. Attitudes'
+          # copies add comments to the same C5 and host interfaces, so align CI.
+          cp ../agentic-harness/mock/wit/world.wit wit/deps/agent/world.wit
+          cp ../agentic-harness/mock/wit/deps/watane-host/host.wit wit/deps/watane-host/host.wit
           watane-dev add ../agentic-harness/mock --json
           cd ../rating
+          cp ../agentic-harness/mock/wit/deps/watane-host/host.wit wit/deps/watane-host/host.wit
           watane-dev add ../attitudes --json
       - name: gate
         working-directory: rating
