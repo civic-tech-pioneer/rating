@@ -1,6 +1,6 @@
 # rating: where things are, for agents
 
-A capability: people and agents rate subjects on dimensions; aggregates, splits and scores. A backend other mods call, plus a showcase page.
+A capability: people and agents rate subjects on dimensions; aggregates, splits and scores. Capability first: an interface for pages, other mods and agents, plus a page to manage, inspect and use what it holds. It reads no other capability.
 
 Part of the collective-capabilities stack in the watane-mods collection:
 `attitudes` (L1, L2), `rating`, `ranking`, `deliberation` (L3), `triage`,
