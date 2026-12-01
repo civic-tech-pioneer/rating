@@ -1,0 +1,12 @@
+package mods:rating-consumer@0.1.0;
+interface api {
+  count-scales: func(space: string) -> result<u32, string>;
+  try-state: func() -> result<string, string>;
+  received: func() -> u32;
+}
+world rating-consumer {
+  import watane:host/state@0.1.0;
+  import mods:rating/api@0.1.0;
+  export mods:rating/changes@0.1.0;
+  export api;
+}

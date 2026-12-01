@@ -5,6 +5,7 @@ import tempfile
 import shutil
 from pathlib import Path
 import json
+import time
 from playwright.sync_api import sync_playwright
 from role_flow import command, ok, page
 
@@ -44,8 +45,18 @@ def main():
                 window.get_by_label('Title', exact=True).fill('Fix buses')
                 window.get_by_role('button', name='Create entry').click()
                 window.get_by_text('Fix buses').first.wait_for()
-                window.get_by_role('button', name='1', exact=True).click()
-                drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+                personal = ok(preview, 'rating', 'api.scales', {'space': SPACE, 'archived': False})[0]
+                personal_view = ok(preview, 'rating', 'api.get', {'scale': personal['id']})
+                ok(preview, 'rating', 'api.configure-role', {'scale': personal['id'],
+                    'name': 'rater-one', 'profile': 'personal-rater',
+                    'dimension': personal_view['dimensions'][0]['id'], 'judge': False})
+                window.keyboard.press('1')
+                drafts = []
+                for _ in range(30):
+                    drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+                    if drafts:
+                        break
+                    time.sleep(0.1)
                 assert len(drafts) == 1, drafts
                 ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                     'decisions': [{'id': drafts[0]['id'], 'action': 'confirm', 'value': None}]})
