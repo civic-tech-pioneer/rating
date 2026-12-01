@@ -1,0 +1,87 @@
+"""Exercise the built rating page against C1 in headless Chromium (TECHNICAL 6)."""
+import os
+import subprocess
+import tempfile
+import shutil
+from pathlib import Path
+import json
+from playwright.sync_api import sync_playwright
+from role_flow import command, ok, page
+
+ROOT = os.path.dirname(os.path.dirname(__file__))
+SPACE = 'rating-page-flow'
+
+
+def main():
+    shutil.rmtree(Path(ROOT) / 'ui-src/node_modules', ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix='rating-page-') as home:
+        env = dict(os.environ, WATANE_HOME=home)
+        preview = None
+        try:
+            started = command('watane-dev', 'serve', '--json', env=env)
+            assert started['ok'], started
+            preview = started['result']
+            frame = {'title': 'Starter', 'purpose': '', 'open-entries': True,
+                     'preset': 'eisenhower', 'archived': False, 'muted': []}
+            assert page(preview, 'rating', 'api.open-scale', {'space': SPACE,
+                'frame': frame, 'dimensions': []}) == {'err': 'not_granted'}
+            grant = next(row for row in ok(preview, 'attitudes', 'owner.access', {'space': SPACE})
+                         if row['identity'] == 'local/rating')
+            ok(preview, 'attitudes', 'owner.approve', {'space': SPACE,
+                'identity': grant['identity'], 'reads': grant['declared-reads'],
+                'writes': grant['declared-writes']})
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+                window = browser.new_page(viewport={'width': 1280, 'height': 850})
+                errors = []
+                window.on('pageerror', lambda error: errors.append(str(error)))
+                url = next(row['url'] for row in preview['pages'] if row['local'] == 'rating')
+                window.goto(url)
+                window.get_by_label('Space').fill(SPACE)
+                window.get_by_role('button', name='Show scales').click()
+                window.get_by_role('button', name='Open Eisenhower scale').click()
+                window.get_by_text('Matrix and scores').wait_for()
+                window.get_by_label('Title', exact=True).fill('Fix buses')
+                window.get_by_role('button', name='Create entry').click()
+                window.get_by_text('Fix buses').first.wait_for()
+                window.get_by_role('button', name='1', exact=True).click()
+                drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+                assert len(drafts) == 1, drafts
+                ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                    'decisions': [{'id': drafts[0]['id'], 'action': 'confirm', 'value': None}]})
+                window.get_by_role('button', name='Show scores').click()
+                window.get_by_text('Value').first.wait_for()
+                window.get_by_role('button', name='Rate twelve ideas · demo').click()
+                window.get_by_role('alert').wait_for()
+                demo_space = 'rating-demo'
+                grant = next(row for row in ok(preview, 'attitudes', 'owner.access', {'space': demo_space})
+                             if row['identity'] == 'local/rating')
+                ok(preview, 'attitudes', 'owner.approve', {'space': demo_space,
+                    'identity': grant['identity'], 'reads': grant['declared-reads'],
+                    'writes': grant['declared-writes']})
+                window.get_by_role('button', name='Rate twelve ideas · demo').click()
+                window.get_by_text('Recorded demo handoff').wait_for(timeout=15000)
+                demo = ok(preview, 'rating', 'api.scales', {'space': demo_space, 'archived': False})[0]
+                view = ok(preview, 'rating', 'api.get', {'scale': demo['id']})
+                assert len(view['entries']) == 12, len(view['entries'])
+                items = [item.text_content() for item in window.locator('section').filter(has_text='Recorded demo handoff').first.locator('code').all()]
+                assert len(items) == 3, items
+                ok(preview, 'attitudes', 'owner.demo-space', {'space': demo_space, 'enabled': True})
+                for cassette_file, item in zip(['rater-one', 'rater-two', 'effort-judge'], items):
+                    cassette = json.loads((Path(ROOT) / 'ui-src/public/cassettes' / f'{cassette_file}.json').read_text())
+                    ok(preview, 'attitudes', 'owner.replay', {'space': demo_space,
+                        'identity': cassette['identity'], 'name': cassette['role'],
+                        'item': item, 'value': cassette['answer']})
+                records = ok(preview, 'rating', 'api.inspect', {'scale': demo['id'],
+                    'subject': view['entries'][0]['subject'], 'dimension': None})
+                assert len(records) == 3 and all(record['source'] == 'recorded' for record in records), records
+                assert not errors, errors
+                browser.close()
+            print('page_flow: page rating and demo handoff, twelve entries, three recorded role voices')
+        finally:
+            if preview:
+                command('watane-dev', 'serve', '--stop', '--json', env=env)
+
+
+if __name__ == '__main__':
+    main()

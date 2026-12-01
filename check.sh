@@ -7,6 +7,9 @@ cd "$(dirname "$0")"
 step() { echo "== $*"; "$@"; }
 [ -f .claude/factory/check-docs.sh ] && step sh .claude/factory/check-docs.sh
 if [ -f logic/Cargo.toml ]; then
+  if [ -f ../attitudes/scripts/copy-agg.py ]; then
+    step python3 ../attitudes/scripts/copy-agg.py 195f6e709186547cccd2aa7b0e12d81152317364 . --blob b6bdcd408ea7d53b6387d45fe404c495a5396bbe --check
+  fi
   step cargo +nightly fmt --manifest-path logic/Cargo.toml --check  # nightly: rustfmt.toml options
   step cargo clippy --manifest-path logic/Cargo.toml --all-targets -- -D warnings
   if command -v cargo-deny >/dev/null; then
@@ -14,11 +17,16 @@ if [ -f logic/Cargo.toml ]; then
   else echo "== cargo-deny not installed: skipped"; fi
 fi
 if [ -f wit/world.wit ]; then
+  rm -rf ui-src/node_modules  # watane-dev rejects npm executable symlinks.
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
   step watane-dev doctor --json
   step watane-dev test --json
+  step python3 tests/role_flow.py  # slow: only a live provider and P12 session prove distinct verified voices.
 fi
 if [ -f ui-src/package.json ]; then
+  if [ -f ../attitudes/scripts/copy-ui-kit.py ]; then
+    step python3 ../attitudes/scripts/copy-ui-kit.py ui-src --check
+  fi
   ( cd ui-src && step npm ci && step npm run typecheck && step npm test && step npm run build )
   step git diff --exit-code -- ui  # the built page is committed: a stale ui/ fails
 fi

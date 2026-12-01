@@ -41,7 +41,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
 - **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
-- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty.
+- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. In S248 a person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice. See TECHNICAL 6 and attitudes#29.
 - **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (`../attitudes` F-AGG-4).
 
 ### 2.3 Scores
@@ -75,7 +75,7 @@ It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitud
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
 - **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
-- **F-PAG-4** Every cell opens to the ratings behind it: author, voice, basis, state, provenance and history, with retracted and declined ones shown.
+- **F-PAG-4** Every cell opens to the C1 ratings available today: current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines. Superseded and retracted ratings and full history await attitudes#29 (TECHNICAL 6).
 - **F-PAG-5** The matrix: entries by dimensions. Each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean.
 - **F-PAG-6** A split cell is marked where the eye lands first, and opens to the two camps and their authors.
 - **F-PAG-7** The score column reorders live as ratings arrive; an entry that moves shows from where.

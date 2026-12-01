@@ -25,13 +25,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: rating
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: main
+          persist-credentials: false
+          path: attitudes
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/agentic-harness
+          ref: main
+          persist-credentials: false
+          path: agentic-harness
       - name: watane-dev from watane's release (a mod's gate needs it)
-        if: hashFiles('wit/world.wit') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.1.1 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
+          gh release download v0.1.2 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP"/watane-*/bin >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
+          rustup component add rustfmt --toolchain nightly
+      - name: Connect local providers
+        run: |
+          cd attitudes
+          watane-dev add ../agentic-harness/mock --json
+          cd ../rating
+          watane-dev add ../attitudes --json
       - name: gate
+        working-directory: rating
         run: bash -c "$(sed -n 's/^gate *= *"\(.*\)".*/\1/p' factory/config.toml | head -1)"

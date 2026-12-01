@@ -151,9 +151,13 @@ has frame, dimensions, entries and origins. `score-row` has subject, score,
 override, place, value, factor, cost, dimension contributions, missing sides,
 splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
 split, divergence and authored dots. `work-item` has cell, need, reason and
-priority. `inspect` includes declines, retractions and pending drafts.
+priority. `inspect` includes current stated ratings and pending drafts,
+including current declines.
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
-re-read of the scale; it includes no private ratings.
+re-read of the scale; it includes no private ratings. Rating keeps only an
+operational index of known scale IDs in host state so the no-argument C1
+callback can re-read their checked C1 records and re-emit its own event.
+Scale facts, ratings and aggregates remain in C1.
 
 For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
@@ -162,37 +166,31 @@ participant enables each role per space on the attitudes page. Rating calls
 `run-role` and later `complete-role`; attitudes starts C5 and writes the
 result in verified `agent:<rating identity>/<role>/<profile>` voice. Rating
 does not import C5 sessions or pass a role voice to `state`. One role item
-represents one entry and dimension so the answer is one rating. Items have
-an opaque C1 subject ID and carry their own blind ask text.
+represents one entry and dimension so the answer is one rating. Rating writes
+its blind ask into that C1 item's title and body: the scale title, this
+entry's title/body/link, the dimension name, description, 1 and 9 anchors,
+and instructions for a number 1–9 or decline. It contains no other entry,
+rating or score. Attitudes S250 sends this item's stored type, title and
+body, plus referenced subject titles, to the role session. Until S250 merges,
+role sessions receive only the opaque item ID.
 
-Attitudes S250 changes `run-role` to send the session the role item's stored
-type, title and body, plus the titles of subjects named by its refs. There is
-no new C1 call or context argument. Rating writes the blind ask into each
-role item's title and body: the scale title, this entry's title/body/link,
-the dimension name, description, 1 and 9 anchors and how to answer. It
-contains no other entry, rating or score. Until S250 merges, a session
-receives only the opaque item ID; the complete prompt can be checked after
-that merge.
+Known C1 limit (attitudes#29): `current` returns only the latest stated
+attitude per author/voice/subject/kind and `drafts` returns pending drafts.
+`inspect` can show those records, including a current declined value, but
+cannot show superseded or retracted ratings or a per-cell history. C1 also
+allows only its own page to retract `self`; rating's page links to the
+attitudes page for a person's confirmed rating retraction. Rating can call
+C1 `retract` for its own mod voice. These limits narrow F-PAG-4 and F-RAT-6
+for S248. Attitudes issue #29 tracks full history and capability-page
+self-retraction.
 
-**Remaining C1 dependency (S248):** `current(space, kinds, subjects)` returns
-only the latest stated attitude per author/voice/subject/kind. `drafts(space)`
-returns only pending drafts. Neither returns previous states or retractions.
-`rating.inspect` therefore cannot show the required full history, including
-retracted and superseded ratings (F-PAG-4, outcome 4). C1 also permits only
-its own page to call `retract` with `self`; rating's page cannot retract a
-person's confirmed rating under F-RAT-6. A checked, read-only C1 history
-query and an owner-approved way for a person to retract their own confirmed
-rating from a capability page are needed, or the two S248 outcomes must be
-revised. Rating cannot reconstruct role or confirmed draft history locally:
-attitudes writes both without calling rating.
+Known demo limit (attitudes#31): C1 `owner.demo-space` and `owner.replay`
+accept only the attitudes page as caller. Rating ships recorded cassettes in
+the C1 replay format and its page hands the participant to the attitudes page
+to mark the demo space and replay them. Returning to rating shows that live
+space and the three recorded role voices. Rating cannot invoke those owner
+calls directly; attitudes issue #31 tracks a direct handoff capability.
 
-Decision requested from the deputy: extend C1 with a bounded history query
-checked by the same kind and subject grants as `current`, and define how a
-participant retracts their own confirmed rating from a capability page.
-This is the recommended option. It adds a C1 interface revision and tests,
-but preserves F-PAG-4 and F-RAT-6. The alternative is to remove history and
-in-page retraction from S248, which needs no C1 work but changes outcomes 2
-and 4; restoring either later would add a new interface and page flow.
 
 ## 7. What rating needs
 
