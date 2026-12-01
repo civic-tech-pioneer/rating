@@ -1,6 +1,8 @@
 # The factory's slow loop (.claude/factory/README.md, "Two feedback loops"): the project's gate
 # (factory/config.toml `gate`) on a clean runner, for every pull request to main and every push to
 # main. The ruleset requires its `gate` check. Written by the factory's sync.sh: edit it there.
+# A change to planning files only (factory/PLAN.md, DONE.md, decisions/) runs no gate: `gate` then
+# reports from a Linux runner with no steps, never macOS (the human, 2026-12-01).
 name: factory
 
 on:
@@ -18,37 +20,76 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - name: Planning files only?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          code=true
+          if [ "${{ github.event_name }}" != workflow_dispatch ] && [ -n "$BASE" ] \
+             && files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.files[].filename'); then
+            # The compare API lists at most 300 files: that many is never planning only.
+            n=$(printf '%s\n' "$files" | grep -c .)
+            if [ "$n" -gt 0 ] && [ "$n" -lt 300 ] \
+               && ! printf '%s\n' "$files" | grep -qvE '^factory/(PLAN\.md|DONE\.md|decisions/)'; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+          echo "code changed: $code"
+
   gate:
-    runs-on: macos-15  # arm64: watane's release ships only aarch64-apple-darwin
+    needs: scope
+    if: ${{ !cancelled() }}  # a failed scope job means "code": the gate runs, never skips
+    # arm64 macOS: watane's release ships only aarch64-apple-darwin. Planning only: Linux, no steps.
+    runs-on: ${{ needs.scope.outputs.code != 'false' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Planning files only
+        if: needs.scope.outputs.code == 'false'
+        run: echo "planning files only; no gate"
+      - if: needs.scope.outputs.code != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: rating
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: 195f6e709186547cccd2aa7b0e12d81152317364 # P1 main used by S248
+          ref: ba8a4d67fdd09ad6f591c4f188d46bd3e087d4bb # P1 main with merged S250 item text
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
           ref: 949037da583178af4e94df53125c97a0da9daca3 # P12 mock matching the committed host WIT
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's release (a mod's gate needs it)
+        if: needs.scope.outputs.code != 'false' && hashFiles('rating/wit/world.wit') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v0.1.2 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP"/watane-*/bin >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
+          # check.sh uses nightly rustfmt; doctor checks stable's wasm target.
+          rustup target add wasm32-wasip2 --toolchain stable
           rustup component add rustfmt --toolchain nightly
       - name: Connect local providers
+        if: needs.scope.outputs.code != 'false'
         run: |
           cd attitudes
           # watane-dev compares vendored provider WIT byte for byte. Attitudes'
@@ -58,5 +99,6 @@ jobs:
           cd ../rating
           watane-dev add ../attitudes --json
       - name: gate
+        if: needs.scope.outputs.code != 'false'
         working-directory: rating
         run: bash -c "$(sed -n 's/^gate *= *"\(.*\)".*/\1/p' factory/config.toml | head -1)"

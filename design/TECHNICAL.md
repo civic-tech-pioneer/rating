@@ -188,9 +188,8 @@ represents one entry and dimension so the answer is one rating. Rating writes
 its blind ask into that C1 item's title and body: the scale title, this
 entry's title/body/link, the dimension name, description, 1 and 9 anchors,
 and instructions for a number 1–9 or decline. It contains no other entry,
-rating or score. Attitudes S250 sends this item's stored type, title and
-body, plus referenced subject titles, to the role session. Until S250 merges,
-role sessions receive only the opaque item ID.
+rating or score. Attitudes main (S250, `ba8a4d6`) sends this item's stored
+type, title and body, plus referenced subject titles, to the role session.
 
 Known C1 limit (attitudes#29): `current` returns only the latest stated
 attitude per author/voice/subject/kind and `drafts` returns pending drafts.
@@ -216,7 +215,7 @@ calls directly; attitudes issue #31 tracks a direct handoff capability.
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | proposed |
-| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main; S250 supplies blind ask content |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | proposed |
 

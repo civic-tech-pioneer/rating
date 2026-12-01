@@ -57,15 +57,11 @@ def role(preview, scale, item, dim, name, profile, answer, judge=False):
     subject = ok(preview, 'attitudes', 'api.get', {'id': marker['subject']})
     assert 'What next' in subject['body'] and ('urgency' in subject['body'].lower() if not judge else 'effort' in subject['body'].lower()), subject['body']
     assert 'Another entry' not in subject['body'] and 'score' not in subject['body'].lower()
-    provider_path = (Path(ROOT) / json.loads((Path(ROOT) / '.watane-dev.json').read_text())['local_providers']['attitudes']).resolve()
-    provider_code = (provider_path / 'logic/src/lib.rs').read_text()
-    ask = marker['subject']
-    if 'roles::ask(' in provider_code:
-        refs = [ok(preview, 'attitudes', 'api.get', {'id': ref}) for ref in subject['refs']]
-        ask = json.dumps({'body': subject['body'], 'title': subject['title'],
-            'type': subject['kind'], 'refs': [{'title': ref['title'], 'type': ref['kind']} for ref in refs]},
-            sort_keys=True, separators=(',', ':'))
-        assert 'What next' in ask and 'Fix buses' in ask, ask
+    refs = [ok(preview, 'attitudes', 'api.get', {'id': ref}) for ref in subject['refs']]
+    ask = json.dumps({'body': subject['body'], 'title': subject['title'],
+        'type': subject['kind'], 'refs': [{'title': ref['title'], 'type': ref['kind']} for ref in refs]},
+        sort_keys=True, separators=(',', ':'))
+    assert 'What next' in ask and 'Fix buses' in ask and marker['subject'] != ask, ask
     scripted_input = json.dumps([{'type': 'text', 'text': ask}], sort_keys=True, separators=(',', ':'))
     scripted_answer = json.dumps([{'type': 'text', 'text': json.dumps(list(answer.encode()))}], separators=(',', ':'))
     ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
