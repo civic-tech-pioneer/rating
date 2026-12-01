@@ -214,18 +214,41 @@ fn matching_entry(scale: &str, subject: &str, space: &str) -> Result<api::Entry,
 }
 
 fn cell_subject(space: &str, entry: &str, dimension: &str) -> Result<Option<String>, String> {
+    let indexed = cell_index(space);
+    if let Some(id) = indexed.iter().find_map(|(id, refs)| {
+        (refs == &(entry.to_string(), dimension.to_string())).then(|| id.clone())
+    }) {
+        return Ok(Some(id));
+    }
+    if !indexed.is_empty() {
+        return Ok(None);
+    }
     let mut records = model::current(space, model::SCORE)?;
     records.extend(attitudes::drafts(space)?);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut discovered = indexed;
+    let mut found = None;
     for attitude in records
         .into_iter()
         .filter(|record| record.kind == model::SCORE)
     {
+        if !seen.insert(attitude.subject.clone()) {
+            continue;
+        }
         let subject = model::get(&attitude.subject)?;
-        if subject.kind == model::CELL && subject.refs == [entry, dimension] {
-            return Ok(Some(subject.id));
+        if subject.kind == model::CELL
+            && let [cell_entry, cell_dimension] = subject.refs.as_slice()
+        {
+            if cell_entry == entry && cell_dimension == dimension {
+                found = Some(subject.id.clone());
+            }
+            discovered.insert(subject.id, (cell_entry.clone(), cell_dimension.clone()));
         }
     }
-    Ok(None)
+    if let Ok(bytes) = serde_json::to_vec(&discovered) {
+        state::put(&format!("rating-cell-index:{space}"), &bytes);
+    }
+    Ok(found)
 }
 
 fn parse_rating(bytes: &[u8]) -> Option<u32> {
@@ -325,6 +348,61 @@ fn accepted(
 type CellRecords = std::collections::BTreeMap<(String, String), Vec<attitudes::Attitude>>;
 type VoiceRecords = std::collections::BTreeMap<(String, String), attitudes::Attitude>;
 
+type CellIndex = std::collections::BTreeMap<String, (String, String)>;
+
+fn subject_index(space: &str, category: &str) -> CellIndex {
+    state::get(&format!("rating-{category}-index:{space}"))
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn cell_index(space: &str) -> CellIndex {
+    subject_index(space, "cell")
+}
+
+fn save_subject_index(space: &str, category: &str, index: &CellIndex) {
+    if let Ok(bytes) = serde_json::to_vec(index) {
+        state::put(&format!("rating-{category}-index:{space}"), &bytes);
+    }
+}
+
+fn remember_cell(space: &str, subject: &attitudes::SubjectRecord) {
+    if subject.kind != model::CELL {
+        return;
+    }
+    let [entry, dimension] = subject.refs.as_slice() else {
+        return;
+    };
+    let mut index = cell_index(space);
+    index.insert(subject.id.clone(), (entry.clone(), dimension.clone()));
+    save_subject_index(space, "cell", &index);
+}
+
+fn resolve_cell(
+    space: &str,
+    id: &str,
+    index: &mut CellIndex,
+) -> Result<Option<(String, String)>, String> {
+    if let Some(refs) = index.get(id) {
+        return Ok(Some(refs.clone()));
+    }
+    let subject = model::get(id)?;
+    remember_cell(space, &subject);
+    if matches!(subject.kind.as_str(), model::CELL | model::TODO)
+        && let [entry, dimension] = subject.refs.as_slice()
+    {
+        let refs = (entry.clone(), dimension.clone());
+        index.insert(id.into(), refs.clone());
+        if subject.kind == model::TODO {
+            let mut roles = subject_index(space, "role");
+            roles.insert(id.into(), refs.clone());
+            save_subject_index(space, "role", &roles);
+        }
+        return Ok(Some(refs));
+    }
+    Ok(None)
+}
+
 fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
     let author_voice = (attitude.author.clone(), attitude.voice.clone());
     if by_voice
@@ -336,19 +414,12 @@ fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
 }
 
 fn all_cell_records(space: &str) -> Result<CellRecords, String> {
-    let mut subjects = std::collections::BTreeMap::new();
+    let mut subjects = cell_index(space);
+    subjects.extend(subject_index(space, "role"));
     let mut cells = std::collections::BTreeMap::<(String, String), VoiceRecords>::new();
     for attitude in model::current(space, model::SCORE)? {
-        let subject = if let Some(subject) = subjects.get(&attitude.subject) {
-            subject
-        } else {
-            subjects.insert(attitude.subject.clone(), model::get(&attitude.subject)?);
-            &subjects[&attitude.subject]
-        };
-        if matches!(subject.kind.as_str(), model::CELL | model::TODO)
-            && let [entry, dimension] = subject.refs.as_slice()
-        {
-            let by_voice = cells.entry((entry.clone(), dimension.clone())).or_default();
+        if let Some((entry, dimension)) = resolve_cell(space, &attitude.subject, &mut subjects)? {
+            let by_voice = cells.entry((entry, dimension)).or_default();
             insert_latest(by_voice, attitude);
         }
     }
@@ -533,6 +604,9 @@ fn ensure_role_item(
             id
         }
     };
+    let mut role_index = subject_index(&view.space, "role");
+    role_index.insert(item.clone(), (entry.id.clone(), dimension));
+    save_subject_index(&view.space, "role", &role_index);
     Ok((view.space, internal, item))
 }
 
@@ -815,13 +889,21 @@ impl api::Guest for Mod {
         };
         let cell = match cell_subject(&record.space, &entry.id, &dimension)? {
             Some(id) => id,
-            None => model::subject(
-                &record.space,
-                model::CELL,
-                &format!("{} / {}", entry.title, dim.title),
-                "",
-                vec![entry.id, dimension],
-            )?,
+            None => {
+                let id = model::subject(
+                    &record.space,
+                    model::CELL,
+                    &format!("{} / {}", entry.title, dim.title),
+                    "",
+                    vec![entry.id.clone(), dimension.clone()],
+                )?;
+                let mut index = cell_index(&record.space);
+                index.insert(id.clone(), (entry.id.clone(), dimension.clone()));
+                if let Ok(bytes) = serde_json::to_vec(&index) {
+                    state::put(&format!("rating-cell-index:{}", record.space), &bytes);
+                }
+                id
+            }
         };
         let caller_identity = caller::identity();
         let source = source.unwrap_or_else(|| "rating".into());
@@ -1104,16 +1186,16 @@ impl api::Guest for Mod {
             };
             let view = Self::get(scale)?;
             let drafts = attitudes::drafts(&view.space)?;
+            let mut subjects = cell_index(&view.space);
             let mut page_draft_cells = std::collections::BTreeSet::new();
             if voice == "self" {
                 for draft in &drafts {
-                    if draft.kind == model::SCORE && draft.prov.source == "rating page" {
-                        let subject = model::get(&draft.subject)?;
-                        if subject.kind == model::CELL
-                            && let [entry, dimension] = subject.refs.as_slice()
-                        {
-                            page_draft_cells.insert((entry.clone(), dimension.clone()));
-                        }
+                    if draft.kind == model::SCORE
+                        && draft.prov.source == "rating page"
+                        && let Some(refs) =
+                            resolve_cell(&view.space, &draft.subject, &mut subjects)?
+                    {
+                        page_draft_cells.insert(refs);
                     }
                 }
             }
@@ -1353,6 +1435,54 @@ mod tests {
         assert_eq!(parse_rating(b"7"), Some(7000));
         assert_eq!(parse_rating(b"7000"), Some(7000));
         assert_eq!(parse_rating(b"10"), None);
+    }
+
+    #[test]
+    fn divergence_reads_basis_lens_and_holds_at_two() {
+        let mut opinion = attitude("self", "opinion", "stated", b"3000");
+        opinion.id = "opinion".into();
+        let mut assessment = attitude("self", "assessment", "stated", b"9000");
+        assessment.id = "assessment".into();
+        let mut agent = attitude("agent:rater", "opinion", "stated", b"5000");
+        agent.id = "agent".into();
+        let records = std::collections::BTreeMap::from([(
+            ("entry".into(), "dim".into()),
+            vec![opinion, assessment, agent],
+        )]);
+        let entries = [api::Entry {
+            id: "entry".into(),
+            subject: "item".into(),
+            title: "Idea".into(),
+            body: "".into(),
+            link: None,
+            origin: "page".into(),
+        }];
+        let dimensions = [api::Dimension {
+            id: "dim".into(),
+            name: "importance".into(),
+            description: "".into(),
+            low: "low".into(),
+            high: "high".into(),
+            direction: api::Direction::Value,
+            weight: 1000,
+            dropped: false,
+        }];
+        let row = |basis| {
+            cells_from_records(
+                &entries,
+                &dimensions,
+                &json!({"muted":[]}),
+                "scale",
+                &records,
+                api::Lens {
+                    population: api::Population::Both,
+                    basis,
+                },
+            )[0]
+            .divergence
+        };
+        assert!(row(api::BasisFilter::Opinions));
+        assert!(!row(api::BasisFilter::Both));
     }
 
     #[test]

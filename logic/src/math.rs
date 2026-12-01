@@ -160,6 +160,7 @@ mod tests {
     #[test]
     fn ac2_split_uses_sample_spread() {
         assert!(cell(&[3000, 7000]).split);
+        assert!(cell(&[3000, 5000, 7000]).split);
         assert!(!cell(&[5000, 7000]).split);
         assert_eq!(cell(&[]).mean, None);
     }

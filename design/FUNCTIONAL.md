@@ -90,8 +90,9 @@ as new entries, each a title and a link. A subject another mod made could
 be added the same way; these are the scale's own.
 
 **Agents rate first.** In the frame editor Dana enables the rater role with
-two profiles, and a judge for effort. Each item soon has two agent opinions
-on importance and urgency and one assessment of effort, labelled. Under the
+two profiles, and a judge for effort. In the recorded S248 demo, one rater
+rates importance, the other rates urgency, and the judge assesses effort;
+each agent rates one dimension per entry. Under the
 lens "people and agents" item 7 is first.
 
 **Dana rates.** She walks the worklist by keyboard, rates the eight she

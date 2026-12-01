@@ -127,6 +127,11 @@ def main():
             assert next(row for row in agents if row['dimension'] == urgency)['mean'] == 8.0
             assert next(row for row in assessments if row['dimension'] == urgency)['count'] == 0
             assert next(row for row in assessments if row['dimension'] == effort)['mean'] == 2.0
+            for population, mean in [('people', 3.0), ('agents', 8.0)]:
+                rows = ok(preview, 'rating', 'api.scores', {'scale': scale,
+                    'lens': {'population': population, 'basis': 'opinions'}})
+                part = next(p for p in rows[0]['parts'] if p['dimension'] == urgency)
+                assert part['mean'] == mean, (population, part)
             work = ok(preview, 'rating', 'api.worklist', {'scale': scale,
                 'lens': {'population': 'both', 'basis': 'both'}, 'taker': None})
             assert {row['need'] for row in work} >= {'split', 'divergence'}, work

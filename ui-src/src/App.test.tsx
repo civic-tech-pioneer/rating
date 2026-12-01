@@ -141,6 +141,10 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(3));
   expect(calls.filter(call => call.name === 'api.rate').at(-1)?.args.dimension).toBe('d3');
+  (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales') as HTMLButtonElement).click();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '7' }));
+  expect(calls.filter(call => call.name === 'api.rate').length).toBe(3);
+  expect(root.querySelector('[role="status"]')).toBeNull();
 });
 
 test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {

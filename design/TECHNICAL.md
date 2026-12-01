@@ -8,8 +8,8 @@ worklist is read-only in S248; it does not take C1 claims.
 ## 1. The model
 
 Rating declares subject types and kinds and computes its aggregates with
-`attitudes-agg`. No state of its own (A7); contract tests are fixtures. It
-reads only its own kinds (`../attitudes` F-AGG-4).
+`attitudes-agg`. The scale and cell indexes live in host state; scale facts and
+ratings live in C1. Contract tests are fixtures. It reads only its own kinds (`../attitudes` F-AGG-4).
 
 ```
 current(rating.*) ─► rating.cells (n, mean, stdev, split per entry × dim, under a lens)
@@ -151,18 +151,11 @@ five error classes proposed before the WIT was built.
 
 A vanished source keeps its entry's copied title until removed. The page
 links to attitudes for approval, draft confirmation and a person's confirmed
-retraction; it does not call attitudes directly. The MCP toolset is outside
-S248.
-
-Drafts are confirmed in the attitudes page, never through this interface
+retraction; it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
 
 ### C2 records and role wiring
 
-All calls return `result<_, string>` with stable error codes. This follows
-C1's string errors and retains dependency-specific codes (`not_granted`,
-`creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`, etc.)
-without flattening them into the five proposed error classes.
 Scale, dimension, entry and subject IDs are strings, as in C1. A rating
 `milli` is a `u32` in [1000, 9000]; an override accepts [1, 9000]. A frame
 contains title, purpose, entry policy, optional preset, archived flag and
@@ -183,15 +176,15 @@ split, divergence and authored dots. `work-item` has cell, need, reason and
 priority. `inspect` includes current stated ratings and pending drafts,
 including current declines.
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
-re-read of the scale; it includes no private ratings. Rating keeps only an
-operational index of known scale IDs in host state so the no-argument C1
+re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs and cell refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
-Scale facts, ratings and aggregates remain in C1.
+Scale facts and ratings remain in C1; aggregates are computed per call.
 S248's local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.
 
-Not protected in S248: a mod granted C2 reads every space rating may read;
+Not protected in S248: key ratings still queued in the page can be lost when Dana closes the tab (rating#10).
+A mod granted C2 reads every space rating may read;
 rating does not police callers per space. The participant's grant of rating's
 interface is the boundary (R2.1).
 
@@ -241,9 +234,8 @@ Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
 judges, own entries.
 
-## 8. Open questions
+## 8. Ruled questions
 
-- **Q1 Agent weight by default.** Each agent voice weighs as one person, or
-  all of a person's agents together as one? Two profiles now outvote her.
-- **Q2 Weighted spread.** Should lens weights enter the stdev too?
-- **Q3 Reveal.** Port ComputeNet's creator-revealed board, or keep F-RAT-3?
+- **Q1 Agent weight:** each agent voice weighs as one person.
+- **Q2 Weighted spread:** spread uses the included rating values, without lens weights.
+- **Q3 Reveal:** F-RAT-3 holds; the page reveals others after Dana rates every entry or deliberately opens scores.
