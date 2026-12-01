@@ -8,17 +8,18 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 | Term | Meaning |
 |---|---|
 | scale | One question a space answers by rating, such as "what do we build next". A subject; its creator is who opened it. |
-| entry | A subject the scale rates: a backlog item, an idea, a proposal, often made by another capability. |
+| entry | A subject the scale rates: one the scale made itself (an item, with a title, an optional body and link), or one another capability or mod made. |
 | dimension | One axis of a scale, such as importance or effort: a subject of type `rating.dimension`, with what 1 and 9 mean on it. |
 | direction | How a dimension pulls the score: VALUE (higher is better), COST (higher is worse), FACTOR (a must-have; 1 sinks the score). |
 | weight | How much a dimension counts against the others of its direction. |
-| rating | One author's number from 1 to 9 for one entry on one dimension. |
-| input | A dimension fed by another aggregate instead of ratings, such as a deliberation's credence. |
+| rating | One author's number from 1 to 9 for one entry on one dimension, an opinion or an assessment. |
 | score | An entry's value × factor ÷ cost over the ratings, under a lens. |
 | split | Authors disagree on a dimension of an entry: at least two ratings, spread wide. |
 | divergence | People and agents disagree on a dimension of an entry. |
 | override | The creator's own score for an entry, shown beside the computed one. |
 | quadrant | A preset's reading of two dimensions, such as Eisenhower's do, schedule, delegate, drop. |
+| rater | The agent role that rates entries as opinions, as a participant would. |
+| judge | An agent voice that rates as assessments (`../attitudes` F-ATT-5), such as an effort estimate. |
 
 ## 2. Requirements
 
@@ -29,8 +30,9 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-SCL-3** The creator can add, change or drop a dimension at any time. Ratings on a dropped dimension stay in history and leave the score.
 - **F-SCL-4** The creator sets who may add entries: every author in the space, or only the creator.
 - **F-SCL-5** A scale can start from a preset. Eisenhower has importance and urgency, both VALUE, weight 1, and shows each entry's quadrant.
-- **F-SCL-6** An entry can be any subject in the space, made by any capability (`../attitudes` F-SUB-2). The same subject is the same entry each time it is added.
-- **F-SCL-7** The creator can feed a dimension from another aggregate instead of ratings. The scale names the aggregate, its version and the subject it reads.
+- **F-SCL-6** An author adds an existing subject in the space as an entry, made by any capability or mod (`../attitudes` F-SUB-2). The same subject is the same entry each time it is added.
+- **F-SCL-7** An author creates an entry in the scale directly, with a title, an optional body and an optional link. It is rating's own subject, and other mods can refer to it like any subject.
+- **F-SCL-8** The creator renames a scale, changes its purpose, and archives it. An archived scale leaves the list and keeps its ratings; the creator can restore it.
 
 ### 2.2 Rating
 
@@ -38,6 +40,9 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
+- **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
+- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty.
+- **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (`../attitudes` F-AGG-4).
 
 ### 2.3 Scores
 
@@ -46,48 +51,63 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-SCO-3** An entry is marked split when any of its dimensions is split. The dimension is named.
 - **F-SCO-4** A score is missing, not zero, when its entry lacks a rating on a side the scale needs. The view says which side.
 - **F-SCO-5** The creator can set or clear an override. An overridden entry places by the override, and both numbers show.
-- **F-SCO-6** Scores read through a lens (`../attitudes` F-AGG-2). A dimension where the people-only and agents-only means differ by 2 or more is named as a divergence.
+- **F-SCO-6** Scores, splits and divergences read through a lens (`../attitudes` F-AGG-2): people, agents or both, and opinions, assessments or both. A dimension where the people-only and agents-only means differ by 2 or more, under the lens's basis, is named as a divergence.
 
 ### 2.4 People and agents
 
-- **F-AGT-1** The rater role rates in its own agent voice. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
-- **F-AGT-2** A person's own coding agent rates in its agent voice too. Its ratings count as the person's only when it drafts them and the person confirms (`../attitudes` F-AGT-2); then they show as agent-assisted.
-- **F-AGT-3** Two people's agents on one model are two authors.
+- **F-AGT-1** The rater role rates in its own agent voice, as opinions. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
+- **F-AGT-2** The creator enables judges per scale and names the dimensions each judges. A judge, a role or an outside agent, rates those dimensions in its own voice as assessments, under the same blind ask as F-AGT-1.
+- **F-AGT-3** A person's own coding agent rates in its agent voice too. Its ratings count as the person's only when it drafts them and the person confirms (`../attitudes` F-AGT-2); then they show as agent-assisted.
+- **F-AGT-4** Two people's agents on one model are two authors.
+- **F-AGT-5** An agent outside the space's roles uses every call of the interface as a tool (`../attitudes` F-AGT-5): it lists scales, adds or creates entries, rates with a basis, reads scores and takes work, with the participant's consent.
 
 ### 2.5 Worklist and interface
 
 - **F-WRK-1** The worklist names unrated (entry, dimension) pairs, split dimensions and divergences, each with why and how much it matters.
 - **F-WRK-2** A taker sees entries they have not rated, least-rated first, in an order no score decides.
-- **F-API-1** Another mod opens a scale over its subjects, adds and removes entries, and reads the scores and the worklist. It is told when the scores change.
+- **F-API-1** The interface does all the page does (`../attitudes` F-APP-5): list, open, frame, archive and restore scales; set dimensions; add, create and remove entries; rate, decline and retract; set the override; read scores, cells, the worklist and the ratings behind a cell. A caller is told when the scores change.
+- **F-API-2** The interface is served to the page, to other mods, and to agents as an MCP toolset (`../attitudes/design/TECHNICAL.md` section 7).
 
-### 2.6 Showcase page
+### 2.6 The page
 
-It meets the shared rules F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). The demo: "rate twelve ideas", with two rater profiles that start at once.
+It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). Its objects are scales. The demo: "rate twelve ideas", with two rater profiles and an effort judge that start at once.
 
-- **F-SHW-R1** The matrix: entries by dimensions. Each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, with the mean.
-- **F-SHW-R2** A split cell is marked where the eye lands first, and opens to the two camps and their authors.
-- **F-SHW-R3** The score column reorders live as ratings arrive; an entry that moves shows from where.
-- **F-SHW-R4** With a two-axis preset, a 2×2 plot places each entry, and entries glide as ratings change; the Eisenhower quadrants are labelled.
-- **F-SHW-R5** Rating is one keystroke per cell (1 to 9) while walking the worklist, so a person rates a whole scale without the mouse.
+- **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
+- **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
+- **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
+- **F-PAG-4** Every cell opens to the ratings behind it: author, voice, basis, state, provenance and history, with retracted and declined ones shown.
+- **F-PAG-5** The matrix: entries by dimensions. Each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean.
+- **F-PAG-6** A split cell is marked where the eye lands first, and opens to the two camps and their authors.
+- **F-PAG-7** The score column reorders live as ratings arrive; an entry that moves shows from where.
+- **F-PAG-8** With a two-axis preset, a 2×2 plot places each entry, and entries glide as ratings change; the Eisenhower quadrants are labelled.
+- **F-PAG-9** Rating is one keystroke per cell (1 to 9) while walking the worklist, so a person rates a whole scale without the mouse.
 
 ## 3. Journeys
 
-**Triage opens a scale.** Dana's triage app opens "What next" from the
-Eisenhower preset over twenty backlog items and adds effort as COST. The
-generic rating page shows the same scale.
+**Dana opens a scale.** On the rating page Dana opens "What next" from the
+Eisenhower preset and adds effort as COST. She pastes twenty backlog items
+as new entries, each a title and a link. A subject another mod made could
+be added the same way; these are the scale's own.
 
-**Agents rate first.** Dana enables the rater role with two profiles. Each
-item soon has two agent ratings per dimension, labelled. Under the lens
-"people and agents" item 7 is first.
+**Agents rate first.** In the frame editor Dana enables the rater role with
+two profiles, and a judge for effort. Each item soon has two agent opinions
+on importance and urgency and one assessment of effort, labelled. Under the
+lens "people and agents" item 7 is first.
 
-**Dana rates.** She rates the eight she knows and leaves effort empty on
-three. Under "people only" item 3 is first. Item 7 shows a divergence on
-urgency: both agents said 8, Dana 3. Its row says so, and the worklist
-lists it for a second look.
+**Dana rates.** She walks the worklist by keyboard, rates the eight she
+knows and leaves effort empty on three. Under "people only" item 3 is
+first. Item 7 shows a divergence on urgency: both agents said 8, Dana 3.
+Its row says so, and the worklist lists it for a second look. She opens the
+cell and sees each rating with its author, voice and basis.
 
-**Her coding agent drafts.** Dana asks her coding agent to rate effort on
-the rest. It drafts; she confirms nine of ten. Those nine are hers, marked
-agent-assisted; the tenth stays empty.
+**Opinions or assessments.** Dana switches the lens to assessments only.
+Only effort is rated, by the judge; no item has a score, and the view says
+the value side lacks ratings. She switches back.
+
+**Her coding agent drafts.** In her terminal Dana asks her coding agent to
+estimate effort on the rest. It reads the scale through the toolset, drafts
+ten assessments, and she confirms nine. Those nine are hers, marked
+agent-assisted; the tenth stays empty. The page shows each as it arrives.
 
 ## 4. Open questions
 
