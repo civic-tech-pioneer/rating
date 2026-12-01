@@ -36,7 +36,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.2 Rating
 
-- **F-RAT-1** An author rates an entry on a dimension with a slider from 1 to 9. The anchors show; no number shows while dragging.
+- **F-RAT-1** An author rates an entry on a dimension from 1 to 9. S248 offers number keys and buttons with the dimension's 1 and 9 anchors. A slider remains a known page limit.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
@@ -56,8 +56,8 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.4 People and agents
 
 - **F-AGT-1** The rater role rates in its own agent voice, as opinions. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
-- **F-AGT-2** The creator enables judges per scale and names the dimensions each judges. A judge, a role or an outside agent, rates those dimensions in its own voice as assessments, under the same blind ask as F-AGT-1.
-- **F-AGT-3** A person's own coding agent rates in its agent voice too. Its ratings count as the person's only when it drafts them and the person confirms (`../attitudes` F-AGT-2); then they show as agent-assisted.
+- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. For S248, an outside caller of C2 can submit assessments only as drafts the participant confirms on attitudes; those become the person's ratings. Its own agent voice awaits a caller signature that the capability developer propagates (human ruling, 2026-12-01). Triage tracks the interim bridge behavior separately.
+- **F-AGT-3** In S248 a person's own coding agent calls C2 with a draft; the person confirms it on attitudes and it shows as agent-assisted. Its own stated agent voice awaits the caller-signature rule in F-AGT-2.
 - **F-AGT-4** Two people's agents on one model are two authors.
 - **F-AGT-5** An agent outside the space's roles uses every call of the interface as a tool (`../attitudes` F-AGT-5): it lists scales, adds or creates entries, rates with a basis, reads scores and takes work, with the participant's consent.
 

@@ -122,7 +122,7 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Your next ratings'));
-  Array.from(root.querySelectorAll('aside button')).find(button => button.textContent?.includes('d3'))?.click();
+  (Array.from(root.querySelectorAll('aside button')).find(button => button.textContent?.includes('d3')) as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.querySelector('[role="status"]')?.textContent).toContain('d3'));
   const assessment = Array.from(root.querySelectorAll('[role="status"] label')).find(label => label.textContent?.includes('Assessment'))?.querySelector('input') as HTMLInputElement;
   expect(assessment).toBeTruthy();

@@ -1,7 +1,7 @@
 # Rating: technical
 
-How rating does what `FUNCTIONAL.md` says. Interface names are proposals
-until the mod is adopted; section 8 holds the open questions. Store,
+How rating does what `FUNCTIONAL.md` says. Section 6 is the built C2
+contract; section 8 holds the open questions. Store,
 drafts and lenses are `../attitudes`' (its `TECHNICAL.md`). Rating's
 worklist is read-only in S248; it does not take C1 claims.
 
@@ -35,16 +35,21 @@ Any other mod can refer to a `rating.item` as a subject.
 
 | Kind | Subject | Value | Counts when |
 |---|---|---|---|
-| `rating.frame` | scale | title, purpose, entry policy, preset, raters, judges (voice or profile, dims), muted voices, archived | its author is the scale's creator |
+| `rating.frame` | scale | title, purpose, entry policy, preset, muted voices, archived, creator identity, and role configs stored alongside frame fields | its author is the scale's creator |
 | `rating.dim` | dimension | name, description, low, high, direction, weight (milli > 0), dropped | the creator |
-| `rating.include` | entry | in or out | the creator, or any author when the policy is open |
-| `rating.score` | cell | milli 1000..9000, or `declined` | entry in, dimension live, voice not muted; an agent voice's assessment only when the frame names it judge of that dim |
+| `rating.include` | entry | in or out | `add` and `create` allow any granted caller when the entry policy is open; `remove` is creator only |
+| `rating.score` | cell | milli 1000..9000, or `declined` | entry in, dimension live, voice not muted; C1 role assessments count only on the configured judge dimension; outside C2 calls are drafts for participant confirmation |
 | `rating.override` | entry | milli in (0, 9000] | the creator |
 
 Every attitude carries its basis (`../attitudes` TECHNICAL section 3). A
 person's assessment always counts; the judge rule above keeps an outside
 agent from claiming judge weight the creator did not give it. A value from
 elsewhere is a `rating.score` with its source in `prov` (F-RAT-7).
+Outside C2 callers submit drafts only in S248. Their draft source includes
+the actual `caller::identity()`, and the participant confirms it on the
+attitudes page. The caller's own stated agent voice needs an optional caller
+signature propagated by the capability developer (human ruling,
+2026-12-01); C1 does not yet expose it to rating.
 
 ## 3. The aggregates
 
@@ -101,9 +106,11 @@ once the taker rated every cell it may rate. Claim-taking is outside S248.
 - **Outside agents and mods** call C2 under a grant. Under C1's current
   caller-voice rule, their calls through rating can submit drafts for the
   participant to confirm; C1 will not let rating state as the external
-  caller. A requested stated rating returns `caller_requires_draft`. A
-  future C1 caller-chain rule (attitudes TECHNICAL 7, Q6) can enable their
-  own agent voices without allowing rating to impersonate them.
+  caller. A requested stated rating returns `caller_requires_draft`; the
+  draft source is prefixed with the caller identity so it cannot pose as
+  rating's page. A future optional caller signature, propagated by the
+  capability developer, can enable their own agent voices without allowing
+  rating to impersonate them (attitudes TECHNICAL 7, Q6).
 
 ## 6. The interface
 
@@ -111,37 +118,41 @@ once the taker rated every cell it may rate. Claim-taking is outside S248.
 granted mods. The MCP toolset is outside S248. The page calls C2 only;
 its links hand the participant to attitudes for approval and confirmation.
 
-- `scales(space, archived: bool) -> list<scale-row>`: title, entries,
-  ratings, split cells.
-- `open-scale(space, frame, dimensions) -> scale`; the frame carries the
-  optional `preset` and the dimension list supplies custom dimensions.
-  `get(scale) -> scale-view` includes frame, dimensions, entries and roles.
-- `set-frame(scale, frame)` renames and edits purpose, entry policy and muted
-  voices; `archive(scale, on: bool)` changes the archived flag. Creator only.
-- `set-dim(scale, dim) -> dim`, creator only.
-- `add(scale, list<subject>)`, `create(scale, title, body, link?) -> subject`,
-  `remove(scale, list<subject>)`; `allow-kind(scale, kind)` asks C1 for a
-  participant-approved read grant before an external subject may be added.
-  Re-adding a subject reuses its entry and ratings. An unreadable source
-  keeps its entry's copied title until removed.
-- `rate(scale, subject, dim, milli | declined, basis, draft, source?) -> id`;
-  `retract(scale, subject, dim)`. A caller cannot choose a voice. Rating's
-  page and outside callers submit drafts for confirmation on attitudes; a
-  caller may not use rating's agent voice for a stated rating. The person's
-  confirmed retraction also happens on attitudes. C1 does not let rating
-  retract another caller's voice.
-- `override(scale, subject, milli?)`, creator only.
-- `scores(scale, lens) -> list<row>`; `cells(scale, lens)`;
-  `worklist(scale, lens, taker?)`.
-- `inspect(scale, subject, dim?) -> list<rating-history>`: current stated
-  ratings and pending drafts, with author, voice, basis, state, source and
-  sequence. Full history awaits attitudes#29.
-- `configure-role(scale, name, profile, dimension, judge)` declares the C1
-  role and records its dimension in the scale, creator only.
-  `prepare-role-item(scale, name, subject, dimension) -> item` writes its
-  blind ask; `run-role` starts and `complete-role` collects that C1 role.
-  Preparing and running require rating's own page or the scale creator.
-- event `scores-changed(scale)`.
+| C2 call | Return | Caller rule in S248 |
+|---|---|---|
+| `scales(space, archived)` | `list<scale-row>` | Any granted C2 caller; rating's C1 read grant governs the space. |
+| `open-scale(space, frame, dimensions)` | scale ID | Any granted caller with rating's C1 write approval becomes the creator, whether page or mod. Preset is in `frame`; custom dimensions are supplied in the list. |
+| `get(scale)` | `scale-view` | Any granted caller. |
+| `set-frame(scale, frame)` | unit | Scale creator only; changes title, purpose, entry policy, preset, archived flag and muted voices, preserving role configs and external kinds. |
+| `archive(scale, on)` | unit | Scale creator only. |
+| `set-dim(scale, dimension)` | dimension ID | Scale creator only. |
+| `add(scale, subjects)` | unit | Creator, or any granted caller when `open-entries` is true. Re-add reuses the existing entry and ratings. |
+| `allow-kind(scale, kind)` | unit | Creator only; declares an external subject kind for participant-approved reading before `add`. |
+| `create(scale, title, body, link?)` | subject ID | Creator, or any granted caller when `open-entries` is true. |
+| `remove(scale, subjects)` | unit | Creator only. |
+| `rate(scale, subject, dimension, value, basis, draft, source?)` | attitude ID | Any granted caller may submit a draft. `draft=false` returns `caller_requires_draft` for page and outside callers. A caller cannot select a voice. Outside drafts prefix their source with the actual caller identity. |
+| `retract(scale, subject, dimension)` | unit | No external caller can currently succeed: page gets `use_attitudes_page`; a peer gets `caller_voice_not_supported`. C1 permits only rating's own mod voice, which C2 cannot expose to an outside caller. |
+| `override(scale, subject, milli?)` | unit | Creator only. |
+| `scores(scale, lens)` | `list<score-row>` | Any granted caller. |
+| `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
+| `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, or a caller for its derived `agent:<caller identity>` only; others get `taker_mismatch`. |
+| `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
+| `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
+| `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
+| `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
+| `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
+
+`changes.scores-changed(scale)` is the C2 event. All calls return
+`result<_, string>`; string error codes include `not_granted`,
+`creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
+`use_attitudes_page`, `caller_voice_not_supported` and `taker_mismatch`,
+plus dependency-specific C1 errors. These preserve more detail than the
+five error classes proposed before the WIT was built.
+
+A vanished source keeps its entry's copied title until removed. The page
+links to attitudes for approval, draft confirmation and a person's confirmed
+retraction; it does not call attitudes directly. The MCP toolset is outside
+S248.
 
 Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
@@ -161,8 +172,11 @@ from frame facts. A dimension contains name, description, low/high anchors, dire
 (VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
 people/agents/both and opinions/assessments/both.
 
-`scale-row` has a frame, entry count, rating count and split count. `scale-view`
-has frame, dimensions, entries and origins. `score-row` has subject, score,
+`scale-row` has id, frame, entry count, rating count and split count.
+`scale-view` has id, space, creator, frame, dimensions, entries (each with
+id, subject, title, body, link and origin) and roles (name, profile,
+dimension, judge). `rating-history` has id, author, voice, basis, state,
+optional milli value, source and sequence. `score-row` has subject, score,
 override, place, value, factor, cost, dimension contributions, missing sides,
 splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
 split, divergence and authored dots. `work-item` has cell, need, reason and
@@ -176,6 +190,10 @@ Scale facts, ratings and aggregates remain in C1.
 S248's local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.
+
+Not protected in S248: a mod granted C2 reads every space rating may read;
+rating does not police callers per space. The participant's grant of rating's
+interface is the boundary (R2.1).
 
 For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,

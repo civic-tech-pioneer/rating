@@ -1,0 +1,19 @@
+{
+  "space": "rating-demo",
+  "identity": "local/rating",
+  "role": "demo-rater-two",
+  "profile": "rating-demo-rater-b",
+  "subject": {
+    "kind": "local/rating#rating.todo",
+    "title": "Rate Open budget data on urgency"
+  },
+  "answer": [
+    54
+  ],
+  "mock_answer": [
+    {
+      "type": "text",
+      "text": "[54]"
+    }
+  ]
+}

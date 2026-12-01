@@ -158,6 +158,54 @@ fn entries(scale: &str, space: &str) -> Result<Vec<api::Entry>, String> {
     Ok(found)
 }
 
+fn all_entries(space: &str) -> Result<std::collections::BTreeMap<String, Vec<api::Entry>>, String> {
+    let mut by_scale = std::collections::BTreeMap::<String, Vec<api::Entry>>::new();
+    for inclusion in model::current(space, model::INCLUDE)? {
+        if model::decode(&inclusion.value)?["in"] != true {
+            continue;
+        }
+        let entry = model::ensure_kind(&inclusion.subject, model::ENTRY)?;
+        let [scale, subject_id] = entry.refs.as_slice() else {
+            return Err("invalid_entry".into());
+        };
+        by_scale.entry(scale.clone()).or_default().push(api::Entry {
+            id: entry.id,
+            subject: subject_id.clone(),
+            title: entry.title,
+            body: String::new(),
+            link: None,
+            origin: entry.origin.capability,
+        });
+    }
+    for entries in by_scale.values_mut() {
+        entries.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+    Ok(by_scale)
+}
+
+fn all_dimensions(
+    space: &str,
+) -> Result<std::collections::BTreeMap<String, Vec<api::Dimension>>, String> {
+    let mut by_scale = std::collections::BTreeMap::<String, Vec<api::Dimension>>::new();
+    for record in model::current(space, model::DIM)? {
+        let subject = model::ensure_kind(&record.subject, model::DIMENSION)?;
+        let Some(scale) = subject.refs.first() else {
+            return Err("invalid_dimension".into());
+        };
+        by_scale
+            .entry(scale.clone())
+            .or_default()
+            .push(model::read_dimension(
+                record.subject,
+                &model::decode(&record.value)?,
+            )?);
+    }
+    for dimensions in by_scale.values_mut() {
+        dimensions.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+    Ok(by_scale)
+}
+
 fn matching_entry(scale: &str, subject: &str, space: &str) -> Result<api::Entry, String> {
     entries(scale, space)?
         .into_iter()
@@ -275,13 +323,21 @@ fn accepted(
 }
 
 type CellRecords = std::collections::BTreeMap<(String, String), Vec<attitudes::Attitude>>;
+type VoiceRecords = std::collections::BTreeMap<(String, String), attitudes::Attitude>;
+
+fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
+    let author_voice = (attitude.author.clone(), attitude.voice.clone());
+    if by_voice
+        .get(&author_voice)
+        .is_none_or(|old| attitude.seq > old.seq)
+    {
+        by_voice.insert(author_voice, attitude);
+    }
+}
 
 fn all_cell_records(space: &str) -> Result<CellRecords, String> {
     let mut subjects = std::collections::BTreeMap::new();
-    let mut cells = std::collections::BTreeMap::<
-        (String, String),
-        std::collections::BTreeMap<String, attitudes::Attitude>,
-    >::new();
+    let mut cells = std::collections::BTreeMap::<(String, String), VoiceRecords>::new();
     for attitude in model::current(space, model::SCORE)? {
         let subject = if let Some(subject) = subjects.get(&attitude.subject) {
             subject
@@ -293,12 +349,7 @@ fn all_cell_records(space: &str) -> Result<CellRecords, String> {
             && let [entry, dimension] = subject.refs.as_slice()
         {
             let by_voice = cells.entry((entry.clone(), dimension.clone())).or_default();
-            if by_voice
-                .get(&attitude.voice)
-                .is_none_or(|old| attitude.seq > old.seq)
-            {
-                by_voice.insert(attitude.voice.clone(), attitude);
-            }
+            insert_latest(by_voice, attitude);
         }
     }
     Ok(cells
@@ -489,17 +540,21 @@ impl api::Guest for Mod {
     fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         let mut rows = Vec::new();
         let all_records = all_cell_records(&space)?;
+        let by_scale = all_entries(&space)?;
+        let by_dimension = all_dimensions(&space)?;
         for item in model::current(&space, model::FRAME)? {
             let value = model::decode(&item.value)?;
             let frame = model::read_frame(&value)?;
             if frame.archived != archived {
                 continue;
             }
-            let entries = entries(&item.subject, &space)?;
-            let dimensions = model::dimensions(&item.subject, &space)?;
+            let entries = by_scale.get(&item.subject).map_or(&[][..], Vec::as_slice);
+            let dimensions = by_dimension
+                .get(&item.subject)
+                .map_or(&[][..], Vec::as_slice);
             let cells = cells_from_records(
-                &entries,
-                &dimensions,
+                entries,
+                dimensions,
                 &value,
                 &item.subject,
                 &all_records,
@@ -768,8 +823,14 @@ impl api::Guest for Mod {
                 vec![entry.id, dimension],
             )?,
         };
+        let caller_identity = caller::identity();
+        let source = source.unwrap_or_else(|| "rating".into());
         let provenance = attitudes::SourceProvenance {
-            source: source.unwrap_or_else(|| "rating".into()),
+            source: if draft && caller_identity != "page" {
+                format!("caller:{caller_identity}; {source}")
+            } else {
+                source
+            },
         };
         let result = if draft {
             attitudes::draft(
@@ -1043,6 +1104,19 @@ impl api::Guest for Mod {
             };
             let view = Self::get(scale)?;
             let drafts = attitudes::drafts(&view.space)?;
+            let mut page_draft_cells = std::collections::BTreeSet::new();
+            if voice == "self" {
+                for draft in &drafts {
+                    if draft.kind == model::SCORE && draft.prov.source == "rating page" {
+                        let subject = model::get(&draft.subject)?;
+                        if subject.kind == model::CELL
+                            && let [entry, dimension] = subject.refs.as_slice()
+                        {
+                            page_draft_cells.insert((entry.clone(), dimension.clone()));
+                        }
+                    }
+                }
+            }
             let all_records = all_cell_records(&view.space)?;
             let mut rows = Vec::new();
             for entry in &view.entries {
@@ -1051,15 +1125,7 @@ impl api::Guest for Mod {
                 for dim in view.dimensions.iter().filter(|dim| !dim.dropped) {
                     let current = cell_records(&all_records, &entry.id, &dim.id);
                     let has_own = current.iter().any(|item| item.voice == voice)
-                        || (voice == "self"
-                            && drafts.iter().any(|item| {
-                                item.kind == model::SCORE
-                                    && item.prov.source == "rating page"
-                                    && model::get(&item.subject).is_ok_and(|subject| {
-                                        subject.kind == model::CELL
-                                            && subject.refs == [entry.id.clone(), dim.id.clone()]
-                                    })
-                            }));
+                        || page_draft_cells.contains(&(entry.id.clone(), dim.id.clone()));
                     if has_own {
                         coverage += 1;
                     } else {
@@ -1370,5 +1436,24 @@ mod tests {
             compare_score_rows(&row("b"), &row("a"), &counts, &hidden),
             std::cmp::Ordering::Less
         );
+    }
+
+    #[test]
+    fn two_authors_with_self_voice_both_count() {
+        let mut records = VoiceRecords::new();
+        let mut first = attitude("self", "opinion", "stated", b"3000");
+        first.author = "alice".into();
+        first.seq = 1;
+        let mut second = attitude("self", "opinion", "stated", b"7000");
+        second.author = "bob".into();
+        second.seq = 2;
+        insert_latest(&mut records, first.clone());
+        insert_latest(&mut records, second);
+        first.seq = 3;
+        first.value = b"5000".to_vec();
+        insert_latest(&mut records, first);
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[&("alice".into(), "self".into())].value, b"5000");
+        assert_eq!(records[&("bob".into(), "self".into())].value, b"7000");
     }
 }
