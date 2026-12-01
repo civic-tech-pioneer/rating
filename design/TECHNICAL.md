@@ -105,7 +105,7 @@ once the taker rated every cell it may rate.
 
 ## 6. The interface
 
-`rating.wit` (proposal). Served three ways (`../attitudes` TECHNICAL
+`rating.wit` (C2 design). Served three ways (`../attitudes` TECHNICAL
 section 7): to rating's page, to other mods by mod-to-mod calls, and to
 agents as the MCP toolset `rating`, within the participant's consent. The
 page calls nothing else (F-API-1).
@@ -120,8 +120,10 @@ page calls nothing else (F-API-1).
 - `add(scale, list<subject>)`, `create(scale, title, body?, link?) ->
   subject`, `remove(scale, list<subject>)`: unchanged entries write
   nothing; a vanished source keeps its entry until removed.
-- `rate(scale, subject, dim, milli | declined, basis, voice | draft,
-  prov?)`; `retract(scale, subject, dim, voice)`.
+- `rate(scale, subject, dim, milli | declined, basis, state | draft,
+  prov?)`; `retract(scale, subject, dim, state | draft)`. A caller cannot
+  choose an arbitrary voice. Rating's page submits the person's rating as a
+  draft to confirm on the attitudes page. Attitudes owns role voices.
 - `override(scale, subject, milli?)`, creator only.
 - `scores(scale, lens) -> list<row>`; `cells(scale, lens)`;
   `worklist(scale, lens, taker?)`.
@@ -132,13 +134,63 @@ page calls nothing else (F-API-1).
 Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
 
+### C2 records and role wiring
+
+All calls return `result<_, error>`. Errors distinguish invalid input, not
+found, permission denied, unapproved attitudes kinds and dependency failure.
+Scale, dimension, entry and subject IDs are strings, as in C1. A rating
+`milli` is a `u32` in [1000, 9000]; an override accepts [1, 9000]. A frame
+contains title, purpose, entry policy, optional preset, archived flag, rater
+profiles, judges with profile and dimension IDs, and muted agent voices. A
+dimension contains name, description, low/high anchors, direction
+(VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
+people/agents/both and opinions/assessments/both.
+
+`scale-row` has title, entry count, rating count and split count. `scale-view`
+has frame, dimensions, entries and origins. `score-row` has subject, score,
+override, place, value, factor, cost, dimension contributions, missing sides,
+splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
+split, divergence and authored dots. `work-item` has cell, need, reason and
+priority. `inspect` includes declines, retractions and pending drafts.
+`scores-changed(scale)` follows an effective change or a C1 `changed()`
+re-read of the scale; it includes no private ratings.
+
+For its own roles, rating uses the C1 role pattern: `declare-role` names an
+approved harness profile, worklist, item kind, `rating.score` output kind,
+basis (`opinion` rater or `assessment` judge) and `stated` mode. The
+participant enables each role per space on the attitudes page. Rating calls
+`run-role` and later `complete-role`; attitudes starts C5 and writes the
+result in verified `agent:<rating identity>/<role>/<profile>` voice. Rating
+does not import C5 sessions or pass a role voice to `state`. One role item
+represents one entry and dimension so the answer is one rating. Items have
+an opaque C1 subject ID. The role call must supply a blind ask containing
+the scale title, this entry's title/body/link and the dimension's name,
+anchors and direction, with no other entry, rating or score.
+
+**Blocked dependency:** C1 `run-role(space, name, item, ttl)` on attitudes main
+currently sends the harness only `[{"type":"text","text":item}]`, where
+`item` is the opaque subject ID. The session has no tools and cannot read
+the item's C1 record or rating frame. Thus the role cannot answer F-AGT-1's
+blind ask, even for one cell. The C1 role call needs a checked way to
+include that item's content and the scale/dimension context in the ask.
+The recommended C1 change is a role declaration with a fixed blind prompt
+template and a `run-role` input containing a checked item-scoped context;
+attitudes sends that context to C5 without broadening the agent's access.
+This changes C1's role wire contract and requires attitudes implementation
+and contract tests. Alternatively attitudes could send the item's stored
+title and body along with its ID, and rating could place the scale and
+dimension context in each item's body. That is a smaller C1 change, but
+ties the ask to subject text and requires rewriting role items when a
+frame changes. Keeping the current ID-only input is cheap but cannot
+produce meaningful ratings, so it does not meet this slice's outcomes.
+
 ## 7. What rating needs
 
 | # | From | Need | Today |
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses, claims | proposed (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | proposed |
-| N3 | agent layer | a tool-less session a mod starts for a role | `../agentic-harness` |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main; blind ask context missing |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | proposed |
 
