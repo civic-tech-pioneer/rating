@@ -75,17 +75,23 @@ def main():
                 demo = ok(preview, 'rating', 'api.scales', {'space': demo_space, 'archived': False})[0]
                 view = ok(preview, 'rating', 'api.get', {'scale': demo['id']})
                 assert len(view['entries']) == 12, len(view['entries'])
-                items = [item.text_content() for item in window.locator('section').filter(has_text='Recorded demo handoff').first.locator('code').all()]
-                assert len(items) == 3, items
+                handoff = window.locator('section').filter(has_text='Recorded demo handoff').first
+                items = [item.text_content() for item in handoff.locator('code').all()]
+                assert len(items) == 60, len(items)
+                item_records = [ok(preview, 'attitudes', 'api.get', {'id': item}) for item in items]
+                assert len({record['refs'][0] for record in item_records}) == 12
+                urgency = next(dim['id'] for dim in view['dimensions'] if dim['name'] == 'urgency')
+                assert any(record['refs'][1] == urgency for record in item_records)
                 ok(preview, 'attitudes', 'owner.demo-space', {'space': demo_space, 'enabled': True})
-                for cassette_file, item in zip(['rater-one', 'rater-two', 'effort-judge'], items):
-                    cassette = json.loads((Path(ROOT) / 'ui-src/public/cassettes' / f'{cassette_file}.json').read_text())
+                links = [link.get_attribute('href') for link in handoff.locator('a[download]').all()]
+                for cassette_link, item in zip(links, items):
+                    cassette = json.loads((Path(ROOT) / 'ui-src/public' / cassette_link.lstrip('./')).read_text())
                     ok(preview, 'attitudes', 'owner.replay', {'space': demo_space,
                         'identity': cassette['identity'], 'name': cassette['role'],
                         'item': item, 'value': cassette['answer']})
                 records = ok(preview, 'rating', 'api.inspect', {'scale': demo['id'],
                     'subject': view['entries'][0]['subject'], 'dimension': None})
-                assert len(records) == 3 and all(record['source'] == 'recorded' for record in records), records
+                assert len(records) == 5 and all(record['source'] == 'recorded' for record in records), records
                 assert not errors, errors
                 browser.close()
             print('page_flow: page rating and demo handoff, twelve entries, three recorded role voices')

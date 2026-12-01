@@ -117,6 +117,16 @@ def main():
                 'lens': {'population': 'both', 'basis': 'both'}})
             cell = next(row for row in cells if row['dimension'] == urgency)
             assert cell['divergence'] and cell['split'], cell
+            people = ok(preview, 'rating', 'api.cells', {'scale': scale,
+                'lens': {'population': 'people', 'basis': 'opinions'}})
+            agents = ok(preview, 'rating', 'api.cells', {'scale': scale,
+                'lens': {'population': 'agents', 'basis': 'opinions'}})
+            assessments = ok(preview, 'rating', 'api.cells', {'scale': scale,
+                'lens': {'population': 'both', 'basis': 'assessments'}})
+            assert next(row for row in people if row['dimension'] == urgency)['mean'] == 3.0
+            assert next(row for row in agents if row['dimension'] == urgency)['mean'] == 8.0
+            assert next(row for row in assessments if row['dimension'] == urgency)['count'] == 0
+            assert next(row for row in assessments if row['dimension'] == effort)['mean'] == 2.0
             work = ok(preview, 'rating', 'api.worklist', {'scale': scale,
                 'lens': {'population': 'both', 'basis': 'both'}, 'taker': None})
             assert {row['need'] for row in work} >= {'split', 'divergence'}, work

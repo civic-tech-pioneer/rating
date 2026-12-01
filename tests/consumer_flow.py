@@ -1,5 +1,6 @@
 """Prove a granted peer can call C2 and receive its event (TECHNICAL 6)."""
 import os
+import json
 import tempfile
 from role_flow import command, ok, page
 
@@ -21,10 +22,20 @@ def main():
             ok(preview, 'attitudes', 'owner.approve', {'space': SPACE,
                 'identity': grant['identity'], 'reads': grant['declared-reads'],
                 'writes': grant['declared-writes']})
-            ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
+            scale = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
                 'frame': frame, 'dimensions': []})
             assert ok(preview, 'rating-consumer', 'api.count-scales', {'space': SPACE}) == 1
             assert page(preview, 'rating-consumer', 'api.try-state', {}) == {'err': 'caller_requires_draft'}
+            assert page(preview, 'rating-consumer', 'api.try-prepare', {'scale': scale}) == {'err': 'creator_only'}
+            assert page(preview, 'rating-consumer', 'api.try-run-role', {'scale': scale}) == {'err': 'creator_only'}
+            item = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Peer note',
+                'body': '', 'link': None})
+            dim = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
+            ok(preview, 'rating-consumer', 'api.try-draft',
+                {'scale': scale, 'subject': item, 'dimension': dim})
+            drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+            assert drafts and all('rating-consumer' in json.dumps(draft['prov'])
+                for draft in drafts), drafts
             assert page(preview, 'rating-consumer', 'api.received', {}) >= 1
             print('consumer_flow: C2 call and scores-changed subscription')
         finally:

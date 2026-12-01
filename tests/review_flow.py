@@ -44,6 +44,19 @@ def main():
                     ok(preview, 'rating', 'api.rate', {'scale': scale, 'subject': item,
                         'dimension': dim, 'value': {'milli': 1000 * (1 + (i + n) % 9)},
                         'basis': 'opinion', 'draft': True, 'source': 'rating page'})
+            extra = ok(preview, 'rating', 'api.create', {'scale': scale,
+                'title': 'Unrated', 'body': '', 'link': None})
+            own = ok(preview, 'rating', 'api.worklist',
+                {'scale': scale, 'lens': LENS, 'taker': 'self'})
+            assert {item['subject'] for item in own} == {extra}, own
+            for k in range(4):
+                other = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
+                    'frame': {**frame, 'title': f'S{k}'}, 'dimensions': []})
+                for i in range(12):
+                    ok(preview, 'rating', 'api.create', {'scale': other,
+                        'title': f'X{k}{i}', 'body': '', 'link': None})
+            assert len(ok(preview, 'rating', 'api.scales',
+                {'space': SPACE, 'archived': False})) >= 5
             drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
             ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                 'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in drafts]})
@@ -87,6 +100,53 @@ def main():
             ok(preview, 'rating', 'api.archive', {'scale': scale, 'on': True})
             assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['archived'] is True
             ok(preview, 'rating', 'api.archive', {'scale': scale, 'on': False})
+            golden_frame = {**frame, 'title': 'Golden score', 'preset': None}
+            golden_dims = [
+                {'id': '', 'name': name, 'description': '', 'low': 'low', 'high': 'high',
+                 'direction': direction, 'weight': weight, 'dropped': False}
+                for name, direction, weight in [('value', 'value', 1000),
+                    ('factor', 'factor', 1000), ('cost', 'cost', 1000)]
+            ]
+            golden = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
+                'frame': golden_frame, 'dimensions': golden_dims})
+            idea = ok(preview, 'rating', 'api.create', {'scale': golden,
+                'title': 'Golden idea', 'body': '', 'link': None})
+            for dim in ok(preview, 'rating', 'api.get', {'scale': golden})['dimensions']:
+                value = {'value': 7000, 'factor': 5000, 'cost': 2000}[dim['name']]
+                ok(preview, 'rating', 'api.rate', {'scale': golden, 'subject': idea,
+                    'dimension': dim['id'], 'value': {'milli': value},
+                    'basis': 'opinion', 'draft': True, 'source': 'rating page'})
+            pending = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+            ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
+            golden_row = ok(preview, 'rating', 'api.scores',
+                {'scale': golden, 'lens': LENS})[0]
+            assert abs(golden_row['score'] - 1.75) < 1e-10, golden_row
+            extra_factor = ok(preview, 'rating', 'api.set-dim', {'scale': golden,
+                'dimension': {'id': '', 'name': 'factor two', 'description': '',
+                    'low': 'low', 'high': 'high', 'direction': 'factor',
+                    'weight': 3000, 'dropped': False}})
+            ok(preview, 'rating', 'api.rate', {'scale': golden, 'subject': idea,
+                'dimension': extra_factor, 'value': {'milli': 9000},
+                'basis': 'opinion', 'draft': True, 'source': 'rating page'})
+            pending = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+            ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
+            weighted = ok(preview, 'rating', 'api.scores',
+                {'scale': golden, 'lens': LENS})[0]
+            assert abs(weighted['score'] - (7 * (0.5 ** 0.25) / 2)) < 1e-10, weighted
+            threshold = ok(preview, 'rating', 'api.create', {'scale': scale,
+                'title': 'Threshold', 'body': '', 'link': None})
+            for dim in view['dimensions']:
+                ok(preview, 'rating', 'api.rate', {'scale': scale, 'subject': threshold,
+                    'dimension': dim['id'], 'value': {'milli': 5000 if dim['name'] in ['importance', 'urgency'] else 2000},
+                    'basis': 'opinion', 'draft': True, 'source': 'rating page'})
+            pending = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
+            ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
+            threshold_row = next(row for row in ok(preview, 'rating', 'api.scores',
+                {'scale': scale, 'lens': LENS}) if row['subject'] == threshold)
+            assert threshold_row['quadrant'] == 'do', threshold_row
             print('review_flow: 12 by 3 ratings remain scoreable')
         finally:
             if preview:

@@ -20,6 +20,19 @@ impl api::Guest for Mod {
         )
     }
 
+    fn try_draft(scale: String, subject: String, dimension: String) -> Result<String, String> {
+        rating::rate(&scale, &subject, &dimension, rating::RatingValue::Milli(7000),
+            "opinion", true, Some("rating page"))
+    }
+
+    fn try_prepare(scale: String) -> Result<String, String> {
+        rating::prepare_role_item(&scale, "rater-one", "item", "dimension")
+    }
+
+    fn try_run_role(scale: String) -> Result<String, String> {
+        rating::run_role(&scale, "rater-one", "item", "dimension")
+    }
+
     fn received() -> u32 {
         state::get("score-events")
             .as_deref()

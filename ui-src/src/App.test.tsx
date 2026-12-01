@@ -102,3 +102,66 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   expect(root.textContent).toContain('Upper camp:');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/);
 });
+
+test('r2_key_and_button_rate_the_visible_cell_once', async () => {
+  const calls: { name: string; args: any }[] = [];
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  window.watane = { on: () => undefined, call: async (name, args: any) => {
+    calls.push({ name, args });
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
+      dimensions: ['d1','d2','d3'].map(id => ({ id, name: id, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false })),
+      entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
+    if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
+    if (name === 'api.worklist') return { ok: ['d1','d2','d3'].map(dimension => ({ subject: 'item', dimension, need: 'rate', reason: '', priority: 1000 })) };
+    if (name === 'api.rate') return { ok: 'draft' };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Your next ratings'));
+  Array.from(root.querySelectorAll('aside button')).find(button => button.textContent?.includes('d3'))?.click();
+  await vi.waitFor(() => expect(root.querySelector('[role="status"]')?.textContent).toContain('d3'));
+  const assessment = Array.from(root.querySelectorAll('[role="status"] label')).find(label => label.textContent?.includes('Assessment'))?.querySelector('input') as HTMLInputElement;
+  expect(assessment).toBeTruthy();
+  assessment.click();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1));
+  expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3']);
+  expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment');
+  const next = root.querySelector('[role="status"]')?.textContent;
+  (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
+  expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
+});
+
+test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  const entries = Array.from({ length: 12 }, (_, i) => ({ id: `e${i}`, subject: `item${i}`, title: `Idea ${i}`, body: '', link: null, origin: 'page' }));
+  const roles = ['r1','r2','judge'].map(name => ({ name, profile: name, dimension: 'd', judge: name === 'judge' }));
+  let inFlight = 0, highWater = 0, starts = 0;
+  window.watane = { on: () => undefined, call: async name => {
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 12, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
+    if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
+    if (name === 'api.run-role') {
+      starts += 1; inFlight += 1; highWater = Math.max(highWater, inFlight);
+      if (inFlight > 32) { inFlight -= 1; return { err: 'too many page calls' }; }
+      await new Promise(resolve => setTimeout(resolve, 2));
+      inFlight -= 1; return { ok: 'session' };
+    }
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('12 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('12 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Start all role ratings'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Start all role ratings'))?.click();
+  await vi.waitFor(() => expect(starts).toBe(36));
+  await vi.waitFor(() => expect(inFlight).toBe(0));
+  expect(highWater).toBeLessThanOrEqual(8);
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+});
