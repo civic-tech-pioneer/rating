@@ -163,26 +163,36 @@ participant enables each role per space on the attitudes page. Rating calls
 result in verified `agent:<rating identity>/<role>/<profile>` voice. Rating
 does not import C5 sessions or pass a role voice to `state`. One role item
 represents one entry and dimension so the answer is one rating. Items have
-an opaque C1 subject ID. The role call must supply a blind ask containing
-the scale title, this entry's title/body/link and the dimension's name,
-anchors and direction, with no other entry, rating or score.
+an opaque C1 subject ID and carry their own blind ask text.
 
-**Blocked dependency:** C1 `run-role(space, name, item, ttl)` on attitudes main
-currently sends the harness only `[{"type":"text","text":item}]`, where
-`item` is the opaque subject ID. The session has no tools and cannot read
-the item's C1 record or rating frame. Thus the role cannot answer F-AGT-1's
-blind ask, even for one cell. The C1 role call needs a checked way to
-include that item's content and the scale/dimension context in the ask.
-The recommended C1 change is a role declaration with a fixed blind prompt
-template and a `run-role` input containing a checked item-scoped context;
-attitudes sends that context to C5 without broadening the agent's access.
-This changes C1's role wire contract and requires attitudes implementation
-and contract tests. Alternatively attitudes could send the item's stored
-title and body along with its ID, and rating could place the scale and
-dimension context in each item's body. That is a smaller C1 change, but
-ties the ask to subject text and requires rewriting role items when a
-frame changes. Keeping the current ID-only input is cheap but cannot
-produce meaningful ratings, so it does not meet this slice's outcomes.
+Attitudes S250 changes `run-role` to send the session the role item's stored
+type, title and body, plus the titles of subjects named by its refs. There is
+no new C1 call or context argument. Rating writes the blind ask into each
+role item's title and body: the scale title, this entry's title/body/link,
+the dimension name, description, 1 and 9 anchors and how to answer. It
+contains no other entry, rating or score. Until S250 merges, a session
+receives only the opaque item ID; the complete prompt can be checked after
+that merge.
+
+**Remaining C1 dependency (S248):** `current(space, kinds, subjects)` returns
+only the latest stated attitude per author/voice/subject/kind. `drafts(space)`
+returns only pending drafts. Neither returns previous states or retractions.
+`rating.inspect` therefore cannot show the required full history, including
+retracted and superseded ratings (F-PAG-4, outcome 4). C1 also permits only
+its own page to call `retract` with `self`; rating's page cannot retract a
+person's confirmed rating under F-RAT-6. A checked, read-only C1 history
+query and an owner-approved way for a person to retract their own confirmed
+rating from a capability page are needed, or the two S248 outcomes must be
+revised. Rating cannot reconstruct role or confirmed draft history locally:
+attitudes writes both without calling rating.
+
+Decision requested from the deputy: extend C1 with a bounded history query
+checked by the same kind and subject grants as `current`, and define how a
+participant retracts their own confirmed rating from a capability page.
+This is the recommended option. It adds a C1 interface revision and tests,
+but preserves F-PAG-4 and F-RAT-6. The alternative is to remove history and
+in-page retraction from S248, which needs no C1 work but changes outcomes 2
+and 4; restoring either later would add a new interface and page flow.
 
 ## 7. What rating needs
 
@@ -190,7 +200,7 @@ produce meaningful ratings, so it does not meet this slice's outcomes.
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses, claims | proposed (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | proposed |
-| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main; blind ask context missing |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main; S250 supplies blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | proposed |
 
