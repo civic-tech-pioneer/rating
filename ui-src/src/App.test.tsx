@@ -113,7 +113,9 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
       dimensions: ['d1','d2','d3'].map(id => ({ id, name: id, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false })),
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
-    if (name === 'api.worklist') return { ok: ['d1','d2','d3'].map(dimension => ({ subject: 'item', dimension, need: 'rate', reason: '', priority: 1000 })) };
+    if (name === 'api.worklist') return { ok: args.taker === null
+      ? [{ subject: 'item', dimension: 'd3', need: 'split', reason: '', priority: 700 }]
+      : ['d1','d2','d3'].map(dimension => ({ subject: 'item', dimension, need: 'rate', reason: '', priority: 1000 })) };
     if (name === 'api.rate') return { ok: 'draft' };
     return { err: 'unexpected call' };
   } };
@@ -127,7 +129,7 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   const assessment = Array.from(root.querySelectorAll('[role="status"] label')).find(label => label.textContent?.includes('Assessment'))?.querySelector('input') as HTMLInputElement;
   expect(assessment).toBeTruthy();
   assessment.click();
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
+  assessment.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1));
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3']);
   expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment');
@@ -135,6 +137,10 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
+  (Array.from(root.querySelectorAll('aside button')).filter(button => button.textContent?.includes('d3')).pop() as HTMLButtonElement).click();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(3));
+  expect(calls.filter(call => call.name === 'api.rate').at(-1)?.args.dimension).toBe('d3');
 });
 
 test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
@@ -164,4 +170,29 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   await vi.waitFor(() => expect(inFlight).toBe(0));
   expect(highWater).toBeLessThanOrEqual(8);
   expect(root.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('r3_hides_other_ratings_until_scores_are_opened', async () => {
+  const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  window.watane = { on: () => undefined, call: async name => {
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
+      dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
+      entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
+    if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 9, spread: 0, split: true, divergence: true,
+      ratings: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 9000, source: 'test', seq: 1 }] }] };
+    if (name === 'api.scores') return { ok: [] };
+    if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
+  expect(root.querySelector('table')?.textContent).not.toContain('9.00');
+  expect(root.querySelector('table')?.textContent).not.toContain('Split');
+  expect(root.querySelector('table')?.querySelectorAll('[data-voice]').length).toBe(0);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')?.click();
+  expect(root.querySelector('table')?.textContent).toContain('9.00');
 });

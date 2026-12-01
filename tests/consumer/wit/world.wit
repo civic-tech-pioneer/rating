@@ -1,6 +1,7 @@
 package mods:rating-consumer@0.1.0;
 interface api {
   count-scales: func(space: string) -> result<u32, string>;
+  try-retract: func(scale: string, subject: string, dimension: string) -> result<_, string>;
   try-state: func() -> result<string, string>;
   try-draft: func(scale: string, subject: string, dimension: string) -> result<string, string>;
   try-prepare: func(scale: string) -> result<string, string>;

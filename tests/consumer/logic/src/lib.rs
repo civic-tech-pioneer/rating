@@ -9,6 +9,9 @@ use watane::host::state;
 struct Mod;
 
 impl api::Guest for Mod {
+    fn try_retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
+        rating::retract(&scale, &subject, &dimension)
+    }
     fn count_scales(space: String) -> Result<u32, String> {
         Ok(rating::scales(&space, false)?.len() as u32)
     }

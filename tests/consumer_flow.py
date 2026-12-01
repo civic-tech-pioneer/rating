@@ -34,8 +34,19 @@ def main():
             ok(preview, 'rating-consumer', 'api.try-draft',
                 {'scale': scale, 'subject': item, 'dimension': dim})
             drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
-            assert drafts and all('rating-consumer' in json.dumps(draft['prov'])
+            assert drafts and all(draft['prov']['source'] == 'caller:local/rating-consumer; rating page'
                 for draft in drafts), drafts
+            own = ok(preview, 'rating', 'api.worklist', {'scale': scale,
+                'lens': {'population': 'both', 'basis': 'both'}, 'taker': 'self'})
+            assert {'subject': item, 'dimension': dim} in [
+                {'subject': row['subject'], 'dimension': row['dimension']} for row in own], own
+            assert page(preview, 'rating', 'api.rate', {'scale': scale, 'subject': item,
+                'dimension': dim, 'value': {'milli': 7000}, 'basis': 'opinion',
+                'draft': False, 'source': 'page'}) == {'err': 'caller_requires_draft'}
+            assert page(preview, 'rating', 'api.retract', {'scale': scale,
+                'subject': item, 'dimension': dim}) == {'err': 'use_attitudes_page'}
+            assert page(preview, 'rating-consumer', 'api.try-retract', {'scale': scale,
+                'subject': item, 'dimension': dim}) == {'err': 'caller_voice_not_supported'}
             assert page(preview, 'rating-consumer', 'api.received', {}) >= 1
             print('consumer_flow: C2 call and scores-changed subscription')
         finally:
