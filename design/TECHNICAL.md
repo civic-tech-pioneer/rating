@@ -262,9 +262,10 @@ most 12 of these 152 steps and keeps its place in rating's host state
 done, and the page calls again until they all are. A call that stops, out
 of fuel or refused by C1, continues where it stopped on the next call, with
 the subjects already made, as long as one 12-step call still fits (the
-limit below); the page retries a fuel stop once, and when the same step stops
-again it says the app has grown past the demo instead of promising a
-continuation (#39.1). After the last step the demo scale's own records
+limit below); the page retries a fuel stop once, and when the retry stops
+too it says the app has grown past the demo instead of promising a
+continuation (#39.1). A fuel stop while it prepares the live-space handoff
+reads as an ordinary one, and the page counts the role items it prepares. After the last step the demo scale's own records
 make the space live, so a further run there returns `live_attitudes_present`
 at once; the page opens the existing demo scale instead of replaying when it
 holds all 36 ratings.
