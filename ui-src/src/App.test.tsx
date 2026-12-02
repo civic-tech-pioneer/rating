@@ -62,10 +62,15 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '3' }));
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
   await vi.waitFor(() => expect(releases.length).toBe(1));
+  expect(root.textContent).toContain('Saving 2 ratings');
+  const closing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
   releases.shift()?.();
   await vi.waitFor(() => expect(releases.length).toBe(1));
   releases.shift()?.();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
+  await vi.waitFor(() => expect(root.textContent).not.toContain('Saving 2 ratings'));
   expect(new Set(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).size).toBe(2);
 });
 
@@ -242,6 +247,7 @@ test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
 });
 
 test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
+  let includeOwnDraft = true;
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const agent = { id: 'a:28', author: 'self', voice: 'agent:local/rating/rater-one/mock-rater-a', basis: 'opinion', state: 'stated', value: 8000, source: 'session:mock-1', seq: 28 };
   const own = { id: 'a:50', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 5000, source: 'rating page', seq: 50 };
@@ -253,7 +259,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
                 { id: 'f', subject: 'item2', title: 'Bravo two', body: '', link: null, origin: 'page' }] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 8, spread: 0, split: false, divergence: false, ratings: [agent] }] };
     if (name === 'api.scores') return { ok: [] };
-    if (name === 'api.inspect') return { ok: [agent, own] };
+    if (name === 'api.inspect') return { ok: includeOwnDraft ? [agent, own] : [agent] };
     if (name === 'api.worklist') return { ok: [{ subject: 'item2', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
     return { err: 'unexpected call' };
   } };
@@ -265,5 +271,10 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   (root.querySelector('.cell button') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
   expect(root.textContent).not.toContain('stated · 8');
-  expect(root.textContent).toContain('draft · 5'); // fails today: the panel lists nothing
+  expect(root.textContent).toContain('Your draft, pending confirmation');
+  expect(root.textContent).toContain('draft · 5');
+  includeOwnDraft = false;
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Other ratings are hidden until you rate every entry or show scores.'));
+  expect(root.textContent).not.toContain('stated · 8');
 });
