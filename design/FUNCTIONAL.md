@@ -36,7 +36,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.2 Rating
 
-- **F-RAT-1** An author rates an entry on a dimension from 1 to 9. S248 offers number keys and buttons with the dimension's 1 and 9 anchors. A slider remains a known page limit.
+- **F-RAT-1** An author rates an entry on a dimension from 1 to 9 with number keys, buttons or a slider. The 1 and 9 anchors show; the slider's number stays hidden while dragging and an arrow-key step counts only when the author commits it.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
