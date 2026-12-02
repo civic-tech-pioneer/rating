@@ -63,6 +63,7 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
   await vi.waitFor(() => expect(releases.length).toBe(1));
   expect(root.textContent).toContain('Saving 2 ratings');
+  expect((Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales') as HTMLButtonElement).disabled).toBe(true);
   const closing = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(closing);
   expect(closing.defaultPrevented).toBe(true);
