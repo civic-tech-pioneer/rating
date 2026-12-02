@@ -186,6 +186,7 @@ test('r3_hides_other_ratings_until_scores_are_opened', async () => {
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 9, spread: 0, split: true, divergence: true,
       ratings: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 9000, source: 'test', seq: 1 }] }] };
     if (name === 'api.scores') return { ok: [] };
+    if (name === 'api.inspect') return { ok: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 9000, source: 'test', seq: 1 }] };
     if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
     return { err: 'unexpected call' };
   } };

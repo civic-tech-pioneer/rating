@@ -97,7 +97,7 @@ lens "people and agents" item 7 is first.
 
 **Dana rates.** She walks the worklist by keyboard, rates the eight she
 knows and leaves effort empty on three. Under "people only" item 3 is
-first. Item 7 shows a divergence on urgency: both agents said 8, Dana 3.
+first. Item 7 shows a divergence on urgency: the urgency agent said 8, Dana 3.
 Its row says so, and the worklist lists it for a second look. She opens the
 cell and sees each rating with its author, voice and basis.
 

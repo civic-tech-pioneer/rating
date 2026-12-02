@@ -1,14 +1,14 @@
 # Rating: technical
 
 How rating does what `FUNCTIONAL.md` says. Section 6 is the built C2
-contract; section 8 holds the open questions. Store,
+contract; section 8 records the ruled questions. Store,
 drafts and lenses are `../attitudes`' (its `TECHNICAL.md`). Rating's
 worklist is read-only in S248; it does not take C1 claims.
 
 ## 1. The model
 
 Rating declares subject types and kinds and computes its aggregates with
-`attitudes-agg`. The scale and cell indexes live in host state; scale facts and
+`attitudes-agg`. The scale, cell and role-item indexes live in host state; scale facts and
 ratings live in C1. Contract tests are fixtures. It reads only its own kinds (`../attitudes` F-AGG-4).
 
 ```
@@ -176,17 +176,23 @@ split, divergence and authored dots. `work-item` has cell, need, reason and
 priority. `inspect` includes current stated ratings and pending drafts,
 including current declines.
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
-re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs and cell refs in host state so the no-argument C1
+re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
 Scale facts and ratings remain in C1; aggregates are computed per call.
 S248's local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.
 
-Not protected in S248: key ratings still queued in the page can be lost when Dana closes the tab (rating#10).
-A mod granted C2 reads every space rating may read;
-rating does not police callers per space. The participant's grant of rating's
-interface is the boundary (R2.1).
+Not protected in S248:
+
+- Adding entries can run out of fuel once a space holds a few full backlogs
+  (about 60 entries with three dimensions and drafts pending); rating#12
+  tracks this limit and attitudes#35 tracks the C1 get cost.
+- Key ratings still queued in the page can be lost when Dana closes the tab
+  or when she switches scale (rating#10).
+- A mod granted C2 reads every space rating may read; rating does not police
+  callers per space. The participant's grant of rating's interface is the
+  boundary (R2.1).
 
 For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
@@ -236,6 +242,8 @@ judges, own entries.
 
 ## 8. Ruled questions
 
-- **Q1 Agent weight:** each agent voice weighs as one person.
+The PLAN Deputy decisions of 2026-12-01 ruled Q1–Q3:
+
+- **Q1 Agent weight:** each agent voice weighs as one author.
 - **Q2 Weighted spread:** spread uses the included rating values, without lens weights.
 - **Q3 Reveal:** F-RAT-3 holds; the page reveals others after Dana rates every entry or deliberately opens scores.

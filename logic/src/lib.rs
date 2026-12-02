@@ -1445,9 +1445,16 @@ mod tests {
         assessment.id = "assessment".into();
         let mut agent = attitude("agent:rater", "opinion", "stated", b"5000");
         agent.id = "agent".into();
+        let mut agent_assessment = attitude(
+            "agent:local/rating/judge/p",
+            "assessment",
+            "stated",
+            b"9000",
+        );
+        agent_assessment.id = "agent-assessment".into();
         let records = std::collections::BTreeMap::from([(
             ("entry".into(), "dim".into()),
-            vec![opinion, assessment, agent],
+            vec![opinion, assessment, agent, agent_assessment],
         )]);
         let entries = [api::Entry {
             id: "entry".into(),
@@ -1471,7 +1478,7 @@ mod tests {
             cells_from_records(
                 &entries,
                 &dimensions,
-                &json!({"muted":[]}),
+                &json!({"muted":[],"roles":[{"name":"judge","profile":"p","dimension":"dim","judge":true}]}),
                 "scale",
                 &records,
                 api::Lens {
@@ -1483,6 +1490,7 @@ mod tests {
         };
         assert!(row(api::BasisFilter::Opinions));
         assert!(!row(api::BasisFilter::Both));
+        assert!(!row(api::BasisFilter::Assessments));
     }
 
     #[test]
