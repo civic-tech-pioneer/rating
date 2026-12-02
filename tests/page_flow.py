@@ -69,6 +69,20 @@ def main():
             demo = ok(preview, 'rating', 'api.scales', {'space': demo_space, 'archived': False})[0]
             view = ok(preview, 'rating', 'api.get', {'scale': demo['id']})
             assert len(view['entries']) == 12, len(view['entries'])
+            # S291: the demo opens hidden with Alice's progress; at phone width in dark, nothing scrolls sideways.
+            window.get_by_text('0 of 12 entries rated').first.wait_for()
+            phone = browser.new_page(viewport={'width': 375, 'height': 800}, color_scheme='dark')
+            phone.on('pageerror', lambda error: errors.append(str(error)))
+            phone.goto(url)
+            phone.get_by_label('Space', exact=True).fill(demo_space)
+            phone.get_by_role('button', name='Show scales').click()
+            phone.get_by_role('button', name='Rate twelve ideas ·').click()
+            phone.get_by_text('0 of 12 entries rated').first.wait_for()
+            width = phone.evaluate('[document.documentElement.scrollWidth, innerWidth]')
+            assert width[0] <= width[1], width
+            assert phone.evaluate("getComputedStyle(document.documentElement).backgroundColor") == 'rgb(11, 13, 24)'
+            assert phone.get_by_role('button', name='9', exact=True).is_visible()
+            phone.close()
             records = ok(preview, 'rating', 'api.inspect', {'scale': demo['id'],
                 'subject': view['entries'][0]['subject'], 'dimension': None})
             assert len(records) == 3 and all(record['source'] == 'recorded' for record in records), records
