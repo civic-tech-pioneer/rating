@@ -1192,8 +1192,8 @@ impl api::Guest for Mod {
                 for draft in &drafts {
                     if draft.kind == model::SCORE
                         && draft.prov.source == "rating page"
-                        && let Some(refs) =
-                            resolve_cell(&view.space, &draft.subject, &mut subjects)?
+                        && let Ok(Some(refs)) =
+                            resolve_cell(&view.space, &draft.subject, &mut subjects)
                     {
                         page_draft_cells.insert(refs);
                     }
