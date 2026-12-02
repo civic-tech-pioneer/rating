@@ -1,0 +1,34 @@
+{
+  "steps": [
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          { "idea": "Moon base", "role": "demo-rater-one", "value": [55] }
+        ]
+      },
+      "returns": { "err": "demo_idea_unknown" }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          { "idea": "Better bus stops", "role": "demo-rater-one", "value": [55] }
+        ]
+      },
+      "returns": { "err": "live_attitudes_present" }
+    }
+  ],
+  "fakes": {
+    "mods:attitudes/api": {
+      "declare": { "ok": null },
+      "declare-role": { "ok": null },
+      "subject": { "ok": "s1" },
+      "replay": { "err": "live_attitudes_present" },
+      "state": { "err": "state_must_not_precede_replay" },
+      "current": { "ok": [] }
+    }
+  }
+}
