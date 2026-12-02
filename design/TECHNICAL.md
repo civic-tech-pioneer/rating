@@ -249,9 +249,9 @@ and the role-item markers, and the frame (with its three role configs)
 last, since the frame is what lists the scale.
 
 Every C1 write reads and rewrites C1's whole store (attitudes `load` and
-`save`, at CI's pin and on main after S282, which sharded reads only), so a
-write costs more as the app holds more, and 152 of them in one call ran out
-of fuel once an app held two earlier demos. So one `run-demo` call runs at
+`save`; S282, at CI's pin `8ea030e`, sharded reads only), so a write costs
+more as the app holds more, and 152 of them in one call ran out of fuel once
+an app held two earlier demos (at the earlier pin `9e5bca2`). So one `run-demo` call runs at
 most 12 of these 152 steps and keeps its place in rating's host state
 (`rating-demo-run:<space>`, after every step); it returns how many steps are
 done, and the page calls again until they all are. A call that stops, out
@@ -280,10 +280,12 @@ and the answers replayed stay in C1; the next call continues from there. A
 call that runs out of fuel after its C1 write but before it keeps its place
 repeats that step on the next call: an orphan subject no scale lists, or a
 second recorded answer in the same voice, which `current` folds into one.
-The run still grows with the app, as C1's writes do: with CI's pins, a
-fresh space ran ten demos in one app before a 12-step call ran out of fuel
-on the eleventh; with attitudes main (`8ea030e`), twelve of twelve ran. The cure is C1 writes that cost what they write, an
-attitudes change.
+The run still grows with the app, as C1's writes do: at CI's attitudes pin
+(`8ea030e`, S282 sharded reads), one app ran seventeen demos, each in a fresh
+space, and a 12-step call of the eighteenth ran out of fuel; the live-space
+handoff still prepared all 36 role items after those seventeen. A 12-step
+call that does not fit never continues. The cure is C1 writes that cost
+what they write, an attitudes change.
 
 Event volume: C1's `changed()` carries no space, so rating re-emits
 `scores-changed` for every tracked scale on each C1 change; a peer may get
