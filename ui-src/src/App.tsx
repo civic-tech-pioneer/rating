@@ -225,7 +225,8 @@ export default function App() {
     setBusy(true); setDemoItems([]); setDemoNote(''); setError('');
     try {
       const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
-      const existing = found.find(row => row.frame.title === 'Rate twelve ideas' && row.ratings > 0);
+      // Finished only with every recorded rating in: a half-replayed handoff still needs its list.
+      const existing = found.find(row => row.frame.title === 'Rate twelve ideas' && row.ratings >= demoIdeas.length * demoRoles.length);
       if (existing) { setSpace(target); setShowScores(true); await refresh(existing.id); setDemoNote(`The demo already ran in “${target}”.`); return; }
       const answers = await loadDemoAnswers();
       try {

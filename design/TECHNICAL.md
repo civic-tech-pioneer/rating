@@ -258,7 +258,8 @@ done, and the page calls again until they all are. A call that stops, out
 of fuel or refused by C1, continues where it stopped on the next call, with
 the subjects already made. After the last step the demo scale's own records
 make the space live, so a further run there returns `live_attitudes_present`
-at once; the page opens the existing demo scale instead of replaying.
+at once; the page opens the existing demo scale instead of replaying when it
+holds all 36 ratings.
 
 The participant's consent stays on the attitudes page, where C1 keeps it:
 approving rating's kinds for the space (`not_granted`) and enabling
@@ -269,7 +270,9 @@ the attitudes page only when the step is there. In a space that holds a
 live attitude, the page says why the replay cannot run, prepares the 36
 role items, and lists them with their cassettes: the attitudes-page path,
 where the owner marks the space as a demo and replays them (C1
-`owner.demo-space`, `owner.replay`).
+`owner.demo-space`, `owner.replay`). A demo scale with fewer than 36
+ratings is such a handoff in progress, so the page keeps listing its
+cassettes after a partial replay.
 
 Not protected: a stopped run leaves everything before the stop behind,
 never a listed scale, since the frame is the last write. The subjects made
