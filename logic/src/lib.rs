@@ -7,6 +7,7 @@ wit_bindgen::generate!({ path: "../wit", world: "rating", generate_all });
     reason = "the verbatim aggregate source includes oracle APIs not used by this mod"
 )]
 mod attitudes_agg;
+mod demo;
 mod math;
 mod model;
 
@@ -561,6 +562,28 @@ fn compare_score_rows(
     }
 }
 
+/// The blind ask of one role item: this entry and dimension only (TECHNICAL 6).
+fn role_ask(
+    scale_title: &str,
+    entry_title: &str,
+    entry_body: &str,
+    dim: &api::Dimension,
+) -> (String, String) {
+    let title = format!("Rate {} on {}", entry_title, dim.name);
+    let body = format!(
+        "Scale: {}\nEntry: {}\n{}\nDimension: {}\n{}\n1 means {}\n9 means {}\nDirection: {}\nRate this entry only. Answer 1 to 9, or decline. The role protocol requires a JSON array of UTF-8 bytes: 7 is [55], decline is [100,101,99,108,105,110,101,100]. No other text.",
+        scale_title,
+        entry_title,
+        entry_body,
+        dim.name,
+        dim.description,
+        dim.low,
+        dim.high,
+        model::direction_name(dim.direction)
+    );
+    (title, body)
+}
+
 fn ensure_role_item(
     scale: String,
     name: String,
@@ -588,18 +611,7 @@ fn ensure_role_item(
         return Err("role_not_configured".into());
     }
     let internal = role_name(&scale, &name)?;
-    let title = format!("Rate {} on {}", entry.title, dim.name);
-    let body = format!(
-        "Scale: {}\nEntry: {}\n{}\nDimension: {}\n{}\n1 means {}\n9 means {}\nDirection: {:?}\nRate this entry only. Answer 1 to 9, or decline. The role protocol requires a JSON array of UTF-8 bytes: 7 is [55], decline is [100,101,99,108,105,110,101,100]. No other text.",
-        view.frame.title,
-        entry.title,
-        entry.body,
-        dim.name,
-        dim.description,
-        dim.low,
-        dim.high,
-        dim.direction
-    );
+    let (title, body) = role_ask(&view.frame.title, &entry.title, &entry.body, dim);
     let existing = role_item(&view.space, &entry.id, &dimension, &internal)?;
     let item = match existing.filter(|id| {
         model::get(id).is_ok_and(|record| record.title == title && record.body == body)
@@ -1399,6 +1411,9 @@ impl api::Guest for Mod {
         changed(&scale);
         Ok(id)
     }
+    fn run_demo(space: String, answers: Vec<api::DemoAnswer>) -> Result<String, String> {
+        demo::run(&space, &answers)
+    }
 }
 impl changes::Guest for Mod {
     fn changed() {
@@ -1442,13 +1457,18 @@ mod tests {
         bad.prov.source = "rating page".into();
         let mut good = bad.clone();
         good.subject = "readable".into();
+        let mut other_source = good.clone();
+        other_source.subject = "other-source".into();
+        other_source.prov.source = "test".into();
+        let mut other_kind = good.clone();
+        other_kind.subject = "other-kind".into();
+        other_kind.kind = model::OVERRIDE.into();
         let mut index = CellIndex::new();
-        let cells = page_draft_cells(&[bad, good], "s", &mut index, |_, id, _| {
-            if id == "unreadable" {
-                Err("not_found".into())
-            } else {
-                Ok(Some(("entry".into(), "dimension".into())))
-            }
+        let drafts = [bad, good, other_source, other_kind];
+        let cells = page_draft_cells(&drafts, "s", &mut index, |_, id, _| match id {
+            "unreadable" => Err("not_found".into()),
+            "readable" => Ok(Some(("entry".into(), "dimension".into()))),
+            other => Ok(Some(("wrong".into(), other.into()))),
         });
         assert_eq!(
             cells,

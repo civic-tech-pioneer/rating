@@ -147,12 +147,16 @@ pub fn may_edit(frame: &Value, caller: &str) -> bool {
     frame["creator"].as_str() == Some(caller)
 }
 
-pub fn dimension_value(dim: &api::Dimension) -> Value {
-    let direction = match dim.direction {
+pub fn direction_name(direction: api::Direction) -> &'static str {
+    match direction {
         api::Direction::Value => "value",
         api::Direction::Factor => "factor",
         api::Direction::Cost => "cost",
-    };
+    }
+}
+
+pub fn dimension_value(dim: &api::Dimension) -> Value {
+    let direction = direction_name(dim.direction);
     json!({"name":dim.name,"description":dim.description,"low":dim.low,"high":dim.high,
         "direction":direction,"weight":dim.weight,"dropped":dim.dropped})
 }
