@@ -141,6 +141,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
 | `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
+| `run-demo(space, answers)` | scale ID | Any granted caller; seeds the demo scale in `space` and replays each `demo-answer` (idea, role, cassette value) through C1 `api.replay` (Demo, below). |
 
 `changes.scores-changed(scale)` is the C2 event. All calls return
 `result<_, string>`; string error codes include `not_granted`,
@@ -191,7 +192,7 @@ Not protected in S248:
 - Adding entries can run out of fuel once a space holds a few full backlogs
   (about 60 entries with three dimensions and drafts pending); rating#12
   tracks this limit and attitudes#35 tracks the C1 get cost.
-- Key ratings still queued in the page are lost if Dana leaves despite the
+- Ratings still queued in the page are lost if Dana leaves despite the
   browser's leave warning (rating#10); the page blocks changing scale until
   they are saved.
 - A mod granted C2 reads every space rating may read; rating does not police
@@ -222,12 +223,48 @@ C1 `retract` for its own mod voice. These limits narrow F-PAG-4 and F-RAT-6
 for S248. Attitudes issue #29 tracks full history and capability-page
 self-retraction.
 
-Known demo limit (attitudes#31): C1 `owner.demo-space` and `owner.replay`
-accept only the attitudes page as caller. Rating ships recorded cassettes in
-the C1 replay format and its page hands the participant to the attitudes page
-to mark the demo space and replay them. Returning to rating shows that live
-space and the three recorded role voices. Rating cannot invoke those owner
-calls directly; attitudes issue #31 tracks a direct handoff capability.
+### Demo
+
+The page's one click runs the "rate twelve ideas" demo in a space the
+participant names (`rating-demo` by default) through `run-demo`. The page
+reads its 36 shipped cassettes (`ui/cassettes/idea-<n>-<role>.json`, C1's
+replay format) and sends each as a `demo-answer`: the idea's title, the
+role, and the recorded answer bytes. Rating calls C1 `api.replay(space,
+role, item, value)` for each, as the capability that made the item (attitudes
+S278); C1 stamps the result `recorded` in that role's verified voice and opens
+no session.
+
+C1 refuses a capability replay once the space holds a live attitude, and
+rating's own frame, dimension, inclusion and role-item records are live
+attitudes. So `run-demo` works in this order, inside one call
+(`logic/src/demo.rs`): check the answers (`demo_idea_unknown`,
+`demo_role_unknown`, `demo_answer_twice`, `demo_answers_missing`); declare
+rating's kinds and the three demo roles; create the scale, dimension, item,
+entry and role-item subjects, which are not attitudes; replay every answer;
+then write the frame (with its three role configs), the dimensions, the
+inclusions and the role-item markers. After the call the demo scale's own
+records make the space live, so a second run there returns
+`live_attitudes_present`; the page then opens the existing demo scale
+instead of replaying.
+
+The participant's consent stays on the attitudes page, where C1 keeps it:
+approving rating's kinds for the space (`not_granted`) and enabling
+`demo-rater-one`, `demo-rater-two` and `demo-effort-judge` there
+(`role_disabled`; `run-demo` declares them first, so they are listed). The
+page turns each C1 refusal into a sentence that says what to do and links
+the attitudes page only when the step is there. In a space that holds a
+live attitude, the page says why the replay cannot run, prepares the 36
+role items, and lists them with their cassettes: the attitudes-page path,
+where the owner marks the space as a demo and replays them (C1
+`owner.demo-space`, `owner.replay`).
+
+Not protected: a refused replay leaves the subjects created before it (at
+most a scale, its dimensions, one entry and one role item) without rating
+records; no scale lists them, and a later run creates its own.
+
+Event volume: C1's `changed()` carries no space, so rating re-emits
+`scores-changed` for every tracked scale on each C1 change; a peer may get
+events for scales in other spaces and re-reads only those it shows.
 
 
 ## 7. What rating needs

@@ -36,7 +36,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.2 Rating
 
-- **F-RAT-1** An author rates an entry on a dimension from 1 to 9 with number keys, buttons or a slider. The 1 and 9 anchors show; the slider's number stays hidden while dragging and an arrow-key step counts only when the author commits it.
+- **F-RAT-1** An author rates an entry on a dimension from 1 to 9 with number keys, buttons or a slider. The 1 and 9 anchors show; the slider shows no number, and a value counts only when the author releases it or presses Enter or Space, so arrow-key steps alone rate nothing.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
@@ -70,7 +70,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.6 The page
 
-It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). Its objects are scales. The demo: "rate twelve ideas", with two rater profiles and an effort judge that start at once.
+It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). Its objects are scales. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space (TECHNICAL 6, Demo).
 
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
