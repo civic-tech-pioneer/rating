@@ -152,7 +152,8 @@ five error classes proposed before the WIT was built.
 
 A vanished source keeps its entry's copied title until removed. The page
 links to attitudes for approval, draft confirmation and a person's confirmed
-retraction; it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
+retraction; the confirm link carries the space and the drafts view
+(`?space=<space>#drafts`, #17); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
 
 ### C2 records and role wiring
@@ -176,9 +177,13 @@ splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
 split, divergence and authored dots. `work-item` has cell, need, reason and
 priority. `inspect` includes current stated ratings and pending drafts,
 including current declines.
-While scores are hidden, the page filters `inspect` results to the person's
-ratings and pending page drafts. The call still returns every voice; this is
-a bias guard in the page, not a confidentiality boundary (rating#18).
+While scores are hidden (F-RAT-3), the page filters `inspect` results to the
+person's ratings and pending page drafts, shows each cell with only the
+person's own dots, mean and count, keeps entry order, leaves out the split and
+divergence items of the worklist, and animates nothing; it counts the person's
+progress from the `self` taker worklist (an entry with no item left is rated).
+The calls still return every voice; this is a bias guard in the page, not a
+confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
 re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
@@ -256,7 +261,10 @@ most 12 of these 152 steps and keeps its place in rating's host state
 (`rating-demo-run:<space>`, after every step); it returns how many steps are
 done, and the page calls again until they all are. A call that stops, out
 of fuel or refused by C1, continues where it stopped on the next call, with
-the subjects already made. After the last step the demo scale's own records
+the subjects already made, as long as one 12-step call still fits (the
+limit below); the page retries a fuel stop once, and when the same step stops
+again it says the app has grown past the demo instead of promising a
+continuation (#39.1). After the last step the demo scale's own records
 make the space live, so a further run there returns `live_attitudes_present`
 at once; the page opens the existing demo scale instead of replaying when it
 holds all 36 ratings.
@@ -289,7 +297,10 @@ what they write, an attitudes change.
 
 Event volume: C1's `changed()` carries no space, so rating re-emits
 `scores-changed` for every tracked scale on each C1 change; a peer may get
-events for scales in other spaces and re-reads only those it shows.
+events for scales in other spaces and re-reads only those it shows. Narrowing
+it per scale would need a re-read of each space's ratings on every C1 change,
+the cost S283 kept out of the callback, so it waits for a `changed()` that
+names its space (rating#6, P2.8).
 
 
 ## 7. What rating needs
@@ -300,7 +311,7 @@ events for scales in other spaces and re-reads only those it shows.
 | N2 | attitudes-agg | the contract and recompute engine | proposed |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
-| N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | proposed |
+| N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
