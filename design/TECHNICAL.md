@@ -175,6 +175,9 @@ splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
 split, divergence and authored dots. `work-item` has cell, need, reason and
 priority. `inspect` includes current stated ratings and pending drafts,
 including current declines.
+While scores are hidden, the page filters `inspect` results to the person's
+ratings and pending page drafts. The call still returns every voice; this is
+a bias guard in the page, not a confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
 re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
