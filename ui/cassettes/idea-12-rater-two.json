@@ -1,0 +1,19 @@
+{
+  "space": "rating-demo",
+  "identity": "local/rating",
+  "role": "demo-rater-two",
+  "profile": "rating-demo-rater-b",
+  "subject": {
+    "kind": "local/rating#rating.todo",
+    "title": "Rate Tree canopy on urgency"
+  },
+  "answer": [
+    53
+  ],
+  "mock_answer": [
+    {
+      "type": "text",
+      "text": "[53]"
+    }
+  ]
+}

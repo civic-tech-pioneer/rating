@@ -1,0 +1,9 @@
+{
+  "fakes": {"mods:rating/api": {"scales": {"ok": []}}},
+  "steps": [
+    {"call":"api.count-scales","args":{"space":"s"},"returns":{"ok":0}},
+    {"call":"api.received","returns":0},
+    {"deliver":"changes.scores-changed","args":{"scale":"scale-1"}},
+    {"call":"api.received","returns":1}
+  ]
+}

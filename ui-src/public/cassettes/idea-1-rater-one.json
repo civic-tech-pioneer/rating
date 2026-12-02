@@ -1,0 +1,19 @@
+{
+  "space": "rating-demo",
+  "identity": "local/rating",
+  "role": "demo-rater-one",
+  "profile": "rating-demo-rater-a",
+  "subject": {
+    "kind": "local/rating#rating.todo",
+    "title": "Rate Better bus stops on importance"
+  },
+  "answer": [
+    56
+  ],
+  "mock_answer": [
+    {
+      "type": "text",
+      "text": "[56]"
+    }
+  ]
+}

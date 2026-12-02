@@ -1,0 +1,293 @@
+/** Rating scale management and matrix, owned by design/TECHNICAL.md section 6. */
+import { createMemo, createSignal, For, Show, onMount } from 'solid-js';
+import { AuthorVoice, LensSwitch, Subject, type Lens as KitLens } from './kit';
+
+type Result<T> = { ok: T } | { err: string };
+type Watane = { call: (name: string, args: unknown) => Promise<Result<unknown>>; on: (handler: (event: { type: string; function?: string; args?: { scale?: string } }) => void) => void };
+declare global { interface Window { watane: Watane } }
+type Frame = { title: string; purpose: string; 'open-entries': boolean; preset: string | null; archived: boolean; muted: string[] };
+type Dimension = { id: string; name: string; description: string; low: string; high: string; direction: 'value' | 'factor' | 'cost'; weight: number; dropped: boolean };
+type Entry = { id: string; subject: string; title: string; body: string; link: string | null; origin: string };
+type RoleConfig = { name: string; profile: string; dimension: string; judge: boolean };
+type Scale = { id: string; space: string; creator: string; frame: Frame; dimensions: Dimension[]; entries: Entry[]; roles: RoleConfig[] };
+type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number };
+type History = { id: string; author: string; voice: string; basis: string; state: string; value: number | null; source: string; seq: number };
+type Cell = { subject: string; dimension: string; count: number; mean: number | null; spread: number; split: boolean; divergence: boolean; ratings: History[] };
+type Score = { subject: string; score: number | null; 'override-value': number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: { dimension: string; count: number; mean: number | null; spread: number; part: number | null }[]; missing: string[]; splits: string[]; divergences: string[]; quadrant: string | null };
+type Work = { subject: string; dimension: string; need: string; reason: string; priority: number };
+const call = async <T,>(name: string, args: unknown): Promise<T> => {
+  const result = await window.watane.call(`api.${name}`, args);
+  if ('err' in result) throw new Error(result.err);
+  return result.ok as T;
+};
+const defaultFrame = (title: string): Frame => ({ title, purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] });
+const lensArg = (lens: KitLens) => ({ population: lens.voices, basis: lens.basis === 'opinion' ? 'opinions' : lens.basis === 'assessment' ? 'assessments' : 'both' });
+const number = (value: number | null) => value === null ? '—' : value.toFixed(2);
+const attitudesUrl = () => {
+  const url = new URL(window.location.href);
+  url.hostname = url.hostname.replace(/^[^.]+/, 'attitudes');
+  url.pathname = '/'; url.search = ''; url.hash = '';
+  return url.toString();
+};
+const demoIdeas = ['Better bus stops', 'Open budget data', 'Repair street lights', 'Library hours', 'Safer school crossings', 'Community gardens', 'Accessible forms', 'Flood alerts', 'Bike parking', 'Permit tracker', 'Public Wi-Fi', 'Tree canopy'];
+
+export default function App() {
+  const [space, setSpace] = createSignal('default');
+  const [scales, setScales] = createSignal<ScaleRow[]>([]);
+  const [showArchived, setShowArchived] = createSignal(false);
+  const [scale, setScale] = createSignal<Scale | null>(null);
+  const [cells, setCells] = createSignal<Cell[]>([]);
+  const [scores, setScores] = createSignal<Score[]>([]);
+  const [work, setWork] = createSignal<Work[]>([]);
+  const [ownWork, setOwnWork] = createSignal<Work[]>([]);
+  const [lens, setLens] = createSignal<KitLens>({ voices: 'both', basis: 'both' });
+  const [title, setTitle] = createSignal('What next');
+  const [entryTitle, setEntryTitle] = createSignal('');
+  const [entryBody, setEntryBody] = createSignal('');
+  const [entryLink, setEntryLink] = createSignal('');
+  const [existingId, setExistingId] = createSignal('');
+  const [existingKind, setExistingKind] = createSignal('');
+  const [dimensionName, setDimensionName] = createSignal('');
+  const [dimensionDescription, setDimensionDescription] = createSignal('');
+  const [dimensionLow, setDimensionLow] = createSignal('low');
+  const [dimensionHigh, setDimensionHigh] = createSignal('high');
+  const [dimensionWeight, setDimensionWeight] = createSignal(1000);
+  const [dimensionDirection, setDimensionDirection] = createSignal<Dimension['direction']>('cost');
+  const [roleName, setRoleName] = createSignal('rater-one');
+  const [roleProfile, setRoleProfile] = createSignal('');
+  const [roleDimension, setRoleDimension] = createSignal('');
+  const [judge, setJudge] = createSignal(false);
+  const [overrideText, setOverrideText] = createSignal<Record<string,string>>({});
+  const [inspection, setInspection] = createSignal<{ subject: string; dimension: string; records: History[] } | null>(null);
+  const visibleInspectionRecords = createMemo(() => (inspection()?.records ?? []).filter(row =>
+    showScores() || row.voice === 'self' ||
+    (row.voice === 'agent:local/rating' && row.state === 'draft' && row.source === 'rating page')));
+  const [active, setActive] = createSignal<Work | null>(null);
+  const [showScores, setShowScores] = createSignal(false);
+  const [assessment, setAssessment] = createSignal(false);
+  const [demoSpace, setDemoSpace] = createSignal<string | null>(null);
+  const [demoItems, setDemoItems] = createSignal<{ role: string; item: string; cassette: string }[]>([]);
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal('');
+  const selectedScore = (subject: string) => scores().find(row => row.subject === subject);
+  const selectedCell = (subject: string, dimension: string) => cells().find(row => row.subject === subject && row.dimension === dimension);
+  const visibleCell = (subject: string, dimension: string) => {
+    const row = selectedCell(subject, dimension);
+    if (!row || showScores()) return row;
+    const ratings = row.ratings.filter(rating => rating.voice === 'self');
+    const values = ratings.filter(rating => rating.value !== null).map(rating => rating.value! / 1000);
+    return { ...row, ratings, count: values.length, mean: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, split: false, divergence: false };
+  };
+  const label = (subject: string) => scale()?.entries.find(entry => entry.subject === subject)?.title ?? subject;
+  const cellKey = (item: Work) => `${item.subject}:${item.dimension}`;
+  const locallyRated = new Set<string>();
+  let ratedScale = '';
+  const orderedEntries = () => showScores() ? [...(scale()?.entries ?? [])].sort((a, b) => {
+    const left = selectedScore(a.subject)?.place ?? Number.MAX_SAFE_INTEGER;
+    const right = selectedScore(b.subject)?.place ?? Number.MAX_SAFE_INTEGER;
+    return left - right || a.id.localeCompare(b.id);
+  }) : scale()?.entries ?? [];
+  const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { setError(String(reason)); } finally { setBusy(false); } };
+  const refresh = async (id = scale()?.id) => {
+    if (ratedScale !== (id ?? '')) { locallyRated.clear(); ratedScale = id ?? ''; setActive(null); setInspection(null); setShowScores(false); }
+    const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() });
+    setScales(listed);
+    if (!id) return;
+    const view = await call<Scale>('get', { scale: id });
+    setScale(view);
+    const query = { scale: id, lens: lensArg(lens()) };
+    const [nextCells, nextScores, nextWork, nextOwn] = await Promise.all([
+      call<Cell[]>('cells', query), call<Score[]>('scores', query), call<Work[]>('worklist', { ...query, taker: null }), call<Work[]>('worklist', { ...query, taker: 'self' }),
+    ]);
+    const remaining = nextOwn.filter(item => !locallyRated.has(cellKey(item)));
+    setCells(nextCells); setScores(nextScores); setWork(nextWork); setOwnWork(remaining);
+    if (view.entries.length > 0 && nextOwn.length === 0) setShowScores(true);
+    if (!active() && remaining.length) setActive(remaining[0]);
+  };
+  const makeScale = async () => run(async () => {
+    const id = await call<string>('open-scale', { space: space(), frame: defaultFrame(title()), dimensions: [] });
+    setShowScores(false); await refresh(id);
+  });
+  const createEntry = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('create', { scale: current.id, title: entryTitle(), body: entryBody(), link: entryLink() || null });
+    setEntryTitle(''); setEntryBody(''); setEntryLink(''); await refresh();
+  });
+  const addExisting = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('add', { scale: current.id, subjects: [existingId()] }); setExistingId(''); await refresh();
+  });
+  const allowKind = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('allow-kind', { scale: current.id, kind: existingKind() });
+    await refresh();
+  });
+  const rateQueue: { item: Work; digit: number; basis: string }[] = [];
+  let draining = false;
+  const rateVisible = (digit: number) => {
+    const item = active();
+    if (!item || !scale()) return;
+    const key = cellKey(item);
+    locallyRated.add(key);
+    const remaining = ownWork().filter(row => !locallyRated.has(cellKey(row)));
+    setOwnWork(remaining);
+    setActive(remaining[0] ?? null);
+    rateQueue.push({ item, digit, basis: assessment() ? 'assessment' : 'opinion' });
+    if (draining) return;
+    draining = true;
+    void (async () => {
+      while (rateQueue.length) {
+        const next = rateQueue.shift()!;
+        let submitted = false;
+        try {
+          const current = scale();
+          if (current) {
+            await call('rate', { scale: current.id, subject: next.item.subject, dimension: next.item.dimension, value: { milli: next.digit * 1000 }, basis: next.basis, draft: true, source: 'rating page' });
+            submitted = true;
+          }
+          await refresh();
+        } catch (reason) {
+          setError(String(reason));
+          if (!submitted) {
+            locallyRated.delete(cellKey(next.item));
+            setOwnWork(rows => [...rows, next.item]);
+          }
+        }
+      }
+      draining = false;
+      setActive(current => current ?? ownWork()[0] ?? null);
+    })();
+  };
+  const inspect = async (subject: string, dimension: string) => run(async () => {
+    const current = scale(); if (!current) return;
+    const records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
+    setInspection({ subject, dimension, records });
+  });
+  const demo = async () => run(async () => {
+    const target = demoSpace() ?? 'rating-demo';
+    setDemoSpace(target); setSpace(target);
+    const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
+    const id = found.find(row => row.frame.title === 'Rate twelve ideas')?.id
+      ?? await call<string>('open-scale', { space: target, frame: defaultFrame('Rate twelve ideas'), dimensions: [] });
+    let view = await call<Scale>('get', { scale: id });
+    let effort = view.dimensions.find(dim => dim.name === 'effort')?.id;
+    if (!effort) effort = await call<string>('set-dim', { scale: id, dimension: { id: '', name: 'effort', description: 'Work needed', low: 'tiny', high: 'huge', direction: 'cost', weight: 1000, dropped: false } });
+    view = await call<Scale>('get', { scale: id });
+    for (const idea of demoIdeas.filter(idea => !view.entries.some(entry => entry.title === idea)))
+      await call('create', { scale: id, title: idea, body: '', link: null });
+    const importance = view.dimensions.find(dim => dim.name === 'importance')?.id;
+    const urgency = view.dimensions.find(dim => dim.name === 'urgency')?.id;
+    if (!importance || !urgency) throw new Error('Eisenhower dimensions are missing.');
+    await call('configure-role', { scale: id, name: 'demo-rater-one', profile: 'rating-demo-rater-a', dimension: importance, judge: false });
+    await call('configure-role', { scale: id, name: 'demo-rater-two', profile: 'rating-demo-rater-b', dimension: urgency, judge: false });
+    await call('configure-role', { scale: id, name: 'demo-effort-judge', profile: 'rating-demo-effort', dimension: effort, judge: true });
+    view = await call<Scale>('get', { scale: id });
+    const prepared = [];
+    for (const entry of view.entries) {
+      const index = demoIdeas.indexOf(entry.title);
+      if (index < 0) continue;
+      for (const [role, dimension, suffix] of [
+        ['demo-rater-one', importance, 'rater-one'],
+        ['demo-rater-two', urgency, 'rater-two'],
+        ['demo-effort-judge', effort, 'effort-judge'],
+      ]) {
+        const item = await call<string>('prepare-role-item', { scale: id, name: role, subject: entry.subject, dimension });
+        prepared.push({ role, item, cassette: `idea-${index + 1}-${suffix}.json` });
+      }
+    }
+    setDemoItems(prepared);
+    setShowScores(true); await refresh(id);
+  });
+  const addDimension = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('set-dim', { scale: current.id, dimension: { id: '', name: dimensionName(), description: dimensionDescription(), low: dimensionLow(), high: dimensionHigh(), direction: dimensionDirection(), weight: dimensionWeight(), dropped: false } });
+    setDimensionName(''); await refresh();
+  });
+  const updateFrame = (patch: Partial<Frame>) => {
+    const current = scale(); if (current) setScale({ ...current, frame: { ...current.frame, ...patch } });
+  };
+  const saveFrame = async () => run(async () => { const current = scale(); if (!current) return; await call('set-frame', { scale: current.id, frame: current.frame }); await refresh(); });
+  const updateDimension = (id: string, patch: Partial<Dimension>) => {
+    const current = scale(); if (current) setScale({ ...current, dimensions: current.dimensions.map(dim => dim.id === id ? { ...dim, ...patch } : dim) });
+  };
+  const saveDimension = async (dimension: Dimension) => run(async () => { const current = scale(); if (!current) return; await call('set-dim', { scale: current.id, dimension }); await refresh(); });
+  const removeEntry = async (subject: string) => run(async () => { const current = scale(); if (!current) return; await call('remove', { scale: current.id, subjects: [subject] }); await refresh(); });
+  const setOverride = async (subject: string) => run(async () => {
+    const current = scale(); if (!current) return;
+    const raw = overrideText()[subject] ?? '';
+    const value = raw.trim() ? Math.round(Number(raw) * 1000) : null;
+    if (value !== null && (!Number.isFinite(value) || value < 1 || value > 9000)) throw new Error('Override must be between 0.001 and 9.');
+    await call('override', { scale: current.id, subject, milli: value }); await refresh();
+  });
+  const configureRole = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('configure-role', { scale: current.id, name: roleName(), profile: roleProfile(), dimension: roleDimension(), judge: judge() });
+    await refresh();
+  });
+  const startRole = async (item: Work) => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('run-role', { scale: current.id, name: roleName(), subject: item.subject, dimension: item.dimension });
+  });
+  const completeRole = async (item: Work) => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('complete-role', { scale: current.id, name: roleName(), subject: item.subject, dimension: item.dimension });
+    await refresh();
+  });
+  const allRoleJobs = () => {
+    const current = scale();
+    return current ? current.entries.flatMap(entry => current.roles.map(role => ({ scale: current.id,
+      name: role.name, subject: entry.subject, dimension: role.dimension }))) : [];
+  };
+  const runRoleJobs = async (name: 'run-role' | 'complete-role') => {
+    const jobs = allRoleJobs();
+    let cursor = 0;
+    let failures = 0;
+    await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, async () => {
+      while (cursor < jobs.length) {
+        const args = jobs[cursor++];
+        try { await call(name, args); } catch { failures += 1; }
+      }
+    }));
+    return failures;
+  };
+  const runAllRoles = async () => run(async () => {
+    const failures = await runRoleJobs('run-role');
+    if (failures) throw new Error(`${failures} role asks could not start. Check profiles and role approval on the attitudes page.`);
+    await refresh();
+  });
+  const collectAllRoles = async () => run(async () => {
+    const failures = await runRoleJobs('complete-role');
+    await refresh();
+    if (failures) throw new Error(`${failures} role answers are still pending or unavailable.`);
+  });
+  onMount(() => {
+    void run(() => refresh());
+    let eventTimer: ReturnType<typeof setTimeout> | undefined;
+    window.watane.on(event => { if (event.type === 'event' && event.function === 'scores-changed' && (!event.args?.scale || event.args.scale === scale()?.id)) {
+      if (eventTimer) clearTimeout(eventTimer);
+      eventTimer = setTimeout(() => void run(() => refresh()), 120);
+    } });
+    window.addEventListener('keydown', event => { const target = event.target as HTMLElement; if (active() && /^[1-9]$/.test(event.key) && !(target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || (target?.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes((target as HTMLInputElement).type)))) { event.preventDefault(); rateVisible(Number(event.key)); } });
+  });
+  return <main>
+    <header><p class="eyebrow">Rating / collective decisions</p><h1>Rate what matters.</h1><p>Keep scores and disagreements together, across people and agents.</p></header>
+    <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => void run(() => refresh())}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><button class="secondary" onClick={() => { window.open(attitudesUrl(), '_blank', 'noopener'); void demo(); }} disabled={busy()}>Rate twelve ideas · demo</button></div>
+    <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>rating-demo</strong>, approve rating’s kinds, mark the space as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
+    <Show when={error()}><p role="alert" class="error">{error()} · Check approval for rating’s kinds on the attitudes page.</p></Show>
+    <Show when={!scale()}><section class="panel"><h2>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales()}>{row => <p><button class="secondary" onClick={() => void run(() => refresh(row.id))}>{row.frame.title} · {row.entries} entries · {row.ratings} ratings · {row.splits} splits</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
+    <Show when={scale()}>{current => <>
+      <div class="actions"><button class="secondary" onClick={() => { setScale(null); setActive(null); }}>All scales</button><button class="secondary" onClick={() => setShowScores(!showScores())}>{showScores() ? 'Hide scores' : 'Show scores'}</button><button class="secondary" onClick={() => void run(async () => { await call('archive', { scale: current().id, on: true }); setScale(null); await refresh(); })}>Archive</button></div>
+      <h2>{current().frame.title}</h2><p>{current().frame.purpose}</p>
+      <LensSwitch {...lens()} onChange={next => { setLens(next); void run(() => refresh()); }} />
+      <section class="panel"><h3>Entries</h3><div class="form-row"><label>Title<input value={entryTitle()} onInput={event => setEntryTitle(event.currentTarget.value)} /></label><label>Link<input value={entryLink()} onInput={event => setEntryLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()} disabled={busy() || !entryTitle().trim()}>Create entry</button></div><label>Body<textarea value={entryBody()} onInput={event => setEntryBody(event.currentTarget.value)} /></label><div class="form-row"><label>Existing subject kind<input value={existingKind()} onInput={event => setExistingKind(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void allowKind()} disabled={busy() || !existingKind().trim()}>Request read access</button><label>Existing subject ID<input value={existingId()} onInput={event => setExistingId(event.currentTarget.value)} /></label><button onClick={() => void addExisting()} disabled={busy() || !existingId().trim()}>Add subject</button></div><p>Approve the requested kind on the <a href={attitudesUrl()} target="_blank" rel="noopener">attitudes page</a> before adding another mod's subject.</p></section>
+      <Show when={showScores() && current().frame.preset === 'eisenhower'}><section class="panel"><h3>Eisenhower quadrants</h3><svg aria-label="Eisenhower quadrant plot" viewBox="0 0 400 240" class="quadrants"><path d="M200 0V240M0 120H400" stroke="currentColor" /><text x="45" y="30">schedule</text><text x="245" y="30">do</text><text x="45" y="150">drop</text><text x="245" y="150">delegate</text><For each={scores().filter(row => row.quadrant)}>{(row, index) => <g class="quadrant-point" transform={`translate(${row.quadrant === 'do' || row.quadrant === 'delegate' ? 250 : 50},${row.quadrant === 'do' || row.quadrant === 'schedule' ? 65 : 185})`}><circle cx={index() * 12} cy="0" r="5" /><title>{label(row.subject)}</title></g>}</For></svg></section></Show>
+      <div class="grid"><section class="panel table-scroll"><h3>Matrix and scores</h3><table><thead><tr><th>Entry</th><For each={current().dimensions.filter(dim => !dim.dropped)}>{dim => <th>{dim.name}<br /><small>{dim.low} → {dim.high}</small></th>}</For><th>Score</th></tr></thead><tbody><For each={orderedEntries()}>{entry => <tr><td><Subject id={entry.subject} title={entry.title} /><br /><small>{entry.origin}</small><br /><button class="secondary" onClick={() => void removeEntry(entry.subject)}>Remove</button></td><For each={current().dimensions.filter(dim => !dim.dropped)}>{dim => { const cell = () => visibleCell(entry.subject, dim.id); return <td><div class="cell"><button class="secondary" onClick={() => void inspect(entry.subject, dim.id)}>{!showScores() && (selectedCell(entry.subject, dim.id)?.count ?? 0) > 0 && !cell()?.count ? 'hidden' : number(cell()?.mean ?? null) + ' · ' + (cell()?.count ?? 0) + ' ratings'}</button><div class="dots" aria-label="Authored ratings"><For each={cell()?.ratings.filter(rating => rating.value !== null) ?? []}>{rating => <span class={`dot ${rating.voice === 'self' ? 'person' : 'agent'} ${rating.basis}`} data-voice={rating.voice} title={`${rating.author} · ${rating.voice} · ${rating.basis}: ${rating.value! / 1000}`} style={{ left: `${((rating.value! / 1000 - 1) / 8) * 100}%` }} />}</For></div><Show when={cell()?.split}><span class="split">Split</span></Show><Show when={cell()?.divergence}><span class="divergence">People ↔ agents</span></Show></div></td>; }}</For><td><Show when={showScores()} fallback={<small>Rate all or show scores</small>}><span class="score">{selectedScore(entry.subject)?.place ? `#${selectedScore(entry.subject)?.place} · ` : ''}{number(selectedScore(entry.subject)?.['override-value'] != null ? selectedScore(entry.subject)!['override-value']! / 1000 : selectedScore(entry.subject)?.score ?? null)}</span><Show when={selectedScore(entry.subject)?.['override-value'] != null}><small> override · computed {number(selectedScore(entry.subject)?.score ?? null)}</small></Show><br /><small>Value {number(selectedScore(entry.subject)?.value ?? null)} × factor {number(selectedScore(entry.subject)?.factor ?? null)} ÷ cost {number(selectedScore(entry.subject)?.cost ?? null)}</small><br /><small>{selectedScore(entry.subject)?.quadrant}</small><Show when={selectedScore(entry.subject)?.missing.length}><small> · missing: {selectedScore(entry.subject)?.missing.join(', ')}</small></Show><details><summary>Dimension parts</summary><For each={selectedScore(entry.subject)?.parts ?? []}>{part => <p>{current().dimensions.find(dim => dim.id === part.dimension)?.name}: {number(part.part)} · {part.count} ratings · spread {number(part.spread)}</p>}</For></details><label>Creator override<input type="number" min="0.001" max="9" step="0.001" value={overrideText()[entry.subject] ?? ''} onInput={event => setOverrideText({ ...overrideText(), [entry.subject]: event.currentTarget.value })} /></label><button class="secondary" onClick={() => void setOverride(entry.subject)}>Set / clear override</button></Show></td></tr>}</For></tbody></table></section>
+      <section class="panel"><aside aria-label="Worklist"><h2>Your next ratings</h2><For each={ownWork()}>{item => <p><button class="secondary" onClick={() => setActive(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button></p>}</For><h3>Splits and second looks</h3><For each={work().filter(item => item.need !== 'rate')}>{item => <p><button class="secondary" onClick={() => setActive(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button> {item.need}<Show when={showScores()}> · {item.reason}</Show></p>}</For></aside><Show when={active()}>{item => <div role="status" class="panel"><strong>Rate {label(item().subject)}</strong><p>{current().dimensions.find(dim => dim.id === item().dimension)?.name} · press 1–9</p><p>1: {current().dimensions.find(dim => dim.id === item().dimension)?.low} · 9: {current().dimensions.find(dim => dim.id === item().dimension)?.high}</p><label><input type="checkbox" checked={assessment()} onChange={event => setAssessment(event.currentTarget.checked)} /> Assessment</label><div class="actions"><For each={[1,2,3,4,5,6,7,8,9]}>{digit => <button onClick={() => rateVisible(digit)}>{digit}</button>}</For></div><p>Ratings are drafts. <a href={attitudesUrl()} target="_blank" rel="noopener">Confirm them on the attitudes page</a>.</p><div class="actions"><button class="secondary" onClick={() => void startRole(item())}>Start {roleName()} role</button><button class="secondary" onClick={() => void completeRole(item())}>Collect role answer</button></div></div>}</Show></section></div>
+      <section class="panel"><h3>Frame and roles</h3>
+        <div class="form-row"><label>Scale title<input value={current().frame.title} onInput={event => updateFrame({ title: event.currentTarget.value })} /></label><label>Purpose<input value={current().frame.purpose} onInput={event => updateFrame({ purpose: event.currentTarget.value })} /></label><label><input type="checkbox" checked={current().frame['open-entries']} onChange={event => updateFrame({ 'open-entries': event.currentTarget.checked })} /> Anyone may add entries</label><label>Muted agent voices, comma separated<input value={current().frame.muted.join(', ')} onInput={event => updateFrame({ muted: event.currentTarget.value.split(',').map(text => text.trim()).filter(Boolean) })} /></label><button onClick={() => void saveFrame()}>Save frame</button></div>
+        <h4>Dimensions</h4><For each={current().dimensions}>{dim => <div class="form-row"><label>Name<input value={dim.name} onInput={event => updateDimension(dim.id, { name: event.currentTarget.value })} /></label><label>Description<input value={dim.description} onInput={event => updateDimension(dim.id, { description: event.currentTarget.value })} /></label><label>1 means<input value={dim.low} onInput={event => updateDimension(dim.id, { low: event.currentTarget.value })} /></label><label>9 means<input value={dim.high} onInput={event => updateDimension(dim.id, { high: event.currentTarget.value })} /></label><label>Weight<input type="number" min="1" value={dim.weight} onInput={event => updateDimension(dim.id, { weight: Number(event.currentTarget.value) })} /></label><label>Direction<select value={dim.direction} onChange={event => updateDimension(dim.id, { direction: event.currentTarget.value as Dimension['direction'] })}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button class="secondary" onClick={() => void saveDimension(current().dimensions.find(item => item.id === dim.id) ?? dim)}>Save dimension</button><button class="secondary" onClick={() => void saveDimension({ ...dim, dropped: !dim.dropped })}>{dim.dropped ? 'Restore' : 'Drop'}</button></div>}</For>
+        <h4>Add dimension</h4><div class="form-row"><label>Dimension<input value={dimensionName()} onInput={event => setDimensionName(event.currentTarget.value)} /></label><label>Description<input value={dimensionDescription()} onInput={event => setDimensionDescription(event.currentTarget.value)} /></label><label>1 means<input value={dimensionLow()} onInput={event => setDimensionLow(event.currentTarget.value)} /></label><label>9 means<input value={dimensionHigh()} onInput={event => setDimensionHigh(event.currentTarget.value)} /></label><label>Weight<input type="number" min="1" value={dimensionWeight()} onInput={event => setDimensionWeight(Number(event.currentTarget.value))} /></label><label>Direction<select value={dimensionDirection()} onChange={event => setDimensionDirection(event.currentTarget.value as Dimension['direction'])}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button onClick={() => void addDimension()}>Add dimension</button></div><div class="form-row"><label>Role name<input value={roleName()} onInput={event => setRoleName(event.currentTarget.value)} /></label><label>Approved profile<input value={roleProfile()} onInput={event => setRoleProfile(event.currentTarget.value)} /></label><label>Dimension<select value={roleDimension()} onChange={event => setRoleDimension(event.currentTarget.value)}><option value="">Choose</option><For each={current().dimensions}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><label><input type="checkbox" checked={judge()} onChange={event => setJudge(event.currentTarget.checked)} /> Judge / assessment</label><button onClick={() => void configureRole()}>Declare role</button></div><p>Enable declared roles for this space on the <a href={attitudesUrl()} target="_blank" rel="noopener">attitudes page</a>.</p><For each={current().roles}>{role => <p>{role.name} · {role.profile} · {role.judge ? 'assessment' : 'opinion'} · {current().dimensions.find(dim => dim.id === role.dimension)?.name}</p>}</For><div class="actions"><button onClick={() => void runAllRoles()} disabled={busy() || current().roles.length === 0}>Start all role ratings</button><button class="secondary" onClick={() => void collectAllRoles()} disabled={busy() || current().roles.length === 0}>Collect completed answers</button></div></section>
+      <Show when={inspection()}>{detail => <section class="panel"><h3>Ratings behind {label(detail().subject)}</h3><button class="secondary" onClick={() => setInspection(null)}>Close</button><Show when={showScores() && selectedCell(detail().subject, detail().dimension)?.split}><div class="camps"><p>Lower camp: {detail().records.filter(row => row.value !== null && row.value / 1000 < (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => row.author).join(', ')}</p><p>Upper camp: {detail().records.filter(row => row.value !== null && row.value / 1000 >= (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => row.author).join(', ')}</p></div></Show><For each={visibleInspectionRecords()}>{row => <article><AuthorVoice author={row.author} voice={row.voice} /> · {row.basis} · {row.state} · {row.value === null ? 'declined' : row.value / 1000}<br /><small>{row.source}</small></article>}</For><Show when={!visibleInspectionRecords().length}><p>No current ratings or pending drafts.</p></Show><p>Superseded and retracted history is tracked in attitudes issue #29. <a href={attitudesUrl()} target="_blank" rel="noopener">Confirm drafts and retract your confirmed ratings on the attitudes page</a>.</p></section>}</Show>
+    </>}</Show>
+  </main>;
+}

@@ -36,12 +36,12 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.2 Rating
 
-- **F-RAT-1** An author rates an entry on a dimension with a slider from 1 to 9. The anchors show; no number shows while dragging.
+- **F-RAT-1** An author rates an entry on a dimension from 1 to 9. S248 offers number keys and buttons with the dimension's 1 and 9 anchors. A slider remains a known page limit.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
 - **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
-- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty.
+- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. In S248 a person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice. See TECHNICAL 6 and attitudes#29.
 - **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (`../attitudes` F-AGG-4).
 
 ### 2.3 Scores
@@ -56,8 +56,8 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.4 People and agents
 
 - **F-AGT-1** The rater role rates in its own agent voice, as opinions. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
-- **F-AGT-2** The creator enables judges per scale and names the dimensions each judges. A judge, a role or an outside agent, rates those dimensions in its own voice as assessments, under the same blind ask as F-AGT-1.
-- **F-AGT-3** A person's own coding agent rates in its agent voice too. Its ratings count as the person's only when it drafts them and the person confirms (`../attitudes` F-AGT-2); then they show as agent-assisted.
+- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. For S248, an outside caller of C2 can submit assessments only as drafts the participant confirms on attitudes; those become the person's ratings. Its own agent voice awaits a caller signature that the capability developer propagates (human ruling, 2026-12-01). Triage tracks the interim bridge behavior separately.
+- **F-AGT-3** In S248 a person's own coding agent calls C2 with a draft; the person confirms it on attitudes and it shows as agent-assisted. Its own stated agent voice awaits the caller-signature rule in F-AGT-2.
 - **F-AGT-4** Two people's agents on one model are two authors.
 - **F-AGT-5** An agent outside the space's roles uses every call of the interface as a tool (`../attitudes` F-AGT-5): it lists scales, adds or creates entries, rates with a basis, reads scores and takes work, with the participant's consent.
 
@@ -75,7 +75,7 @@ It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitud
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
 - **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
-- **F-PAG-4** Every cell opens to the ratings behind it: author, voice, basis, state, provenance and history, with retracted and declined ones shown.
+- **F-PAG-4** Every cell opens to the C1 ratings available today: current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines. Superseded and retracted ratings and full history await attitudes#29 (TECHNICAL 6).
 - **F-PAG-5** The matrix: entries by dimensions. Each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean.
 - **F-PAG-6** A split cell is marked where the eye lands first, and opens to the two camps and their authors.
 - **F-PAG-7** The score column reorders live as ratings arrive; an entry that moves shows from where.
@@ -90,13 +90,14 @@ as new entries, each a title and a link. A subject another mod made could
 be added the same way; these are the scale's own.
 
 **Agents rate first.** In the frame editor Dana enables the rater role with
-two profiles, and a judge for effort. Each item soon has two agent opinions
-on importance and urgency and one assessment of effort, labelled. Under the
+two profiles, and a judge for effort. In the recorded S248 demo, one rater
+rates importance, the other rates urgency, and the judge assesses effort;
+each agent rates one dimension per entry. Under the
 lens "people and agents" item 7 is first.
 
 **Dana rates.** She walks the worklist by keyboard, rates the eight she
 knows and leaves effort empty on three. Under "people only" item 3 is
-first. Item 7 shows a divergence on urgency: both agents said 8, Dana 3.
+first. Item 7 shows a divergence on urgency: the urgency agent said 8, Dana 3.
 Its row says so, and the worklist lists it for a second look. She opens the
 cell and sees each rating with its author, voice and basis.
 

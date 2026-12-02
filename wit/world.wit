@@ -1,0 +1,50 @@
+package mods:rating@0.1.0;
+
+interface api {
+  enum direction { value, factor, cost }
+  enum population { people, agents, both }
+  enum basis-filter { opinions, assessments, both }
+  record lens { population: population, basis: basis-filter }
+  record frame { title: string, purpose: string, open-entries: bool, preset: option<string>, archived: bool, muted: list<string> }
+  record dimension { id: string, name: string, description: string, low: string, high: string, direction: direction, weight: u32, dropped: bool }
+  record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32 }
+  record entry { id: string, subject: string, title: string, body: string, link: option<string>, origin: string }
+  record role-config { name: string, profile: string, dimension: string, judge: bool }
+  record scale-view { id: string, space: string, creator: string, frame: frame, dimensions: list<dimension>, entries: list<entry>, roles: list<role-config> }
+  variant rating-value { milli(u32), declined }
+  record rating-history { id: string, author: string, voice: string, basis: string, state: string, value: option<u32>, source: string, seq: u64 }
+  record cell-row { subject: string, dimension: string, count: u32, mean: option<f64>, spread: f64, split: bool, divergence: bool, ratings: list<rating-history> }
+  record dimension-part { dimension: string, count: u32, mean: option<f64>, spread: f64, part: option<f64> }
+  record score-row { subject: string, score: option<f64>, override-value: option<u32>, place: option<u32>, value: option<f64>, factor: option<f64>, cost: option<f64>, parts: list<dimension-part>, missing: list<string>, splits: list<string>, divergences: list<string>, quadrant: option<string> }
+  record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32 }
+  scales: func(space: string, archived: bool) -> result<list<scale-row>, string>;
+  open-scale: func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
+  get: func(scale: string) -> result<scale-view, string>;
+  set-frame: func(scale: string, frame: frame) -> result<_, string>;
+  archive: func(scale: string, on: bool) -> result<_, string>;
+  set-dim: func(scale: string, dimension: dimension) -> result<string, string>;
+  add: func(scale: string, subjects: list<string>) -> result<_, string>;
+  allow-kind: func(scale: string, kind: string) -> result<_, string>;
+  create: func(scale: string, title: string, body: string, link: option<string>) -> result<string, string>;
+  remove: func(scale: string, subjects: list<string>) -> result<_, string>;
+  rate: func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, draft: bool, source: option<string>) -> result<string, string>;
+  retract: func(scale: string, subject: string, dimension: string) -> result<_, string>;
+  override: func(scale: string, subject: string, milli: option<u32>) -> result<_, string>;
+  scores: func(scale: string, lens: lens) -> result<list<score-row>, string>;
+  cells: func(scale: string, lens: lens) -> result<list<cell-row>, string>;
+  worklist: func(scale: string, lens: lens, taker: option<string>) -> result<list<work-item>, string>;
+  inspect: func(scale: string, subject: string, dimension: option<string>) -> result<list<rating-history>, string>;
+  configure-role: func(scale: string, name: string, profile: string, dimension: string, judge: bool) -> result<_, string>;
+  prepare-role-item: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
+  run-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
+  complete-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
+}
+interface changes { scores-changed: func(scale: string); }
+world rating {
+  import watane:host/state@0.1.0;
+  import watane:host/caller@0.1.0;
+  import mods:attitudes/api@0.1.0;
+  export mods:attitudes/changes@0.1.0;
+  import changes;
+  export api;
+}

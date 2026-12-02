@@ -60,17 +60,45 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: rating
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.code != 'false'
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: ba8a4d67fdd09ad6f591c4f188d46bd3e087d4bb # P1 main with merged S250 item text
+          persist-credentials: false
+          path: attitudes
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.code != 'false'
+        with:
+          repository: civic-tech-pioneer/agentic-harness
+          ref: 949037da583178af4e94df53125c97a0da9daca3 # P12 mock matching the committed host WIT
+          persist-credentials: false
+          path: agentic-harness
       - name: watane-dev from watane's release (a mod's gate needs it)
-        if: needs.scope.outputs.code != 'false' && hashFiles('wit/world.wit') != ''
+        if: needs.scope.outputs.code != 'false' && hashFiles('rating/wit/world.wit') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.1.1 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
+          gh release download v0.1.2 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP"/watane-*/bin >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
-          # check.sh runs `cargo +nightly fmt`; a fresh nightly may come without rustfmt (ranking S249).
-          rustup target add wasm32-wasip2 --toolchain stable  # doctor checks stable (ranking S249)
+          # check.sh uses nightly rustfmt; doctor checks stable's wasm target.
+          rustup target add wasm32-wasip2 --toolchain stable
           rustup component add rustfmt --toolchain nightly
+      - name: Connect local providers
+        if: needs.scope.outputs.code != 'false'
+        run: |
+          cd attitudes
+          # watane-dev compares vendored provider WIT byte for byte. Attitudes'
+          # copy adds comments to the same C5 interface, so align CI.
+          cp ../agentic-harness/mock/wit/world.wit wit/deps/agent/world.wit
+          watane-dev add ../agentic-harness/mock --json
+          cd ../rating
+          watane-dev add ../attitudes --json
       - name: gate
         if: needs.scope.outputs.code != 'false'
+        working-directory: rating
         run: bash -c "$(sed -n 's/^gate *= *"\(.*\)".*/\1/p' factory/config.toml | head -1)"

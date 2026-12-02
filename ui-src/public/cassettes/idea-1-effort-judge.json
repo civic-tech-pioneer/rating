@@ -1,0 +1,19 @@
+{
+  "space": "rating-demo",
+  "identity": "local/rating",
+  "role": "demo-effort-judge",
+  "profile": "rating-demo-effort",
+  "subject": {
+    "kind": "local/rating#rating.todo",
+    "title": "Rate Better bus stops on effort"
+  },
+  "answer": [
+    51
+  ],
+  "mock_answer": [
+    {
+      "type": "text",
+      "text": "[51]"
+    }
+  ]
+}

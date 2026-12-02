@@ -1,0 +1,20 @@
+{
+  "steps": [
+    {
+      "call": "api.get",
+      "args": {
+        "scale": "missing"
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    }
+  ],
+  "fakes": {
+    "mods:attitudes/api": {
+      "get": {
+        "ok": null
+      }
+    }
+  }
+}
