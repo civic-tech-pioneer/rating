@@ -116,6 +116,107 @@ pub fn plan(answers: &[api::DemoAnswer]) -> Result<Vec<Planned>, String> {
     Ok(planned)
 }
 
+/// What seeding asks of C1: subjects (not attitudes) and replays. A unit test fakes it.
+pub trait Seeder {
+    /// Creates one subject (C1 `subject`) and returns its id.
+    fn subject(
+        &mut self,
+        kind: &str,
+        title: &str,
+        body: &str,
+        refs: Vec<String>,
+    ) -> Result<String, String>;
+    /// Replays one cassette value for `role` on the role item `item` (C1 `api.replay`).
+    fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String>;
+}
+
+/// C1 itself, in one space.
+struct C1<'a>(&'a str);
+
+impl Seeder for C1<'_> {
+    fn subject(
+        &mut self,
+        kind: &str,
+        title: &str,
+        body: &str,
+        refs: Vec<String>,
+    ) -> Result<String, String> {
+        model::subject(self.0, kind, title, body, refs)
+    }
+    fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String> {
+        attitudes::replay(self.0, role, item, value).map(|_| ())
+    }
+}
+
+/// One role item the demo seeded: its id, entry, dimension id and role name.
+pub struct RoleItem {
+    pub todo: String,
+    pub entry: String,
+    pub dim: String,
+    pub role: &'static str,
+}
+
+/// What seeding made, for rating's own records.
+pub struct Seeded {
+    pub scale: String,
+    pub dims: [api::Dimension; 3],
+    pub entries: Vec<String>,
+    pub items: Vec<RoleItem>,
+}
+
+/// Creates every subject (scale, dimensions, items, entries, role items), then replays every
+/// answer. C1 refuses a replay once the space is live, so no subject may follow a replay and no
+/// record of rating's may precede one; `run` writes those records after this returns.
+pub fn seed(
+    planned: &[Planned],
+    answers: &[api::DemoAnswer],
+    c1: &mut impl Seeder,
+) -> Result<Seeded, String> {
+    let scale = c1.subject(model::SCALE, TITLE, "", Vec::new())?;
+    let mut dims = dimensions();
+    for dim in &mut dims {
+        dim.id = c1.subject(
+            model::DIMENSION,
+            &dim.name,
+            &dim.description,
+            vec![scale.clone()],
+        )?;
+    }
+    let mut entries = Vec::new();
+    for title in IDEAS {
+        let item = c1.subject(model::ITEM, title, "", vec![scale.clone()])?;
+        entries.push(c1.subject(model::ENTRY, title, "", vec![scale.clone(), item])?);
+    }
+    let mut items = Vec::new();
+    for step in planned {
+        let role = &ROLES[step.role];
+        let dim = &dims[role.dimension];
+        let (title, body) = super::role_ask(TITLE, IDEAS[step.idea], "", dim);
+        let entry = entries[step.idea].clone();
+        let todo = c1.subject(
+            model::TODO,
+            &title,
+            &body,
+            vec![entry.clone(), dim.id.clone()],
+        )?;
+        items.push(RoleItem {
+            todo,
+            entry,
+            dim: dim.id.clone(),
+            role: role.name,
+        });
+    }
+    for (item, answer) in items.iter().zip(answers) {
+        c1.replay(item.role, &item.todo, &answer.value)?;
+    }
+    Ok(Seeded {
+        scale,
+        dims,
+        entries,
+        items,
+    })
+}
+
 /// Seeds the demo scale in `space`, replays `answers` through C1, and returns the scale's id.
 pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
     let planned = plan(answers)?;
@@ -131,6 +232,13 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
             "stated",
         )?;
     }
+    let Seeded {
+        scale,
+        dims,
+        entries,
+        items,
+    } = seed(&planned, answers, &mut C1(space))?;
+    // Every cassette is in; rating's own records may now make the space live.
     let frame = api::Frame {
         title: TITLE.into(),
         purpose: String::new(),
@@ -139,46 +247,6 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
         archived: false,
         muted: Vec::new(),
     };
-    // Subjects are not attitudes: creating them keeps the space free of live attitudes.
-    let scale = model::subject(space, model::SCALE, TITLE, "", Vec::new())?;
-    let mut dims = dimensions();
-    for dim in &mut dims {
-        dim.id = model::subject(
-            space,
-            model::DIMENSION,
-            &dim.name,
-            &dim.description,
-            vec![scale.clone()],
-        )?;
-    }
-    let mut entries: Vec<Option<String>> = vec![None; IDEAS.len()];
-    let mut items = Vec::new();
-    for (step, answer) in planned.iter().zip(answers) {
-        let entry = match &entries[step.idea] {
-            Some(entry) => entry.clone(),
-            None => {
-                let title = IDEAS[step.idea];
-                let item = model::subject(space, model::ITEM, title, "", vec![scale.clone()])?;
-                let entry =
-                    model::subject(space, model::ENTRY, title, "", vec![scale.clone(), item])?;
-                entries[step.idea] = Some(entry.clone());
-                entry
-            }
-        };
-        let role = &ROLES[step.role];
-        let dim = &dims[role.dimension];
-        let (title, body) = super::role_ask(TITLE, IDEAS[step.idea], "", dim);
-        let todo = model::subject(
-            space,
-            model::TODO,
-            &title,
-            &body,
-            vec![entry.clone(), dim.id.clone()],
-        )?;
-        attitudes::replay(space, role.name, &todo, &answer.value)?;
-        items.push((todo, entry, dim.id.clone(), role.name));
-    }
-    // Every cassette is in; rating's own records may now make the space live.
     let mut value = model::frame_value(&frame, &model::creator());
     value["roles"] = json!(
         ROLES
@@ -192,13 +260,13 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
     for dim in &dims {
         model::write(space, &dim.id, model::DIM, &model::dimension_value(dim))?;
     }
-    for entry in entries.iter().flatten() {
+    for entry in &entries {
         model::write(space, entry, model::INCLUDE, &json!({"in":true}))?;
     }
     let mut role_index = super::subject_index(space, "role");
-    for (todo, entry, dim, role) in items {
-        model::write(space, &todo, model::TODO, &json!({"role":role}))?;
-        role_index.insert(todo, (entry, dim));
+    for item in items {
+        model::write(space, &item.todo, model::TODO, &json!({"role":item.role}))?;
+        role_index.insert(item.todo, (item.entry, item.dim));
     }
     super::save_subject_index(space, "role", &role_index);
     super::changed(&scale);
@@ -264,6 +332,56 @@ mod tests {
             .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
             .collect();
         assert_eq!(plan(&all).map(|planned| planned.len()), Ok(36));
+    }
+
+    /// C1 as the review describes it: replay is refused until all 36 role items exist, and a
+    /// subject after the first replay is refused too (the space may then be live).
+    #[derive(Default)]
+    struct StrictC1 {
+        todos: usize,
+        replays: Vec<(String, String)>,
+    }
+
+    impl Seeder for StrictC1 {
+        fn subject(
+            &mut self,
+            kind: &str,
+            title: &str,
+            _body: &str,
+            _refs: Vec<String>,
+        ) -> Result<String, String> {
+            if !self.replays.is_empty() {
+                return Err("subject_after_replay".into());
+            }
+            if kind == model::TODO {
+                self.todos += 1;
+            }
+            Ok(format!("{kind}:{title}"))
+        }
+        fn replay(&mut self, role: &str, item: &str, _value: &[u8]) -> Result<(), String> {
+            if self.todos < IDEAS.len() * ROLES.len() {
+                return Err("role_items_incomplete".into());
+            }
+            self.replays.push((role.into(), item.into()));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn seed_creates_every_subject_before_the_first_replay() {
+        let all: Vec<api::DemoAnswer> = IDEAS
+            .iter()
+            .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
+            .collect();
+        let planned = plan(&all).unwrap_or_default();
+        let mut c1 = StrictC1::default();
+        let seeded = seed(&planned, &all, &mut c1).map(|seeded| seeded.items.len());
+        assert_eq!(seeded, Ok(36));
+        assert_eq!(c1.replays.len(), 36);
+        assert_eq!(
+            c1.replays[0].1,
+            format!("{}:Rate Better bus stops on importance", model::TODO)
+        );
     }
 
     #[test]
