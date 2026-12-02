@@ -176,9 +176,9 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   expect(root.querySelector('[role="alert"]')).toBeNull();
 });
 
-test('r3_hides_other_ratings_until_scores_are_opened', async () => {
+test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
-  window.watane = { on: () => undefined, call: async name => {
+  window.watane = { on: () => undefined, call: async (name, args: any) => {
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
@@ -187,7 +187,9 @@ test('r3_hides_other_ratings_until_scores_are_opened', async () => {
       ratings: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 9000, source: 'test', seq: 1 }] }] };
     if (name === 'api.scores') return { ok: [] };
     if (name === 'api.inspect') return { ok: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 9000, source: 'test', seq: 1 }] };
-    if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
+    if (name === 'api.worklist') return { ok: [args.taker === 'self'
+      ? { subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }
+      : { subject: 'item', dimension: 'd', need: 'split', reason: 'Spread 4.95', priority: 700 }] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -197,6 +199,9 @@ test('r3_hides_other_ratings_until_scores_are_opened', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   expect(root.querySelector('table')?.textContent).not.toContain('9.00');
   expect(root.querySelector('table')?.textContent).not.toContain('Split');
+  expect(root.querySelector('.cell button')?.textContent).toBe('hidden');
+  expect(root.querySelector('aside')?.textContent).toContain('split');
+  expect(root.querySelector('aside')?.textContent).not.toContain('Spread 4.95');
   expect(root.querySelector('table')?.querySelectorAll('[data-voice]').length).toBe(0);
   (root.querySelector('.cell button') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
@@ -204,6 +209,7 @@ test('r3_hides_other_ratings_until_scores_are_opened', async () => {
   expect(root.textContent).not.toContain('Lower camp');
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')?.click();
   expect(root.querySelector('table')?.textContent).toContain('9.00');
+  expect(root.querySelector('aside')?.textContent).toContain('Spread 4.95');
 });
 
 test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
@@ -216,7 +222,7 @@ test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
     if (name === 'api.cells') return { ok: [{ subject: 'item' + args.scale, dimension: 'd', count: 1, mean: 4.5, spread: 0, split: true, divergence: false,
       ratings: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 8000, source: 'test', seq: 1 }] }] };
     if (name === 'api.scores') return { ok: [] };
-    if (name === 'api.worklist') return { ok: args.taker === 'self' && args.scale === 'B' ? [{ subject: 'itemB', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] : [] };
+    if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 'item' + args.scale, dimension: 'd', need: 'rate', reason: '', priority: 1000 }] : [] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -224,11 +230,40 @@ test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
   const button = (text: string) => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes(text)) as HTMLButtonElement | undefined;
   await vi.waitFor(() => expect(button('Scale A ·')).toBeTruthy());
   button('Scale A ·')?.click();
-  await vi.waitFor(() => expect(root.querySelector('table')?.textContent).toContain('4.50'));
+  await vi.waitFor(() => expect(root.querySelector('[role="status"]')?.textContent).toContain('Rate Alpha'));
+  button('Show scores')?.click();
+  expect(root.querySelector('table')?.textContent).toContain('4.50');
   button('All scales')?.click();
   await vi.waitFor(() => expect(button('Scale B ·')).toBeTruthy());
   button('Scale B ·')?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Beta'));
   expect(root.querySelector('table')?.textContent).not.toContain('4.50');
   expect(root.querySelector('[role="status"]')?.textContent).toContain('Rate Beta');
+});
+
+test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
+  const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  const agent = { id: 'a:28', author: 'self', voice: 'agent:local/rating/rater-one/mock-rater-a', basis: 'opinion', state: 'stated', value: 8000, source: 'session:mock-1', seq: 28 };
+  const own = { id: 'a:50', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 5000, source: 'rating page', seq: 50 };
+  window.watane = { on: () => undefined, call: async name => {
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 2, ratings: 1, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
+      dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
+      entries: [{ id: 'e', subject: 'item', title: 'Bravo one', body: '', link: null, origin: 'page' },
+                { id: 'f', subject: 'item2', title: 'Bravo two', body: '', link: null, origin: 'page' }] } };
+    if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 8, spread: 0, split: false, divergence: false, ratings: [agent] }] };
+    if (name === 'api.scores') return { ok: [] };
+    if (name === 'api.inspect') return { ok: [agent, own] };
+    if (name === 'api.worklist') return { ok: [{ subject: 'item2', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('2 entries'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('2 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
+  expect(root.textContent).not.toContain('stated · 8');
+  expect(root.textContent).toContain('draft · 5'); // fails today: the panel lists nothing
 });
