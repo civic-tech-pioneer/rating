@@ -43,6 +43,15 @@ def enable_roles(preview, space):
             'identity': 'local/rating', 'name': name, 'enabled': True})
 
 
+def run_demo(preview, space, demo, limit=64):
+    """Calls run-demo as the page does, until the run is done; returns the last answer."""
+    for _ in range(limit):
+        value = page(preview, 'rating', 'api.run-demo', {'space': space, 'answers': demo})
+        if 'err' in value or value['ok']['done'] == value['ok']['total']:
+            return value
+    raise AssertionError(f'run-demo not done after {limit} calls')
+
+
 def main():
     shutil.rmtree(ROOT / 'ui-src/node_modules', ignore_errors=True)
     demo = answers()
@@ -58,11 +67,14 @@ def main():
             # AC: refusals arrive as C1's codes, in the order the participant meets them.
             assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'not_granted'}
             approve(preview, space)
-            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'role_disabled'}
+            assert run_demo(preview, space, demo) == {'err': 'role_disabled'}
             assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False}) == []
             enable_roles(preview, space)
-            # AC: one call seeds the scale and replays all 36 cassettes.
-            scale = ok(preview, 'rating', 'api.run-demo', run)
+            # AC: the page's calls seed the scale and replay all 36 cassettes; the run continues
+            # where the role_disabled refusal stopped it.
+            done = run_demo(preview, space, demo)
+            assert done['ok']['done'] == done['ok']['total'], done
+            scale = done['ok']['scale']
             rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
             assert [row['id'] for row in rows] == [scale], rows
             assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
@@ -85,6 +97,9 @@ def main():
             assert all(row['score'] is not None for row in scores), scores
             # AC: rating's own records made the space live, so a second run is refused.
             assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'live_attitudes_present'}
+            # A run that already ran does not leave a second listed scale behind.
+            assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
+                {'space': space, 'archived': False})] == [scale]
             # AC: a space with a live attitude refuses the demo before it creates a scale.
             live = 'rating-demo-live'
             approve(preview, live)

@@ -18,6 +18,7 @@ interface api {
   record score-row { subject: string, score: option<f64>, override-value: option<u32>, place: option<u32>, value: option<f64>, factor: option<f64>, cost: option<f64>, parts: list<dimension-part>, missing: list<string>, splits: list<string>, divergences: list<string>, quadrant: option<string> }
   record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32 }
   record demo-answer { idea: string, role: string, value: list<u8> }
+  record demo-run { scale: string, done: u32, total: u32 }
   scales: func(space: string, archived: bool) -> result<list<scale-row>, string>;
   open-scale: func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
   get: func(scale: string) -> result<scale-view, string>;
@@ -39,7 +40,7 @@ interface api {
   prepare-role-item: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
   run-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
   complete-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
-  run-demo: func(space: string, answers: list<demo-answer>) -> result<string, string>;
+  run-demo: func(space: string, answers: list<demo-answer>) -> result<demo-run, string>;
 }
 interface changes { scores-changed: func(scale: string); }
 world rating {

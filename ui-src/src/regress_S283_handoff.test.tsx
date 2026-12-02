@@ -19,7 +19,7 @@ test('regress_S283_handoff_after_partial_replay', async () => {
     return { ok: Boolean(role), json: async () => ({ role, answer: [55] }) } as unknown as Response;
   }));
   let prepared = 0;
-  window.watane = { on: () => undefined, call: async (name, args: any) => {
+  window.watane = { on: () => undefined, call: async (name: string, args: any) => {
     if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 1, splits: 0 }] };
     if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
     if (name === 'api.get') return { ok: view };

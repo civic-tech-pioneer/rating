@@ -141,7 +141,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
 | `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
-| `run-demo(space, answers)` | scale ID | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); seeds the demo scale in `space` and replays all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay` (Demo, below). |
+| `run-demo(space, answers)` | `demo-run` (scale ID, steps done, steps in all) | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); runs the next steps of seeding the demo scale in `space` and replaying all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay`; the caller calls again until done equals the total (Demo, below). |
 
 `changes.scores-changed(scale)` is the C2 event. All calls return
 `result<_, string>`; string error codes include `not_granted`,
@@ -236,18 +236,29 @@ no session.
 
 C1 refuses a capability replay once the space holds a live attitude, and
 rating's own frame, dimension, inclusion and role-item records are live
-attitudes. So `run-demo` works in this order, inside one call
-(`logic/src/demo.rs`): check the answers (`demo_idea_unknown`,
-`demo_role_unknown`, `demo_answer_twice`, and `demo_answers_missing` unless
-all 36 idea and role pairs are answered, since a partial run would make the
-space live with no way to add the rest); declare rating's kinds and the three
-demo roles; create all the subjects, which are not attitudes (the scale, its
-dimensions, every item and entry, every role item); then replay every answer;
-then write the frame (with its three role configs), the dimensions, the
-inclusions and the role-item markers. After the call the demo scale's own
-records make the space live, so a second run there returns
-`live_attitudes_present`; the page then opens the existing demo scale
-instead of replaying.
+attitudes. So a demo run works in this order (`logic/src/demo.rs`): check
+the answers on every call (`demo_idea_unknown`, `demo_role_unknown`,
+`demo_answer_twice`, and `demo_answers_missing` unless all 36 idea and role
+pairs are answered, since a partial run would make the space live with no
+way to add the rest); on a fresh run, declare rating's kinds and the three
+demo roles, and refuse with `live_attitudes_present` if a rating frame is
+already current in the space; create all the subjects, which are not
+attitudes (the scale, its dimensions, every item and entry, every role
+item); then replay every answer; then write the dimensions, the inclusions
+and the role-item markers, and the frame (with its three role configs)
+last, since the frame is what lists the scale.
+
+Every C1 write reads and rewrites C1's whole store (attitudes `load` and
+`save`, at CI's pin and on main after S282, which sharded reads only), so a
+write costs more as the app holds more, and 152 of them in one call ran out
+of fuel once an app held two earlier demos. So one `run-demo` call runs at
+most 12 of these 152 steps and keeps its place in rating's host state
+(`rating-demo-run:<space>`, after every step); it returns how many steps are
+done, and the page calls again until they all are. A call that stops, out
+of fuel or refused by C1, continues where it stopped on the next call, with
+the subjects already made. After the last step the demo scale's own records
+make the space live, so a further run there returns `live_attitudes_present`
+at once; the page opens the existing demo scale instead of replaying.
 
 The participant's consent stays on the attitudes page, where C1 keeps it:
 approving rating's kinds for the space (`not_granted`) and enabling
@@ -260,12 +271,16 @@ role items, and lists them with their cassettes: the attitudes-page path,
 where the owner marks the space as a demo and replays them (C1
 `owner.demo-space`, `owner.replay`).
 
-Not protected: a refused replay leaves everything before it behind. All the
-subjects exist by then (the scale, its dimensions, the twelve items and
-entries, the 36 role items), none with rating records, and the answers
-replayed before the refusal stay recorded in C1. No scale lists them, and a
-later run creates its own subjects; if those earlier replays made the space
-live, the later run is refused with `live_attitudes_present`.
+Not protected: a stopped run leaves everything before the stop behind,
+never a listed scale, since the frame is the last write. The subjects made
+and the answers replayed stay in C1; the next call continues from there. A
+call that runs out of fuel after its C1 write but before it keeps its place
+repeats that step on the next call: an orphan subject no scale lists, or a
+second recorded answer in the same voice, which `current` folds into one.
+The run still grows with the app, as C1's writes do: with CI's pins, a
+fresh space ran ten demos in one app before a 12-step call ran out of fuel
+on the eleventh; with attitudes main (`8ea030e`), twelve of twelve ran. The cure is C1 writes that cost what they write, an
+attitudes change.
 
 Event volume: C1's `changed()` carries no space, so rating re-emits
 `scores-changed` for every tracked scale on each C1 change; a peer may get
