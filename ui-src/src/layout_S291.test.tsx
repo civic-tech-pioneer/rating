@@ -82,3 +82,10 @@ test('r3_D3_3_on_a_wide_screen_parts_and_override_stay_open', async () => {
   await vi.waitFor(() => expect(rowOf(root, 'A').querySelector('.share-bar')).not.toBeNull());
   expect(Array.from(rowOf(root, 'A').querySelectorAll('details')).every(details => details.open)).toBe(true);
 });
+
+test('r4_F3_1_on_a_phone_each_value_share_stays_visible_as_text', async () => {
+  const root = mount(true, true); await open(root);
+  await vi.waitFor(() => expect(rowOf(root, 'A').querySelector('.share-bar')).not.toBeNull());
+  const shown = Array.from(rowOf(root, 'A').querySelectorAll('.part-list li')).filter(li => !li.closest('details'));
+  expect(shown.map(li => li.textContent)).toEqual(['importance 75% of score']);
+});
