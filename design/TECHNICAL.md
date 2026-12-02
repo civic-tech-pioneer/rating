@@ -181,7 +181,10 @@ While scores are hidden (F-RAT-3), the page filters `inspect` results to the
 person's ratings and pending page drafts, shows each cell with only the
 person's own dots, mean and count, keeps entry order, leaves out the split and
 divergence items of the worklist, and animates nothing; it counts the person's
-progress from the `self` taker worklist (an entry with no item left is rated).
+progress from the `self` taker worklist (an entry with no item left is rated)
+and shows no count until that worklist is read for the open scale.
+Once scores show, a moved row's "from #n" names its place before the latest
+change; a change that moves no row clears it (F-PAG-7).
 The calls still return every voice; this is a bias guard in the page, not a
 confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
