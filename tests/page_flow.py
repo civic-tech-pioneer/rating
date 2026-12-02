@@ -1,5 +1,6 @@
 """Exercise the built rating page against C1 in headless Chromium (TECHNICAL 6)."""
 import os
+import re
 import time
 from playwright.sync_api import sync_playwright
 from flow import ok, page, served
@@ -106,6 +107,11 @@ def main():
             heights = phone.evaluate("[...document.querySelectorAll('tbody tr[data-subject]')]"
                                      ".map(row => row.getBoundingClientRect().height)")
             assert len(heights) == 12 and max(heights) <= 520, heights
+            # S291 r4 (F3.1): each value dimension's share stays visible as text on a phone card.
+            card = phone.locator('tbody tr[data-subject]').first
+            assert card.locator('.part-list li').filter(
+                has_text=re.compile(r'importance.*\d+% of score')
+            ).first.is_visible()
             inside_under_row(phone)
             width = phone.evaluate('[document.documentElement.scrollWidth, innerWidth]')
             assert width[0] <= width[1], width
