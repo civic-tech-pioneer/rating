@@ -23,7 +23,9 @@ function mount(reduced = false) {
     if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 3, ratings: 9, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'i', count: 3, mean: round ? 7 : 6, spread: 1, split: false, divergence: false, ratings: [] }] };
-    if (name === 'api.scores') return { ok: round ? [row('C', 1, 3), row('A', 2, 2), row('B', null, null)] : [row('A', 1, 2), row('C', 2, 1), row('B', null, null)] };
+    // Round 1 swaps A and C; round 2 changes C's score and moves no row.
+    if (name === 'api.scores') return { ok: round > 1 ? [row('C', 1, 4), row('A', 2, 2), row('B', null, null)]
+      : round ? [row('C', 1, 3), row('A', 2, 2), row('B', null, null)] : [row('A', 1, 2), row('C', 2, 1), row('B', null, null)] };
     if (name === 'api.worklist') return { ok: [] };
     return { err: 'unexpected call' };
   } };
@@ -83,4 +85,42 @@ test('ac4_the_inside_view_opens_from_the_row_with_live_numbers', async () => {
   expect(view()).toContain('rating.scores@1 · score 2.00 · #1 ← value, cost');
   next();
   await vi.waitFor(() => expect(view()).toContain('score 2.00 · #2'));
+});
+
+test('r1_F1_2_a_change_without_moves_clears_the_old_marker', async () => {
+  const { root, next } = mount(); await open(root);
+  next();
+  await vi.waitFor(() => expect(rowOf(root, 'C').querySelector('.moved')?.textContent).toBe(' ↑ from #2'));
+  next();
+  await vi.waitFor(() => expect(rowOf(root, 'C').querySelector('.score')?.textContent).toContain('4.00'));
+  expect(root.querySelectorAll('.moved').length).toBe(0);
+});
+
+/** Rows stand where their index puts them; `animate` records which rows glide. */
+function stubLayout() {
+  const animate = vi.fn();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const index = this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : 0;
+    return { top: index * 100, bottom: index * 100 + 100, left: 0, right: 0, width: 0, height: 100, x: 0, y: index * 100, toJSON: () => ({}) } as DOMRect;
+  });
+  Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true, writable: true });
+  return animate;
+}
+afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as { animate?: unknown }).animate; });
+
+test('p1_1_moved_rows_glide_from_their_old_place', async () => {
+  const animate = stubLayout();
+  const { root, next } = mount(); await open(root);
+  next();
+  await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(2));
+  const glides = new Map(animate.mock.contexts.map((el, i) => [(el as HTMLElement).dataset.subject, animate.mock.calls[i][0][0].transform]));
+  expect(glides).toEqual(new Map([['A', 'translateY(-100px)'], ['C', 'translateY(100px)']]));
+});
+
+test('p1_1_reduced_motion_glides_nothing', async () => {
+  const animate = stubLayout();
+  const { root, next } = mount(true); await open(root);
+  next();
+  await vi.waitFor(() => expect(rowOf(root, 'C').querySelector('.moved')?.textContent).toBe(' ↑ from #2'));
+  expect(animate).not.toHaveBeenCalled();
 });
