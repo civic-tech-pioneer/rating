@@ -34,6 +34,7 @@ if [ -f wit/world.wit ]; then
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
   step python3 tests/demo_flow.py  # slow: only the real C1 proves 36 replays precede rating's live records.
   step python3 tests/regress_S283_demo_fuel.py  # three demos in one app: run-demo stays within fuel.
+  step python3 tests/regress_S283_handoff_fuel.py  # six demos, then the live-space handoff prepares all 36 items.
 fi
 if [ -f ui-src/package.json ]; then
   if [ -f ../attitudes/scripts/copy-ui-kit.py ]; then
