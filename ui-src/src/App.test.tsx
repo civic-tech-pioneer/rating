@@ -77,9 +77,9 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
 
 test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
-  const entries = ['A', 'B', 'C'].map((title, index) => ({ id: `e${index}`, subject: title, title, body: '', link: null, origin: 'page' }));
+  const entries = ['A', 'B', 'C', 'D'].map((title, index) => ({ id: `e${index === 2 ? 3 : index === 3 ? 2 : index}`, subject: title, title, body: '', link: null, origin: 'page' }));
   window.watane = { on: () => undefined, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 3, ratings: 7, splits: 1 }] };
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 4, ratings: 7, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'd', count: 3, mean: 5, spread: 2, split: true, divergence: false,
       ratings: [1, 3, 7].map((value, i) => ({ id: `r${i}`, author: `author${i}`, voice: i ? `agent:x${i}` : 'self', basis: 'opinion', state: 'stated', value: value * 1000, source: 'test', seq: i })) }] };
@@ -88,24 +88,29 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
       { subject: 'A', score: 0.75, 'override-value': 2000, place: 2, value: 3, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: 'schedule' },
       { subject: 'B', score: 4, 'override-value': null, place: 1, value: 4, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: 'do' },
       { subject: 'C', score: null, 'override-value': null, place: null, value: 3, factor: null, cost: null, parts: [], missing: ['cost'], splits: [], divergences: [], quadrant: null },
+      { subject: 'D', score: null, 'override-value': null, place: null, value: 3, factor: null, cost: null, parts: [], missing: ['cost'], splits: [], divergences: [], quadrant: null },
     ] };
     if (name === 'api.worklist') return { ok: [] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('3 entries · 7 ratings'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('3 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('4 entries · 7 ratings'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('4 entries'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const rows = root.querySelectorAll('tbody tr');
   expect(rows[0]?.textContent).toContain('B');
   expect(rows[1]?.textContent).toContain('2.00');
   expect(rows[1]?.textContent).toContain('0.75');
   expect(rows[2]?.textContent).toMatch(/missing: cost/);
+  expect(rows[2]?.textContent).toContain('C');
+  expect(rows[3]?.textContent).toContain('D');
   expect(rows[1]?.querySelectorAll('[data-voice]').length).toBe(3);
   (rows[1]?.querySelector('.cell button') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
   expect(root.textContent).toContain('Upper camp:');
+  expect(root.querySelector('.camps')?.textContent).toContain('author1 (agent:x1)');
+  expect(root.querySelector('.camps')?.textContent).toContain('author2 (agent:x2)');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/);
 });
 
@@ -180,6 +185,38 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   await vi.waitFor(() => expect(inFlight).toBe(0));
   expect(highWater).toBeLessThanOrEqual(8);
   expect(root.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('regress_S272_role_refresh_keeps_busy_and_error', async () => {
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
+  let release: ((value: { err: string }) => void) | undefined;
+  window.watane = { on: handler => { emit = handler; }, call: async name => {
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
+      entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }],
+      dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
+      roles: [{ name: 'rater', profile: 'p', dimension: 'd', judge: false }] } };
+    if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
+    if (name === 'api.run-role') return new Promise(resolve => { release = resolve; });
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  const start = () => Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Start all role ratings') as HTMLButtonElement;
+  await vi.waitFor(() => expect(start()).toBeTruthy());
+  start().click();
+  await vi.waitFor(() => expect(release).toBeTruthy());
+  emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
+  await new Promise(resolve => setTimeout(resolve, 180));
+  expect(start().disabled).toBe(true);
+  release?.({ err: 'profile denied' });
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not start'));
+  emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
+  await new Promise(resolve => setTimeout(resolve, 180));
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not start');
 });
 
 test('r5_second_looks_stay_hidden_until_scores_open', async () => {

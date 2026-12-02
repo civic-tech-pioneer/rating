@@ -403,6 +403,19 @@ fn resolve_cell(
     Ok(None)
 }
 
+fn page_draft_cells(
+    drafts: &[attitudes::Attitude],
+    space: &str,
+    subjects: &mut CellIndex,
+    resolve: impl Fn(&str, &str, &mut CellIndex) -> Result<Option<(String, String)>, String>,
+) -> std::collections::BTreeSet<(String, String)> {
+    drafts
+        .iter()
+        .filter(|draft| draft.kind == model::SCORE && draft.prov.source == "rating page")
+        .filter_map(|draft| resolve(space, &draft.subject, subjects).ok().flatten())
+        .collect()
+}
+
 fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
     let author_voice = (attitude.author.clone(), attitude.voice.clone());
     if by_voice
@@ -1187,18 +1200,11 @@ impl api::Guest for Mod {
             let view = Self::get(scale)?;
             let drafts = attitudes::drafts(&view.space)?;
             let mut subjects = cell_index(&view.space);
-            let mut page_draft_cells = std::collections::BTreeSet::new();
-            if voice == "self" {
-                for draft in &drafts {
-                    if draft.kind == model::SCORE
-                        && draft.prov.source == "rating page"
-                        && let Ok(Some(refs)) =
-                            resolve_cell(&view.space, &draft.subject, &mut subjects)
-                    {
-                        page_draft_cells.insert(refs);
-                    }
-                }
-            }
+            let page_draft_cells = if voice == "self" {
+                page_draft_cells(&drafts, &view.space, &mut subjects, resolve_cell)
+            } else {
+                std::collections::BTreeSet::new()
+            };
             let all_records = all_cell_records(&view.space)?;
             let mut rows = Vec::new();
             for entry in &view.entries {
@@ -1427,6 +1433,27 @@ mod tests {
             seq: 1,
             state: state.into(),
         }
+    }
+
+    #[test]
+    fn unreadable_page_draft_does_not_hide_other_work() {
+        let mut bad = attitude("agent:local/rating", "opinion", "draft", b"5000");
+        bad.subject = "unreadable".into();
+        bad.prov.source = "rating page".into();
+        let mut good = bad.clone();
+        good.subject = "readable".into();
+        let mut index = CellIndex::new();
+        let cells = page_draft_cells(&[bad, good], "s", &mut index, |_, id, _| {
+            if id == "unreadable" {
+                Err("not_found".into())
+            } else {
+                Ok(Some(("entry".into(), "dimension".into())))
+            }
+        });
+        assert_eq!(
+            cells,
+            std::collections::BTreeSet::from([("entry".into(), "dimension".into())])
+        );
     }
 
     #[test]

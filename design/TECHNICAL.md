@@ -191,6 +191,9 @@ Not protected in S248:
 - Adding entries can run out of fuel once a space holds a few full backlogs
   (about 60 entries with three dimensions and drafts pending); rating#12
   tracks this limit and attitudes#35 tracks the C1 get cost.
+- Key ratings still queued in the page are lost if Dana leaves despite the
+  browser's leave warning (rating#10); the page blocks changing scale until
+  they are saved.
 - A mod granted C2 reads every space rating may read; rating does not police
   callers per space. The participant's grant of rating's interface is the
   boundary (R2.1).
