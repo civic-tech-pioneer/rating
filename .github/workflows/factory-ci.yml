@@ -66,7 +66,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: 9e5bca2b72967f089ddb8bd2072438be4a90d0ed # main with S278 api.replay (#41), for run-demo
+          ref: 8ea030e01e518851751f125901285845176eb876 # main with S282 sharded reads (#35): run-demo and the handoff stay within fuel
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
