@@ -7,6 +7,20 @@ from flow import ok, page, served
 SPACE = 'rating-page-flow'
 
 
+def inside_under_row(view):
+    """D3.2: the inside view opens right under the row that opened it, and takes focus."""
+    row = view.locator('tbody tr[data-subject]').nth(3)
+    row.locator('.parts > button').click()
+    view.locator('.inside-panel').wait_for()
+    where = view.evaluate("""() => {
+        const row = document.querySelectorAll('tbody tr[data-subject]')[3].getBoundingClientRect();
+        const panel = document.querySelector('.inside-panel');
+        return [panel.getBoundingClientRect().top - row.bottom, document.activeElement === panel];
+    }""")
+    assert 0 <= where[0] <= 24 and where[1], where
+    view.locator('.inside-panel').get_by_role('button', name='Close').click()
+
+
 def main():
     with served('rating-page-') as (env, preview):
         frame = {'title': 'Starter', 'purpose': '', 'open-entries': True,
@@ -82,7 +96,24 @@ def main():
             assert width[0] <= width[1], width
             assert phone.evaluate("getComputedStyle(document.documentElement).backgroundColor") == 'rgb(11, 13, 24)'
             assert phone.get_by_role('button', name='9', exact=True).is_visible()
+            # S291 r3 (D3.1): on a phone the rating panel is the first thing under the header.
+            gap = phone.evaluate("document.querySelector('.rate-panel').getBoundingClientRect().top"
+                                 " - document.querySelector('header').getBoundingClientRect().bottom")
+            assert 0 <= gap <= 40, gap
+            # D3.3: once scores show, a card shows score and shares and folds the rest.
+            phone.get_by_role('button', name='Show scores').click()
+            phone.locator('tbody tr[data-subject] .share-bar').first.wait_for()
+            heights = phone.evaluate("[...document.querySelectorAll('tbody tr[data-subject]')]"
+                                     ".map(row => row.getBoundingClientRect().height)")
+            assert len(heights) == 12 and max(heights) <= 520, heights
+            inside_under_row(phone)
+            width = phone.evaluate('[document.documentElement.scrollWidth, innerWidth]')
+            assert width[0] <= width[1], width
             phone.close()
+            # D3.2 at 1280 px: the inside view opens under its row too.
+            window.get_by_role('button', name='Show scores').click()
+            window.locator('tbody tr[data-subject] .share-bar').first.wait_for()
+            inside_under_row(window)
             records = ok(preview, 'rating', 'api.inspect', {'scale': demo['id'],
                 'subject': view['entries'][0]['subject'], 'dimension': None})
             assert len(records) == 3 and all(record['source'] == 'recorded' for record in records), records

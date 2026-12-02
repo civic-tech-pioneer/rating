@@ -52,15 +52,27 @@ small { color: var(--kit-muted); }
 @keyframes rating-changed { from { background: var(--kit-hl); color: var(--kit-hl-ink); } }
 .kit-subject, code { overflow-wrap: anywhere; }
 td[data-label="Score"] { min-width: 15rem; }
-/* Phone (F-PAG-5): the rating panel first, each matrix row a card, nothing wider than the screen. */
+details > summary { cursor: pointer; font-size: 13px; color: var(--kit-muted); padding: .4rem 0; }
+details.override label { margin: .3rem 0; }
+.inside-row > td { padding: 0 .6rem; }
+.inside-panel { margin: .25rem 0 1rem; }
+/* Phone (F-PAG-5): the rating panel sits under the header (App.tsx renders it there), each matrix row is
+   a compact card (score, rank, move and shares at a glance; parts and override fold), nothing wider than the screen. */
 @media (max-width: 640px) {
   main { padding: 1rem 16px 4rem; }
+  .rate-panel { margin-top: 0; }
   .work-panel { order: -1; }
   .table-scroll { overflow-x: visible; }
-  .table-scroll table, .table-scroll tbody, .table-scroll tr, .table-scroll td { display: block; width: 100%; }
+  .table-scroll table, .table-scroll tbody { display: block; width: 100%; }
   .table-scroll thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .table-scroll tr { border: 1px solid var(--kit-border); border-radius: var(--kit-r); padding: .5rem; margin: .75rem 0; }
-  .table-scroll td { border-bottom: none; padding: .35rem 0; }
+  .table-scroll tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); column-gap: .5rem; border: 1px solid var(--kit-border); border-radius: var(--kit-r); padding: .5rem; margin: .75rem 0; }
+  .table-scroll td { display: block; min-width: 0; border-bottom: none; padding: .25rem 0; }
+  .table-scroll td[data-label="Entry"], .table-scroll td[data-label="Score"], .table-scroll td[colspan] { grid-column: 1 / -1; }
+  .table-scroll td[data-label="Entry"] { order: -2; }
+  .table-scroll td[data-label="Score"] { order: -1; min-width: 0; }
+  .table-scroll tr.inside-row { border: none; padding: 0; margin: -.5rem 0 .75rem; }
+  .table-scroll td[colspan] { padding: 0; }
+  .dots { margin: 6px 4px; }
   .table-scroll td[data-label]::before { content: attr(data-label); display: block; text-transform: uppercase; letter-spacing: .06em; font: 600 11px var(--kit-font-mono); color: var(--kit-muted); }
   .controls > *, .form-row > *, .form-row label, .controls label { min-width: 0; max-width: 100%; }
   .form-row label, .controls label, input:not([type=checkbox]):not([type=range]), select { width: 100%; }
