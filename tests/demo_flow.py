@@ -1,0 +1,112 @@
+"""Contract check of the one-click demo against attitudes main's C1 api.replay (TECHNICAL 6, Demo).
+
+Slow: only the real C1 proves that rating's run-demo replays all 36 cassettes before rating's own
+records make the space live, and that C1's refusals reach the caller unchanged.
+"""
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from role_flow import command, ok, page
+
+ROOT = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CASSETTES = ROOT / 'ui-src/public/cassettes'
+IDEAS = ['Better bus stops', 'Open budget data', 'Repair street lights', 'Library hours',
+         'Safer school crossings', 'Community gardens', 'Accessible forms', 'Flood alerts',
+         'Bike parking', 'Permit tracker', 'Public Wi-Fi', 'Tree canopy']
+ROLES = ['demo-rater-one', 'demo-rater-two', 'demo-effort-judge']
+
+
+def answers():
+    """The page's request: one answer per shipped cassette, its idea from the file name."""
+    rows = []
+    for path in sorted(CASSETTES.glob('idea-*.json')):
+        cassette = json.loads(path.read_text())
+        index = int(path.name.split('-')[1]) - 1
+        assert IDEAS[index] in cassette['subject']['title'], (path.name, cassette['subject'])
+        rows.append({'idea': IDEAS[index], 'role': cassette['role'], 'value': cassette['answer']})
+    assert len(rows) == 36, len(rows)
+    return rows
+
+
+def approve(preview, space):
+    grant = next(row for row in ok(preview, 'attitudes', 'owner.access', {'space': space})
+                 if row['identity'] == 'local/rating')
+    ok(preview, 'attitudes', 'owner.approve', {'space': space, 'identity': grant['identity'],
+        'reads': grant['declared-reads'], 'writes': grant['declared-writes']})
+
+
+def enable_roles(preview, space):
+    for name in ROLES:
+        ok(preview, 'attitudes', 'owner.enable-role', {'space': space,
+            'identity': 'local/rating', 'name': name, 'enabled': True})
+
+
+def main():
+    shutil.rmtree(ROOT / 'ui-src/node_modules', ignore_errors=True)
+    demo = answers()
+    with tempfile.TemporaryDirectory(prefix='rating-demo-') as home:
+        env = dict(os.environ, WATANE_HOME=home)
+        preview = None
+        try:
+            started = command('watane-dev', 'serve', '--json', env=env)
+            assert started['ok'], started
+            preview = started['result']
+            space = 'rating-demo-flow'
+            run = {'space': space, 'answers': demo}
+            # AC: refusals arrive as C1's codes, in the order the participant meets them.
+            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'not_granted'}
+            approve(preview, space)
+            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'role_disabled'}
+            assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False}) == []
+            enable_roles(preview, space)
+            # AC: one call seeds the scale and replays all 36 cassettes.
+            scale = ok(preview, 'rating', 'api.run-demo', run)
+            rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
+            assert [row['id'] for row in rows] == [scale], rows
+            assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
+            view = ok(preview, 'rating', 'api.get', {'scale': scale})
+            assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)
+            assert sorted(dim['name'] for dim in view['dimensions']) == ['effort', 'importance', 'urgency']
+            assert sorted(role['name'] for role in view['roles']) == sorted(ROLES)
+            voices = set()
+            for entry in view['entries']:
+                records = ok(preview, 'rating', 'api.inspect', {'scale': scale,
+                    'subject': entry['subject'], 'dimension': None})
+                assert len(records) == 3 and all(row['source'] == 'recorded' for row in records), records
+                assert sum(row['basis'] == 'assessment' for row in records) == 1, records
+                voices |= {row['voice'] for row in records}
+            assert voices == {'agent:local/rating/demo-rater-one/rating-demo-rater-a',
+                              'agent:local/rating/demo-rater-two/rating-demo-rater-b',
+                              'agent:local/rating/demo-effort-judge/rating-demo-effort'}, voices
+            scores = ok(preview, 'rating', 'api.scores', {'scale': scale,
+                'lens': {'population': 'agents', 'basis': 'both'}})
+            assert all(row['score'] is not None for row in scores), scores
+            # AC: rating's own records made the space live, so a second run is refused.
+            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'live_attitudes_present'}
+            # AC: a space with a live attitude refuses the demo before it creates a scale.
+            live = 'rating-demo-live'
+            approve(preview, live)
+            enable_roles(preview, live)
+            frame = {'title': 'Mine', 'purpose': '', 'open-entries': True,
+                     'preset': 'eisenhower', 'archived': False, 'muted': []}
+            mine = ok(preview, 'rating', 'api.open-scale', {'space': live, 'frame': frame,
+                'dimensions': []})
+            assert page(preview, 'rating', 'api.run-demo', {'space': live, 'answers': demo}) == \
+                {'err': 'live_attitudes_present'}
+            assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
+                {'space': live, 'archived': False})] == [mine]
+            # AC: a malformed request writes nothing.
+            assert page(preview, 'rating', 'api.run-demo', {'space': 'rating-demo-bad',
+                'answers': [{'idea': 'Moon base', 'role': ROLES[0], 'value': [53]}]}) == \
+                {'err': 'demo_idea_unknown'}
+            print('demo_flow: 36 cassettes replayed from rating, refusals not_granted, '
+                  'role_disabled, live_attitudes_present')
+        finally:
+            if preview:
+                command('watane-dev', 'serve', '--stop', '--json', env=env)
+
+
+if __name__ == '__main__':
+    main()

@@ -66,7 +66,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: ba8a4d67fdd09ad6f591c4f188d46bd3e087d4bb # P1 main with merged S250 item text
+          ref: 9e5bca2b72967f089ddb8bd2072438be4a90d0ed # main with S278 api.replay (#41), for run-demo
           persist-credentials: false
           path: attitudes
           fetch-depth: 0

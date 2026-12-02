@@ -17,6 +17,12 @@ if [ -f logic/Cargo.toml ]; then
   else echo "== cargo-deny not installed: skipped"; fi
 fi
 if [ -f wit/world.wit ]; then
+  # The consumer fixture builds against copies of the WIT; they must match the real ones.
+  step cmp wit/world.wit tests/consumer/wit/deps/rating/world.wit
+  step diff -r wit/deps/attitudes/attitudes.wit tests/consumer/wit/deps/attitudes/attitudes.wit
+  if [ -f ../attitudes/wit/attitudes.wit ]; then
+    step cmp ../attitudes/wit/attitudes.wit wit/deps/attitudes/attitudes.wit
+  fi
   rm -rf ui-src/node_modules  # watane-dev rejects npm executable symlinks.
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
   step watane-dev doctor --json
@@ -26,6 +32,7 @@ if [ -f wit/world.wit ]; then
   step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
   step python3 tests/fuel_flow.py  # four full backlogs plus an unrated neighbor.
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
+  step python3 tests/demo_flow.py  # slow: only the real C1 proves 36 replays precede rating's live records.
 fi
 if [ -f ui-src/package.json ]; then
   if [ -f ../attitudes/scripts/copy-ui-kit.py ]; then
