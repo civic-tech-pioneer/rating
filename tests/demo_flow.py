@@ -88,6 +88,7 @@ def main():
                     'subject': entry['subject'], 'dimension': None})
                 assert len(records) == 3 and all(row['source'] == 'recorded' for row in records), records
                 assert sum(row['basis'] == 'assessment' for row in records) == 1, records
+                assert len({row['voice'] for row in records}) == 3, records  # P2.1: per entry
                 voices |= {row['voice'] for row in records}
             assert voices == {'agent:local/rating/demo-rater-one/rating-demo-rater-a',
                               'agent:local/rating/demo-rater-two/rating-demo-rater-b',
