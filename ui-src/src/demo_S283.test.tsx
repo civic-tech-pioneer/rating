@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
-import App, { plural, readable } from './App';
+import App, { demoReadable, plural, readable } from './App';
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -192,5 +192,6 @@ test('r2_f2_1_page_calls_run_demo_until_done_and_reads_a_fuel_stop', async () =>
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('Demo ready in “rating-demo”'));
   expect(calls.filter(item => item.name === 'api.run-demo')).toHaveLength(13);
-  expect(readable('call exhausted its fuel')).toContain('continues where it stopped');
+  expect(demoReadable('call exhausted its fuel')).toContain('continues where it stopped');
+  expect(readable('call exhausted its fuel')).not.toContain('Run the demo again');
 });
