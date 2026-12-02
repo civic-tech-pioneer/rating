@@ -141,7 +141,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
 | `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
-| `run-demo(space, answers)` | scale ID | Any granted caller; seeds the demo scale in `space` and replays each `demo-answer` (idea, role, cassette value) through C1 `api.replay` (Demo, below). |
+| `run-demo(space, answers)` | scale ID | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); seeds the demo scale in `space` and replays all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay` (Demo, below). |
 
 `changes.scores-changed(scale)` is the C2 event. All calls return
 `result<_, string>`; string error codes include `not_granted`,
@@ -238,9 +238,11 @@ C1 refuses a capability replay once the space holds a live attitude, and
 rating's own frame, dimension, inclusion and role-item records are live
 attitudes. So `run-demo` works in this order, inside one call
 (`logic/src/demo.rs`): check the answers (`demo_idea_unknown`,
-`demo_role_unknown`, `demo_answer_twice`, `demo_answers_missing`); declare
-rating's kinds and the three demo roles; create the scale, dimension, item,
-entry and role-item subjects, which are not attitudes; replay every answer;
+`demo_role_unknown`, `demo_answer_twice`, and `demo_answers_missing` unless
+all 36 idea and role pairs are answered, since a partial run would make the
+space live with no way to add the rest); declare rating's kinds and the three
+demo roles; create all the subjects, which are not attitudes (the scale, its
+dimensions, every item and entry, every role item); then replay every answer;
 then write the frame (with its three role configs), the dimensions, the
 inclusions and the role-item markers. After the call the demo scale's own
 records make the space live, so a second run there returns
@@ -258,9 +260,12 @@ role items, and lists them with their cassettes: the attitudes-page path,
 where the owner marks the space as a demo and replays them (C1
 `owner.demo-space`, `owner.replay`).
 
-Not protected: a refused replay leaves the subjects created before it (at
-most a scale, its dimensions, one entry and one role item) without rating
-records; no scale lists them, and a later run creates its own.
+Not protected: a refused replay leaves everything before it behind. All the
+subjects exist by then (the scale, its dimensions, the twelve items and
+entries, the 36 role items), none with rating records, and the answers
+replayed before the refusal stay recorded in C1. No scale lists them, and a
+later run creates its own subjects; if those earlier replays made the space
+live, the later run is refused with `live_attitudes_present`.
 
 Event volume: C1's `changed()` carries no space, so rating re-emits
 `scores-changed` for every tracked scale on each C1 change; a peer may get

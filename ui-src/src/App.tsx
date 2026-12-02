@@ -47,7 +47,7 @@ export const readable = (code: string, space = '') => {
     not_declared: 'Rating has not declared the kinds the demo needs. Reload the page and run the demo again.',
     caller_not_mod: 'Only rating itself can replay its cassettes.',
     value_too_large: 'A recorded answer is too large to replay.',
-    demo_answers_missing: 'The recorded demo answers could not be loaded.',
+    demo_answers_missing: 'The recorded demo answers could not all be loaded. Reload the page and run the demo again.',
     demo_idea_unknown: 'A recorded answer names an idea the demo does not seed.',
     demo_role_unknown: 'A recorded answer names a role the demo does not declare.',
     demo_answer_twice: 'The recorded demo holds two answers for one idea and role.',
@@ -58,7 +58,7 @@ export const readable = (code: string, space = '') => {
     role_not_configured: 'Declare that role on this scale first.',
     session_refused: 'The role could not start. Check its profile and that it is enabled on the attitudes page.',
   };
-  return messages[code] ?? (/^[a-z_]+$/.test(code) ? `The request was refused (${code.replace(/_/g, ' ')}).` : code);
+  return messages[code] ?? (/^[a-z_]+$/.test(code) ? 'Rating could not do that. Reload the page and try again; if it is refused again, check this space on the attitudes page.' : code);
 };
 const demoIdeas = ['Better bus stops', 'Open budget data', 'Repair street lights', 'Library hours', 'Safer school crossings', 'Community gardens', 'Accessible forms', 'Flood alerts', 'Bike parking', 'Permit tracker', 'Public Wi-Fi', 'Tree canopy'];
 
