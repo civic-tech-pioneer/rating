@@ -149,6 +149,8 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
+  // Second looks show only once scores show (F-RAT-3).
+  (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores') as HTMLButtonElement).click();
   (Array.from(root.querySelectorAll('aside button')).filter(button => button.textContent?.includes('d3')).pop() as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(3));
@@ -243,8 +245,9 @@ test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   expect(root.querySelector('table')?.textContent).not.toContain('9.00');
   expect(root.querySelector('table')?.textContent).not.toContain('Split');
-  expect(root.querySelector('.cell button')?.textContent).toBe('hidden');
-  expect(root.querySelector('aside')?.textContent).toContain('split');
+  // Another author's rating leaves no trace while hidden: the cell reads as unrated, no second look.
+  expect(root.querySelector('.cell button')?.textContent).toBe('— · 0 ratings');
+  expect(root.querySelector('aside')?.textContent).not.toContain('split');
   expect(root.querySelector('aside')?.textContent).not.toContain('Spread 4.95');
   expect(root.querySelector('table')?.querySelectorAll('[data-voice]').length).toBe(0);
   (root.querySelector('.cell button') as HTMLButtonElement).click();
