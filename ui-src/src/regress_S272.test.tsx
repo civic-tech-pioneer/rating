@@ -28,7 +28,7 @@ test('regress_S272_quadrant_point_lands_under_its_label', async () => {
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await openScale(root, '1 entries · 2 ratings');
+  await openScale(root, '1 entry · 2 ratings');
   await vi.waitFor(() => expect(root.querySelector('g.quadrant-point')).not.toBeNull());
   const label = Array.from(root.querySelectorAll('svg text')).find(text => text.textContent === 'schedule')!;
   const [x, y] = root.querySelector('g.quadrant-point')!.getAttribute('transform')!.match(/[\d.]+/g)!.map(Number);
@@ -49,12 +49,13 @@ test('regress_S272_slider_resets_and_commits_only_chosen_values', async () => {
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await openScale(root, '1 entries · 0 ratings');
+  await openScale(root, '1 entry · 0 ratings');
   const slider = () => root.querySelector('input[type="range"]') as HTMLInputElement;
   await vi.waitFor(() => expect(slider()).not.toBeNull());
   const first = slider();
   first.value = '7';
   first.dispatchEvent(new Event('input', { bubbles: true }));
+  first.dispatchEvent(new Event('change', { bubbles: true }));
   expect(rates).toEqual([]);
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([7000]));

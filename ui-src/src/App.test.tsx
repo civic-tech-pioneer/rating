@@ -53,8 +53,8 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('1 entries · 0 ratings'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry · 0 ratings'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const before = calls.filter(call => call.name === 'api.scores').length;
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
@@ -109,8 +109,9 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   (rows[1]?.querySelector('.cell button') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
   expect(root.textContent).toContain('Upper camp:');
-  expect(root.querySelector('.camps')?.textContent).toContain('author1 (agent:x1)');
-  expect(root.querySelector('.camps')?.textContent).toContain('author2 (agent:x2)');
+  const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
+  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2');
+  expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/);
 });
 
@@ -132,8 +133,8 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Your next ratings'));
   (Array.from(root.querySelectorAll('aside button')).find(button => button.textContent?.includes('d3')) as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.querySelector('[role="status"]')?.textContent).toContain('d3'));
@@ -203,8 +204,8 @@ test('regress_S272_role_refresh_keeps_busy_and_error', async () => {
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   const start = () => Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Start all role ratings') as HTMLButtonElement;
   await vi.waitFor(() => expect(start()).toBeTruthy());
   start().click();
@@ -237,8 +238,8 @@ test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('1 entries'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   expect(root.querySelector('table')?.textContent).not.toContain('9.00');
   expect(root.querySelector('table')?.textContent).not.toContain('Split');
