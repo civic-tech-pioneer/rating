@@ -110,7 +110,8 @@ test('ac3_refusals_show_sentences_not_codes', async () => {
   }
   for (const code of ['not_granted', 'role_disabled', 'role_missing', 'live_attitudes_present', 'item_not_owned', 'subject_missing', 'not_declared', 'caller_not_mod', 'value_too_large', 'some_new_code'])
     expect(readable(code, 'x')).not.toContain(code);
-  expect(readable('some_new_code')).toBe('The request was refused (some new code).');
+  expect(readable('some_new_code')).toBe('Rating could not do that. Reload the page and try again; if it is refused again, check this space on the attitudes page.');
+  expect(readable('some_new_code')).not.toContain('some');
 });
 
 test('p25_counts_are_singular_and_approval_advice_only_where_it_applies', async () => {
