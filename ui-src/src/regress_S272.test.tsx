@@ -35,3 +35,32 @@ test('regress_S272_quadrant_point_lands_under_its_label', async () => {
   expect(x < 200).toBe(Number(label.getAttribute('x')) < 200);
   expect(y < 120).toBe(Number(label.getAttribute('y')) < 120);
 });
+
+test('regress_S272_slider_resets_and_commits_only_chosen_values', async () => {
+  const rates: number[] = [];
+  window.watane = { on: () => undefined, call: async (name, args: any) => {
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: dims,
+      entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
+    if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
+    if (name === 'api.worklist') return { ok: dims.map(dim => ({ subject: 'item', dimension: dim.id, need: 'rate', reason: '', priority: 1000 })) };
+    if (name === 'api.rate') { rates.push(args.value.milli); return { ok: 'draft' }; }
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await openScale(root, '1 entries · 0 ratings');
+  const slider = () => root.querySelector('input[type="range"]') as HTMLInputElement;
+  await vi.waitFor(() => expect(slider()).not.toBeNull());
+  const first = slider();
+  first.value = '7';
+  first.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(rates).toEqual([]);
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await vi.waitFor(() => expect(rates).toEqual([7000]));
+  await vi.waitFor(() => expect(root.textContent).toContain('urgency · press 1–9'));
+  expect(slider()).not.toBe(first);
+  expect(slider().value).toBe('5');
+  slider().dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  await vi.waitFor(() => expect(rates).toEqual([7000, 5000]));
+});
