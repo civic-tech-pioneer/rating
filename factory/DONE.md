@@ -38,3 +38,17 @@ Outcomes: each issue's own check, on the real page where it is a page item. The 
 Constraints: no new capability, no change to an interface another project builds on (C3 as S249 pinned it, the attitudes WIT copy). #8 (the F-RAT-1 slider) is the one polish item that adds UI: build it only if it is small, else leave it open with why.
 Touches: the rating mod's page (`ui-src/src/App.tsx` and its components), `logic/` where #11 needs it, its tests, `design/TECHNICAL.md` known limits. No other rating slice is in flight.
 Digest: rating upkeep after S248: quadrant axes right, slider stores only on release or Enter, one unreadable draft no longer fails the worklist, limits recorded. Builder codex, reviewer claude; 2 rounds (r1 2/0, r2 0/5 approve); merged 2026-12-02 ~05:40 UTC (PR #20), ~3 h in flight. Polish -> issues (S272 P2.1 to P2.5). Accepted risks: drag released outside the slider stores nothing; Enter on an untouched slider stores 5; #10 leave-guard needs one real-browser check.
+
+### S283: rating's one-click demo runs from its own page (drop the D13 known limit)
+
+Sketched 2026-12-02 by Deputy Scissors. Builder claude, reviewer codex. Collective-stack P15 is done (attitudes S278, #41): C1 `api.replay(space, name, item, value)` lets the capability that made an item replay its recorded cassette into a space with no live attitude, in its own declared roles and kinds, stamped `recorded`. The ledger: "rating ... drop the D13 known limit once P15 is done".
+Outcomes:
+1. On rating's own page, in a space with no live attitude, one click runs the demo: the recorded role voices appear in rating's view, with no visit to the attitudes page.
+2. In a space that holds a live attitude, the button says why it cannot run there and offers the attitudes-page path that still works (the owner marks a demo space).
+3. Refusals from attitudes (`not_granted`, role not enabled, live attitude present) show a readable message, not a code.
+4. design/TECHNICAL.md drops the D13 / attitudes#31 known-limit paragraph and says how the demo runs; the page tests and a contract test against attitudes main cover the call.
+Rating's open polish rides along: #25, #24, #23, #22, #21, #17, #7, #6 (`Fixes #n`; close one already fixed with its commit).
+Touches: `logic/`, `ui-src/`, `ui/` (rebuilt), `tests/`, `design/`. Interface: consumes C1 `api.replay` (attitudes main); no change to rating's own interface.
+Constraints: no attitudes edits; the cassette format stays C1's replay format.
+
+Done 2026-12-02 (PR #27, rebase 3e7e9eaa): a person runs rating's one-click demo from rating's own page (36 role ratings) and hands off to a live space; the demo has a fuel limit of 17 runs per app (TECHNICAL 6, accepted). Builder claude, reviewer codex. Rounds: r1 2/2; r2 0/1 + user-sim 2; r3 1/0 + user-sim 1; r4 0/1 approve + user-sim ACCEPTED. Polish rating#37-#39. In flight ~10:00-18:55 UTC.
