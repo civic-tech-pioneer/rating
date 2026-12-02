@@ -50,6 +50,22 @@ small { color: var(--kit-muted); }
 .moved { font-family: var(--kit-font-mono); color: var(--kit-muted); }
 .changed { animation: rating-changed 900ms ease-out; }
 @keyframes rating-changed { from { background: var(--kit-hl); color: var(--kit-hl-ink); } }
+.kit-subject, code { overflow-wrap: anywhere; }
+td[data-label="Score"] { min-width: 15rem; }
+/* Phone (F-PAG-5): the rating panel first, each matrix row a card, nothing wider than the screen. */
+@media (max-width: 640px) {
+  main { padding: 1rem 16px 4rem; }
+  .work-panel { order: -1; }
+  .table-scroll { overflow-x: visible; }
+  .table-scroll table, .table-scroll tbody, .table-scroll tr, .table-scroll td { display: block; width: 100%; }
+  .table-scroll thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-scroll tr { border: 1px solid var(--kit-border); border-radius: var(--kit-r); padding: .5rem; margin: .75rem 0; }
+  .table-scroll td { border-bottom: none; padding: .35rem 0; }
+  .table-scroll td[data-label]::before { content: attr(data-label); display: block; text-transform: uppercase; letter-spacing: .06em; font: 600 11px var(--kit-font-mono); color: var(--kit-muted); }
+  .controls > *, .form-row > *, .form-row label, .controls label { min-width: 0; max-width: 100%; }
+  .form-row label, .controls label, input:not([type=checkbox]):not([type=range]), select { width: 100%; }
+  .panel { padding: 1rem; }
+}
 /* Nothing moves under reduced motion (watane F-LOOK-3); the page's script skips its motion too (motion.ts). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
