@@ -251,6 +251,23 @@ mod tests {
     }
 
     #[test]
+    fn plan_refuses_an_incomplete_answer_set() {
+        assert_eq!(
+            plan(&[answer("Better bus stops", "demo-rater-one")]),
+            Err("demo_answers_missing".into())
+        );
+    }
+
+    #[test]
+    fn plan_accepts_the_complete_answer_set() {
+        let all: Vec<api::DemoAnswer> = IDEAS
+            .iter()
+            .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
+            .collect();
+        assert_eq!(plan(&all).map(|planned| planned.len()), Ok(36));
+    }
+
+    #[test]
     fn roles_rate_importance_urgency_and_effort() {
         let dims = dimensions();
         let names: Vec<&str> = ROLES
