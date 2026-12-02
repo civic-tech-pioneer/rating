@@ -44,7 +44,7 @@ test('ac1_one_click_replays_36_cassettes_from_rating_without_the_attitudes_page'
   vi.stubGlobal('fetch', cassetteFetch());
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
   const { root, calls } = await mount(name => {
-    if (name === 'api.run-demo') return { ok: 'demo' };
+    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
   });
@@ -64,7 +64,7 @@ test('ac1_one_click_replays_36_cassettes_from_rating_without_the_attitudes_page'
 test('ac1_demo_runs_in_the_demo_space_the_person_names', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
-    if (name === 'api.run-demo') return { ok: 'demo' };
+    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
   });
@@ -179,4 +179,18 @@ test('p7_weight_in_units_entry_link_shown_inspector_names_dimension_role_buttons
   expect(root.textContent).not.toContain('Start rater-one role');
   Array.from(root.querySelectorAll('td .cell button'))[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind Better bus stops · urgency'));
+});
+
+test('r2_f2_1_page_calls_run_demo_until_done_and_reads_a_fuel_stop', async () => {
+  vi.stubGlobal('fetch', cassetteFetch());
+  let done = 0;
+  const { root, calls } = await mount(name => {
+    if (name === 'api.run-demo') { done = Math.min(done + 12, 152); return { ok: { scale: 'demo', done, total: 152 } }; }
+    if (name === 'api.get') return { ok: view };
+    return undefined;
+  });
+  await clickDemo(root);
+  await vi.waitFor(() => expect(root.textContent).toContain('Demo ready in “rating-demo”'));
+  expect(calls.filter(item => item.name === 'api.run-demo')).toHaveLength(13);
+  expect(readable('call exhausted its fuel')).toContain('continues where it stopped');
 });

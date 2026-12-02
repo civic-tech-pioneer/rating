@@ -2,10 +2,14 @@
 //!
 //! C1 `api.replay` accepts a cassette only while the space holds no live attitude, and rating's
 //! own frame, dimension, inclusion and role-item records are live attitudes. So the demo creates
-//! every subject first, replays every answer, and writes rating's own records last.
+//! every subject first, replays every answer, and writes rating's own records last, the frame
+//! (which lists the scale) at the very end. Each C1 write costs more as the app holds more, so
+//! one `run-demo` call does at most [`STEP`] of the [`TOTAL`] steps and keeps its place in host
+//! state; the page calls again until the run is done.
 use crate::mods::attitudes::api as attitudes;
+use crate::watane::host::state;
 use crate::{api, model};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// The demo scale's title; the page looks for it.
 pub const TITLE: &str = "Rate twelve ideas";
@@ -116,7 +120,96 @@ pub fn plan(answers: &[api::DemoAnswer]) -> Result<Vec<Planned>, String> {
     Ok(planned)
 }
 
-/// What seeding asks of C1: subjects (not attitudes) and replays. A unit test fakes it.
+/// C1 writes one `run-demo` call makes at most. Every C1 write reads and writes C1's whole store,
+/// so a call's fuel grows with the app; twelve writes leave room for many earlier demos.
+pub const STEP: usize = 12;
+
+/// One step of the demo, in the order they run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Op {
+    /// Creates the scale subject.
+    Scale,
+    /// Creates a dimension subject.
+    Dimension(usize),
+    /// Creates an idea's item subject.
+    Item(usize),
+    /// Creates an idea's entry subject.
+    Entry(usize),
+    /// Creates the role item for pair `idea * 3 + role`.
+    Todo(usize),
+    /// Replays the answer for pair `idea * 3 + role`.
+    Replay(usize),
+    /// Writes a dimension's record.
+    Dim(usize),
+    /// Writes an entry's inclusion.
+    Include(usize),
+    /// Writes a role item's marker.
+    Marker(usize),
+    /// Writes the frame, which lists the scale; always last.
+    Frame,
+}
+
+const PAIRS: usize = IDEAS.len() * ROLES.len();
+
+/// Every step, in order: subjects, then replays, then rating's records, the frame last.
+pub fn ops() -> Vec<Op> {
+    let mut out = vec![Op::Scale];
+    out.extend((0..3).map(Op::Dimension));
+    for idea in 0..IDEAS.len() {
+        out.push(Op::Item(idea));
+        out.push(Op::Entry(idea));
+    }
+    out.extend((0..PAIRS).map(Op::Todo));
+    out.extend((0..PAIRS).map(Op::Replay));
+    out.extend((0..3).map(Op::Dim));
+    out.extend((0..IDEAS.len()).map(Op::Include));
+    out.extend((0..PAIRS).map(Op::Marker));
+    out.push(Op::Frame);
+    out
+}
+
+/// How many steps a whole run takes.
+pub const TOTAL: usize = 1 + 3 + 2 * 12 + 36 + 36 + 3 + 12 + 36 + 1;
+
+/// Where a run in one space stands: the next step, its creator and the subjects made so far.
+#[derive(Debug, Default, PartialEq)]
+pub struct Progress {
+    pub next: usize,
+    pub creator: String,
+    pub scale: String,
+    pub dims: Vec<String>,
+    pub items: Vec<String>,
+    pub entries: Vec<String>,
+    pub todos: Vec<String>,
+}
+
+impl Progress {
+    fn to_value(&self) -> Value {
+        json!({"next":self.next,"creator":self.creator,"scale":self.scale,"dims":self.dims,
+            "items":self.items,"entries":self.entries,"todos":self.todos})
+    }
+
+    fn from_value(value: &Value) -> Option<Self> {
+        let list = |key: &str| -> Option<Vec<String>> {
+            value[key]
+                .as_array()?
+                .iter()
+                .map(|item| item.as_str().map(str::to_string))
+                .collect()
+        };
+        Some(Self {
+            next: usize::try_from(value["next"].as_u64()?).ok()?,
+            creator: value["creator"].as_str()?.into(),
+            scale: value["scale"].as_str()?.into(),
+            dims: list("dims")?,
+            items: list("items")?,
+            entries: list("entries")?,
+            todos: list("todos")?,
+        })
+    }
+}
+
+/// What the demo asks of C1 and of rating's host state. A unit test fakes it.
 pub trait Seeder {
     /// Creates one subject (C1 `subject`) and returns its id.
     fn subject(
@@ -128,6 +221,14 @@ pub trait Seeder {
     ) -> Result<String, String>;
     /// Replays one cassette value for `role` on the role item `item` (C1 `api.replay`).
     fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String>;
+    /// Writes one of rating's own records (C1 `state`).
+    fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String>;
+    /// Remembers a role item in rating's role index.
+    fn remember(&mut self, todo: &str, entry: &str, dim: &str);
+    /// Tracks the finished scale and tells its subscribers.
+    fn finish(&mut self, scale: &str) -> Result<(), String>;
+    /// Keeps the run's place, so the next call continues there.
+    fn keep(&mut self, progress: &Progress);
 }
 
 /// C1 itself, in one space.
@@ -146,99 +247,42 @@ impl Seeder for C1<'_> {
     fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String> {
         attitudes::replay(self.0, role, item, value).map(|_| ())
     }
+    fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String> {
+        model::write(self.0, id, kind, value).map(|_| ())
+    }
+    fn remember(&mut self, todo: &str, entry: &str, dim: &str) {
+        let mut index = super::subject_index(self.0, "role");
+        index.insert(todo.into(), (entry.into(), dim.into()));
+        super::save_subject_index(self.0, "role", &index);
+    }
+    fn finish(&mut self, scale: &str) -> Result<(), String> {
+        super::track_scale(scale)?;
+        super::changed(scale);
+        Ok(())
+    }
+    fn keep(&mut self, progress: &Progress) {
+        if let Ok(bytes) = serde_json::to_vec(&progress.to_value()) {
+            state::put(&progress_key(self.0), &bytes);
+        }
+    }
 }
 
-/// One role item the demo seeded: its id, entry, dimension id and role name.
-pub struct RoleItem {
-    pub todo: String,
-    pub entry: String,
-    pub dim: String,
-    pub role: &'static str,
+fn progress_key(space: &str) -> String {
+    format!("rating-demo-run:{space}")
 }
 
-/// What seeding made, for rating's own records.
-pub struct Seeded {
-    pub scale: String,
-    pub dims: [api::Dimension; 3],
-    pub entries: Vec<String>,
-    pub items: Vec<RoleItem>,
+fn pair(index: usize) -> (usize, usize) {
+    (index / ROLES.len(), index % ROLES.len())
 }
 
-/// Creates every subject (scale, dimensions, items, entries, role items), then replays every
-/// answer. C1 refuses a replay once the space is live, so no subject may follow a replay and no
-/// record of rating's may precede one; `run` writes those records after this returns.
-pub fn seed(
-    planned: &[Planned],
-    answers: &[api::DemoAnswer],
-    c1: &mut impl Seeder,
-) -> Result<Seeded, String> {
-    let scale = c1.subject(model::SCALE, TITLE, "", Vec::new())?;
-    let mut dims = dimensions();
-    for dim in &mut dims {
-        dim.id = c1.subject(
-            model::DIMENSION,
-            &dim.name,
-            &dim.description,
-            vec![scale.clone()],
-        )?;
-    }
-    let mut entries = Vec::new();
-    for title in IDEAS {
-        let item = c1.subject(model::ITEM, title, "", vec![scale.clone()])?;
-        entries.push(c1.subject(model::ENTRY, title, "", vec![scale.clone(), item])?);
-    }
-    let mut items = Vec::new();
-    for step in planned {
-        let role = &ROLES[step.role];
-        let dim = &dims[role.dimension];
-        let (title, body) = super::role_ask(TITLE, IDEAS[step.idea], "", dim);
-        let entry = entries[step.idea].clone();
-        let todo = c1.subject(
-            model::TODO,
-            &title,
-            &body,
-            vec![entry.clone(), dim.id.clone()],
-        )?;
-        items.push(RoleItem {
-            todo,
-            entry,
-            dim: dim.id.clone(),
-            role: role.name,
-        });
-    }
-    for (item, answer) in items.iter().zip(answers) {
-        c1.replay(item.role, &item.todo, &answer.value)?;
-    }
-    Ok(Seeded {
-        scale,
-        dims,
-        entries,
-        items,
-    })
+fn at(list: &[String], index: usize) -> Result<String, String> {
+    list.get(index)
+        .cloned()
+        .ok_or_else(|| "demo_state_corrupt".into())
 }
 
-/// Seeds the demo scale in `space`, replays `answers` through C1, and returns the scale's id.
-pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
-    let planned = plan(answers)?;
-    model::declare(&super::external_kinds())?;
-    for role in &ROLES {
-        attitudes::declare_role(
-            role.name,
-            role.profile,
-            model::WORKLIST,
-            model::TODO,
-            model::SCORE,
-            if role.judge { "assessment" } else { "opinion" },
-            "stated",
-        )?;
-    }
-    let Seeded {
-        scale,
-        dims,
-        entries,
-        items,
-    } = seed(&planned, answers, &mut C1(space))?;
-    // Every cassette is in; rating's own records may now make the space live.
+/// The frame's value: the demo frame, its creator and the three role configs.
+fn frame_record(progress: &Progress) -> Result<Value, String> {
     let frame = api::Frame {
         title: TITLE.into(),
         purpose: String::new(),
@@ -247,30 +291,139 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<String, String> {
         archived: false,
         muted: Vec::new(),
     };
-    let mut value = model::frame_value(&frame, &model::creator());
-    value["roles"] = json!(
-        ROLES
-            .iter()
-            .map(|role| json!({"name":role.name,"profile":role.profile,
-                "dimension":dims[role.dimension].id,"judge":role.judge}))
-            .collect::<Vec<_>>()
-    );
-    model::write(space, &scale, model::FRAME, &value)?;
-    super::track_scale(&scale)?;
-    for dim in &dims {
-        model::write(space, &dim.id, model::DIM, &model::dimension_value(dim))?;
+    let mut value = model::frame_value(&frame, &progress.creator);
+    let mut roles = Vec::new();
+    for role in &ROLES {
+        roles.push(json!({"name":role.name,"profile":role.profile,
+            "dimension":at(&progress.dims, role.dimension)?,"judge":role.judge}));
     }
-    for entry in &entries {
-        model::write(space, entry, model::INCLUDE, &json!({"in":true}))?;
+    value["roles"] = json!(roles);
+    Ok(value)
+}
+
+/// Runs one step. `values` holds each pair's answer, by `idea * 3 + role`.
+fn apply(op: Op, values: &[&[u8]], p: &mut Progress, c1: &mut impl Seeder) -> Result<(), String> {
+    let dims = dimensions();
+    match op {
+        Op::Scale => p.scale = c1.subject(model::SCALE, TITLE, "", Vec::new())?,
+        Op::Dimension(index) => {
+            let dim = &dims[index];
+            let id = c1.subject(
+                model::DIMENSION,
+                &dim.name,
+                &dim.description,
+                vec![p.scale.clone()],
+            )?;
+            p.dims.push(id);
+        }
+        Op::Item(idea) => {
+            let id = c1.subject(model::ITEM, IDEAS[idea], "", vec![p.scale.clone()])?;
+            p.items.push(id);
+        }
+        Op::Entry(idea) => {
+            let refs = vec![p.scale.clone(), at(&p.items, idea)?];
+            p.entries
+                .push(c1.subject(model::ENTRY, IDEAS[idea], "", refs)?);
+        }
+        Op::Todo(index) => {
+            let (idea, role) = pair(index);
+            let mut dim = dims[ROLES[role].dimension].clone();
+            dim.id = at(&p.dims, ROLES[role].dimension)?;
+            let (title, body) = super::role_ask(TITLE, IDEAS[idea], "", &dim);
+            let refs = vec![at(&p.entries, idea)?, dim.id];
+            p.todos.push(c1.subject(model::TODO, &title, &body, refs)?);
+        }
+        Op::Replay(index) => {
+            let value = values.get(index).ok_or("demo_answers_missing")?;
+            c1.replay(ROLES[pair(index).1].name, &at(&p.todos, index)?, value)?;
+        }
+        Op::Dim(index) => {
+            let mut dim = dims[index].clone();
+            dim.id = at(&p.dims, index)?;
+            c1.record(&dim.id, model::DIM, &model::dimension_value(&dim))?;
+        }
+        Op::Include(idea) => {
+            c1.record(&at(&p.entries, idea)?, model::INCLUDE, &json!({"in":true}))?
+        }
+        Op::Marker(index) => {
+            let (idea, role) = pair(index);
+            let todo = at(&p.todos, index)?;
+            c1.record(&todo, model::TODO, &json!({"role":ROLES[role].name}))?;
+            let dim = at(&p.dims, ROLES[role].dimension)?;
+            c1.remember(&todo, &at(&p.entries, idea)?, &dim);
+        }
+        Op::Frame => {
+            c1.record(&p.scale, model::FRAME, &frame_record(p)?)?;
+            c1.finish(&p.scale)?;
+        }
     }
-    let mut role_index = super::subject_index(space, "role");
-    for item in items {
-        model::write(space, &item.todo, model::TODO, &json!({"role":item.role}))?;
-        role_index.insert(item.todo, (item.entry, item.dim));
+    Ok(())
+}
+
+/// Runs up to `step` steps from `progress.next`, keeping the place after each one.
+pub fn advance(
+    planned: &[Planned],
+    answers: &[api::DemoAnswer],
+    progress: &mut Progress,
+    step: usize,
+    c1: &mut impl Seeder,
+) -> Result<(), String> {
+    let mut values: Vec<&[u8]> = vec![&[]; PAIRS];
+    for (place, answer) in planned.iter().zip(answers) {
+        values[place.idea * ROLES.len() + place.role] = &answer.value;
     }
-    super::save_subject_index(space, "role", &role_index);
-    super::changed(&scale);
-    Ok(scale)
+    let all = ops();
+    let end = all.len().min(progress.next + step);
+    for op in &all[progress.next.min(end)..end] {
+        apply(*op, &values, progress, c1)?;
+        progress.next += 1;
+        c1.keep(progress);
+    }
+    Ok(())
+}
+
+/// Runs the next steps of the demo in `space` and says how far it is.
+///
+/// A fresh run first declares rating's kinds and the demo roles, and refuses a space where a rating frame is already
+/// live; a run whose earlier call stopped (out of fuel, or refused) continues where it stopped.
+pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, String> {
+    let planned = plan(answers)?;
+    let kept = state::get(&progress_key(space))
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|value| Progress::from_value(&value))
+        .filter(|progress| progress.next < TOTAL);
+    let mut progress = match kept {
+        Some(progress) => progress,
+        None => {
+            model::declare(&super::external_kinds())?;
+            // Declared before any grant check, so the owner can enable them on attitudes.
+            for role in &ROLES {
+                attitudes::declare_role(
+                    role.name,
+                    role.profile,
+                    model::WORKLIST,
+                    model::TODO,
+                    model::SCORE,
+                    if role.judge { "assessment" } else { "opinion" },
+                    "stated",
+                )?;
+            }
+            if !model::current(space, model::FRAME)?.is_empty() {
+                return Err("live_attitudes_present".into());
+            }
+            Progress {
+                creator: model::creator(),
+                ..Progress::default()
+            }
+        }
+    };
+    let mut c1 = C1(space);
+    advance(&planned, answers, &mut progress, STEP, &mut c1)?;
+    Ok(api::DemoRun {
+        scale: progress.scale,
+        done: u32::try_from(progress.next).map_err(|_| "demo_state_corrupt")?,
+        total: u32::try_from(TOTAL).map_err(|_| "demo_state_corrupt")?,
+    })
 }
 
 #[cfg(test)]
@@ -334,12 +487,28 @@ mod tests {
         assert_eq!(plan(&all).map(|planned| planned.len()), Ok(36));
     }
 
-    /// C1 as the review describes it: replay is refused until all 36 role items exist, and a
-    /// subject after the first replay is refused too (the space may then be live).
+    /// C1 as the review describes it: replay is refused until all 36 role items exist, a
+    /// subject after the first replay is refused, and so is a record before the last replay.
+    /// `fail_at` makes one write fail, as a call that runs out of fuel there.
     #[derive(Default)]
     struct StrictC1 {
         todos: usize,
         replays: Vec<(String, String)>,
+        records: Vec<String>,
+        kept: Option<usize>,
+        writes: usize,
+        fail_at: Option<usize>,
+        finished: bool,
+    }
+
+    impl StrictC1 {
+        fn write(&mut self) -> Result<(), String> {
+            self.writes += 1;
+            if self.fail_at == Some(self.writes) {
+                return Err("call exhausted its fuel".into());
+            }
+            Ok(())
+        }
     }
 
     impl Seeder for StrictC1 {
@@ -350,6 +519,7 @@ mod tests {
             _body: &str,
             _refs: Vec<String>,
         ) -> Result<String, String> {
+            self.write()?;
             if !self.replays.is_empty() {
                 return Err("subject_after_replay".into());
             }
@@ -359,29 +529,115 @@ mod tests {
             Ok(format!("{kind}:{title}"))
         }
         fn replay(&mut self, role: &str, item: &str, _value: &[u8]) -> Result<(), String> {
-            if self.todos < IDEAS.len() * ROLES.len() {
+            self.write()?;
+            if self.todos < PAIRS {
                 return Err("role_items_incomplete".into());
             }
             self.replays.push((role.into(), item.into()));
             Ok(())
         }
+        fn record(&mut self, id: &str, kind: &str, _value: &Value) -> Result<(), String> {
+            self.write()?;
+            if self.replays.len() < PAIRS {
+                return Err("live_attitudes_present".into());
+            }
+            if self
+                .records
+                .iter()
+                .any(|seen| seen.starts_with(model::FRAME))
+            {
+                return Err("record_after_frame".into());
+            }
+            self.records.push(format!("{kind} {id}"));
+            Ok(())
+        }
+        fn remember(&mut self, _todo: &str, _entry: &str, _dim: &str) {}
+        fn finish(&mut self, _scale: &str) -> Result<(), String> {
+            self.finished = true;
+            Ok(())
+        }
+        fn keep(&mut self, progress: &Progress) {
+            self.kept = Some(progress.next);
+        }
+    }
+
+    fn complete() -> Vec<api::DemoAnswer> {
+        IDEAS
+            .iter()
+            .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
+            .collect()
+    }
+
+    /// Calls `advance` as the page calls `run-demo`: until done, at most `limit` times.
+    fn drive(c1: &mut StrictC1, progress: &mut Progress, limit: usize) -> Result<usize, String> {
+        let all = complete();
+        let planned = plan(&all)?;
+        let mut calls = 0;
+        while progress.next < TOTAL && calls < limit {
+            calls += 1;
+            advance(&planned, &all, progress, STEP, c1)?;
+        }
+        Ok(calls)
     }
 
     #[test]
-    fn seed_creates_every_subject_before_the_first_replay() {
-        let all: Vec<api::DemoAnswer> = IDEAS
-            .iter()
-            .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
-            .collect();
-        let planned = plan(&all).unwrap_or_default();
+    fn ops_count_matches_total_and_end_with_the_frame() {
+        let all = ops();
+        assert_eq!(all.len(), TOTAL);
+        assert_eq!(all.last(), Some(&Op::Frame));
+        assert_eq!(all.iter().filter(|op| **op == Op::Frame).count(), 1);
+    }
+
+    #[test]
+    fn a_run_takes_calls_of_at_most_step_writes_and_lists_the_scale_last() {
         let mut c1 = StrictC1::default();
-        let seeded = seed(&planned, &all, &mut c1).map(|seeded| seeded.items.len());
-        assert_eq!(seeded, Ok(36));
+        let mut progress = Progress::default();
+        assert_eq!(drive(&mut c1, &mut progress, 100), Ok(TOTAL.div_ceil(STEP)));
         assert_eq!(c1.replays.len(), 36);
         assert_eq!(
             c1.replays[0].1,
             format!("{}:Rate Better bus stops on importance", model::TODO)
         );
+        assert_eq!(c1.writes, TOTAL);
+        assert!(c1.finished);
+        assert_eq!(c1.kept, Some(TOTAL));
+        assert!(
+            c1.records
+                .last()
+                .is_some_and(|last| last.starts_with(model::FRAME))
+        );
+    }
+
+    #[test]
+    fn a_stopped_run_lists_nothing_and_the_next_call_continues() {
+        for fail_at in [1, 40, 80, TOTAL - 1] {
+            let mut c1 = StrictC1 {
+                fail_at: Some(fail_at),
+                ..StrictC1::default()
+            };
+            let mut progress = Progress::default();
+            assert_eq!(
+                drive(&mut c1, &mut progress, 100),
+                Err("call exhausted its fuel".into())
+            );
+            assert!(!c1.finished, "{fail_at}");
+            assert!(!c1.records.iter().any(|r| r.starts_with(model::FRAME)));
+            assert_eq!(progress.next, fail_at - 1, "{fail_at}");
+            assert_eq!(drive(&mut c1, &mut progress, 100).map(|_| ()), Ok(()));
+            assert!(c1.finished, "{fail_at}");
+            assert_eq!(c1.replays.len(), 36, "{fail_at}");
+        }
+    }
+
+    #[test]
+    fn progress_survives_its_stored_form() {
+        let mut c1 = StrictC1::default();
+        let mut progress = Progress {
+            creator: "page".into(),
+            ..Progress::default()
+        };
+        assert_eq!(drive(&mut c1, &mut progress, 4), Ok(4));
+        assert_eq!(Progress::from_value(&progress.to_value()), Some(progress));
     }
 
     #[test]

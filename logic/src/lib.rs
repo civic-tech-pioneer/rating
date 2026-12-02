@@ -1411,7 +1411,7 @@ impl api::Guest for Mod {
         changed(&scale);
         Ok(id)
     }
-    fn run_demo(space: String, answers: Vec<api::DemoAnswer>) -> Result<String, String> {
+    fn run_demo(space: String, answers: Vec<api::DemoAnswer>) -> Result<api::DemoRun, String> {
         demo::run(&space, &answers)
     }
 }

@@ -306,6 +306,1614 @@
         ]
       },
       "returns": {
+        "ok": {
+          "scale": "s1",
+          "done": 12,
+          "total": 152
+        }
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
+        "ok": {
+          "scale": "s1",
+          "done": 24,
+          "total": 152
+        }
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
+        "ok": {
+          "scale": "s1",
+          "done": 36,
+          "total": 152
+        }
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
+        "ok": {
+          "scale": "s1",
+          "done": 48,
+          "total": 152
+        }
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
+        "ok": {
+          "scale": "s1",
+          "done": 60,
+          "total": 152
+        }
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
+        "err": "live_attitudes_present"
+      }
+    },
+    {
+      "call": "api.scales",
+      "args": {
+        "space": "rating-demo",
+        "archived": false
+      },
+      "returns": {
+        "ok": []
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "rating-demo",
+        "answers": [
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Better bus stops",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Open budget data",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Repair street lights",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Library hours",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Safer school crossings",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Community gardens",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Accessible forms",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Flood alerts",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Bike parking",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Permit tracker",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Public Wi-Fi",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-one",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-rater-two",
+            "value": [
+              55
+            ]
+          },
+          {
+            "idea": "Tree canopy",
+            "role": "demo-effort-judge",
+            "value": [
+              55
+            ]
+          }
+        ]
+      },
+      "returns": {
         "err": "live_attitudes_present"
       }
     }

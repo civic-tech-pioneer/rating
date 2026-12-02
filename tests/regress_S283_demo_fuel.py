@@ -3,7 +3,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from demo_flow import answers, approve, enable_roles
+from demo_flow import answers, approve, enable_roles, run_demo
 from role_flow import command, ok, page
 
 ROOT = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,7 +24,9 @@ def main():
                 assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'not_granted'}
                 approve(preview, space)
                 enable_roles(preview, space)
-                scale = ok(preview, 'rating', 'api.run-demo', run)  # c: HTTP 422, fuel
+                done = run_demo(preview, space, demo)  # was c: HTTP 422, fuel
+                assert done['ok']['done'] == done['ok']['total'], done
+                scale = done['ok']['scale']
                 rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
                 assert [row['id'] for row in rows] == [scale], rows
                 assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows

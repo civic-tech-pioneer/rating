@@ -32,6 +32,7 @@ const attitudesUrl = () => {
 /** The demo's roles, the cassette suffix each answers in, as `run-demo` declares them (TECHNICAL 6, Demo). */
 const demoRoles = [['demo-rater-one', 'rater-one'], ['demo-rater-two', 'rater-two'], ['demo-effort-judge', 'effort-judge']] as const;
 type DemoAnswer = { idea: string; role: string; value: number[] };
+type DemoRun = { scale: string; done: number; total: number };
 type Cassette = { role: string; answer: number[] };
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 /** A refusal as a sentence: what happened and what the person can do (TECHNICAL 6, Demo). */
@@ -51,6 +52,8 @@ export const readable = (code: string, space = '') => {
     demo_idea_unknown: 'A recorded answer names an idea the demo does not seed.',
     demo_role_unknown: 'A recorded answer names a role the demo does not declare.',
     demo_answer_twice: 'The recorded demo holds two answers for one idea and role.',
+    demo_unfinished: `The demo in${where} did not finish. Run the demo again; it continues where it stopped.`,
+    'call exhausted its fuel': `This step ran out of room. Run the demo again; it continues where it stopped.`,
     creator_only: 'Only the creator of this scale can change it.',
     title_required: 'Give it a title first.',
     entry_missing: 'That entry is no longer on this scale.',
@@ -226,7 +229,14 @@ export default function App() {
       if (existing) { setSpace(target); setShowScores(true); await refresh(existing.id); setDemoNote(`The demo already ran in “${target}”.`); return; }
       const answers = await loadDemoAnswers();
       try {
-        const id = await call<string>('run-demo', { space: target, answers });
+        // Each call does a few steps of the run (TECHNICAL 6, Demo); call until it is done.
+        let step = await call<DemoRun>('run-demo', { space: target, answers });
+        for (let calls = 1; step.done < step.total && calls < 64; calls++) {
+          setDemoNote(`Running the demo in “${target}”: step ${step.done} of ${step.total}.`);
+          step = await call<DemoRun>('run-demo', { space: target, answers });
+        }
+        if (step.done < step.total) throw new Error('demo_unfinished');
+        const id = step.scale;
         setSpace(target); setShowScores(true); await refresh(id);
         setDemoNote(`Demo ready in “${target}”: ${plural(answers.length, 'recorded role rating')}.`);
       } catch (reason) {
