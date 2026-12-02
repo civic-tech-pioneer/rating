@@ -53,7 +53,7 @@ export const readable = (code: string, space = '') => {
     demo_role_unknown: 'A recorded answer names a role the demo does not declare.',
     demo_answer_twice: 'The recorded demo holds two answers for one idea and role.',
     demo_unfinished: `The demo in${where} did not finish. Run the demo again; it continues where it stopped.`,
-    'call exhausted its fuel': `This step ran out of room. Run the demo again; it continues where it stopped.`,
+    'call exhausted its fuel': 'That action ran out of room before it finished. Try it again.',
     creator_only: 'Only the creator of this scale can change it.',
     title_required: 'Give it a title first.',
     entry_missing: 'That entry is no longer on this scale.',
@@ -63,6 +63,9 @@ export const readable = (code: string, space = '') => {
   };
   return messages[code] ?? (/^[a-z_]+$/.test(code) ? 'Rating could not do that. Reload the page and try again; if it is refused again, check this space on the attitudes page.' : code);
 };
+/** A refusal during the demo run: there, and only there, a fuel stop resumes on the next click. */
+export const demoReadable = (code: string, space = '') => code === 'call exhausted its fuel'
+  ? 'This step of the demo ran out of room. Run the demo again; it continues where it stopped.' : readable(code, space);
 const demoIdeas = ['Better bus stops', 'Open budget data', 'Repair street lights', 'Library hours', 'Safer school crossings', 'Community gardens', 'Accessible forms', 'Flood alerts', 'Bike parking', 'Permit tracker', 'Public Wi-Fi', 'Tree canopy'];
 
 /** Set when a key stored a rating, so the next cell's slider takes the focus back. */
@@ -242,10 +245,10 @@ export default function App() {
         setDemoNote(`Demo ready in “${target}”: ${plural(answers.length, 'recorded role rating')}.`);
       } catch (reason) {
         const code = reason instanceof Error ? reason.message : String(reason);
-        setError(readable(code, target));
+        setError(demoReadable(code, target));
         if (code === 'live_attitudes_present') await prepareHandoff(target);
       }
-    } catch (reason) { setError(message(reason, target)); } finally { setBusy(false); }
+    } catch (reason) { setError(demoReadable(reason instanceof Error ? reason.message : String(reason), target)); } finally { setBusy(false); }
   };
   const loadDemoAnswers = async () => {
     const answers: DemoAnswer[] = [];
