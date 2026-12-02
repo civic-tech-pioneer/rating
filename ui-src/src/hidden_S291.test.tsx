@@ -15,7 +15,7 @@ const other = (subject: string, dimension: string) => ({ subject, dimension, cou
   ratings: [{ id: 'x', author: 'bob', voice: 'agent:bob', basis: 'opinion', state: 'stated', value: 8000, source: 't', seq: 1 }] });
 
 /** Alice rated both dims of s0..s2 and d1 of s3; everyone else's ratings are in every cell. */
-function mount(opts: { rate?: () => Promise<unknown>; scales?: unknown[] } = {}) {
+function mount(opts: { rate?: () => Promise<any>; scales?: unknown[] } = {}) {
   const ownWork = entries.slice(3).flatMap(entry => dims.filter(dim => !(entry.subject === 's3' && dim.id === 'd1'))
     .map(dim => ({ subject: entry.subject, dimension: dim.id, need: 'rate', reason: '', priority: 1000 })));
   window.watane = { on: () => undefined, call: async (name, args: any) => {
