@@ -5,10 +5,8 @@ records make the space live, and that C1's refusals reach the caller unchanged.
 """
 import json
 import os
-import shutil
-import tempfile
 from pathlib import Path
-from role_flow import command, ok, page
+from flow import ok, page, served
 
 ROOT = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CASSETTES = ROOT / 'ui-src/public/cassettes'
@@ -53,75 +51,65 @@ def run_demo(preview, space, demo, limit=64):
 
 
 def main():
-    shutil.rmtree(ROOT / 'ui-src/node_modules', ignore_errors=True)
     demo = answers()
-    with tempfile.TemporaryDirectory(prefix='rating-demo-') as home:
-        env = dict(os.environ, WATANE_HOME=home)
-        preview = None
-        try:
-            started = command('watane-dev', 'serve', '--json', env=env)
-            assert started['ok'], started
-            preview = started['result']
-            space = 'rating-demo-flow'
-            run = {'space': space, 'answers': demo}
-            # AC: refusals arrive as C1's codes, in the order the participant meets them.
-            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'not_granted'}
-            approve(preview, space)
-            assert run_demo(preview, space, demo) == {'err': 'role_disabled'}
-            assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False}) == []
-            enable_roles(preview, space)
-            # AC: the page's calls seed the scale and replay all 36 cassettes; the run continues
-            # where the role_disabled refusal stopped it.
-            done = run_demo(preview, space, demo)
-            assert done['ok']['done'] == done['ok']['total'], done
-            scale = done['ok']['scale']
-            rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
-            assert [row['id'] for row in rows] == [scale], rows
-            assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
-            view = ok(preview, 'rating', 'api.get', {'scale': scale})
-            assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)
-            assert sorted(dim['name'] for dim in view['dimensions']) == ['effort', 'importance', 'urgency']
-            assert sorted(role['name'] for role in view['roles']) == sorted(ROLES)
-            voices = set()
-            for entry in view['entries']:
-                records = ok(preview, 'rating', 'api.inspect', {'scale': scale,
-                    'subject': entry['subject'], 'dimension': None})
-                assert len(records) == 3 and all(row['source'] == 'recorded' for row in records), records
-                assert sum(row['basis'] == 'assessment' for row in records) == 1, records
-                assert len({row['voice'] for row in records}) == 3, records  # P2.1: per entry
-                voices |= {row['voice'] for row in records}
-            assert voices == {'agent:local/rating/demo-rater-one/rating-demo-rater-a',
-                              'agent:local/rating/demo-rater-two/rating-demo-rater-b',
-                              'agent:local/rating/demo-effort-judge/rating-demo-effort'}, voices
-            scores = ok(preview, 'rating', 'api.scores', {'scale': scale,
-                'lens': {'population': 'agents', 'basis': 'both'}})
-            assert all(row['score'] is not None for row in scores), scores
-            # AC: rating's own records made the space live, so a second run is refused.
-            assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'live_attitudes_present'}
-            # A run that already ran does not leave a second listed scale behind.
-            assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
-                {'space': space, 'archived': False})] == [scale]
-            # AC: a space with a live attitude refuses the demo before it creates a scale.
-            live = 'rating-demo-live'
-            approve(preview, live)
-            enable_roles(preview, live)
-            frame = {'title': 'Mine', 'purpose': '', 'open-entries': True,
-                     'preset': 'eisenhower', 'archived': False, 'muted': []}
-            mine = ok(preview, 'rating', 'api.open-scale', {'space': live, 'frame': frame,
-                'dimensions': []})
-            assert page(preview, 'rating', 'api.run-demo', {'space': live, 'answers': demo}) == \
-                {'err': 'live_attitudes_present'}
-            assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
-                {'space': live, 'archived': False})] == [mine]
-            # AC: a malformed request writes nothing.
-            assert page(preview, 'rating', 'api.run-demo', {'space': 'rating-demo-bad',
-                'answers': [{'idea': 'Moon base', 'role': ROLES[0], 'value': [53]}]}) == \
-                {'err': 'demo_idea_unknown'}
-            print('demo_flow: 36 cassettes replayed from rating, refusals not_granted, '
-                  'role_disabled, live_attitudes_present')
-        finally:
-            if preview:
-                command('watane-dev', 'serve', '--stop', '--json', env=env)
+    with served('rating-demo-') as (env, preview):
+        space = 'rating-demo-flow'
+        run = {'space': space, 'answers': demo}
+        # AC: refusals arrive as C1's codes, in the order the participant meets them.
+        assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'not_granted'}
+        approve(preview, space)
+        assert run_demo(preview, space, demo) == {'err': 'role_disabled'}
+        assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False}) == []
+        enable_roles(preview, space)
+        # AC: the page's calls seed the scale and replay all 36 cassettes; the run continues
+        # where the role_disabled refusal stopped it.
+        done = run_demo(preview, space, demo)
+        assert done['ok']['done'] == done['ok']['total'], done
+        scale = done['ok']['scale']
+        rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
+        assert [row['id'] for row in rows] == [scale], rows
+        assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
+        view = ok(preview, 'rating', 'api.get', {'scale': scale})
+        assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)
+        assert sorted(dim['name'] for dim in view['dimensions']) == ['effort', 'importance', 'urgency']
+        assert sorted(role['name'] for role in view['roles']) == sorted(ROLES)
+        voices = set()
+        for entry in view['entries']:
+            records = ok(preview, 'rating', 'api.inspect', {'scale': scale,
+                'subject': entry['subject'], 'dimension': None})
+            assert len(records) == 3 and all(row['source'] == 'recorded' for row in records), records
+            assert sum(row['basis'] == 'assessment' for row in records) == 1, records
+            assert len({row['voice'] for row in records}) == 3, records  # P2.1: per entry
+            voices |= {row['voice'] for row in records}
+        assert voices == {'agent:local/rating/demo-rater-one/rating-demo-rater-a',
+                          'agent:local/rating/demo-rater-two/rating-demo-rater-b',
+                          'agent:local/rating/demo-effort-judge/rating-demo-effort'}, voices
+        scores = ok(preview, 'rating', 'api.scores', {'scale': scale,
+            'lens': {'population': 'agents', 'basis': 'both'}})
+        assert all(row['score'] is not None for row in scores), scores
+        # AC: rating's own records made the space live, so a second run is refused.
+        assert page(preview, 'rating', 'api.run-demo', run) == {'err': 'live_attitudes_present'}
+        # A run that already ran does not leave a second listed scale behind.
+        assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
+            {'space': space, 'archived': False})] == [scale]
+        # AC: a space with a live attitude refuses the demo before it creates a scale.
+        live = 'rating-demo-live'
+        approve(preview, live)
+        enable_roles(preview, live)
+        frame = {'title': 'Mine', 'purpose': '', 'open-entries': True,
+                 'preset': 'eisenhower', 'archived': False, 'muted': []}
+        mine = ok(preview, 'rating', 'api.open-scale', {'space': live, 'frame': frame,
+            'dimensions': []})
+        assert page(preview, 'rating', 'api.run-demo', {'space': live, 'answers': demo}) == \
+            {'err': 'live_attitudes_present'}
+        assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
+            {'space': live, 'archived': False})] == [mine]
+        # AC: a malformed request writes nothing.
+        assert page(preview, 'rating', 'api.run-demo', {'space': 'rating-demo-bad',
+            'answers': [{'idea': 'Moon base', 'role': ROLES[0], 'value': [53]}]}) == \
+            {'err': 'demo_idea_unknown'}
+        print('demo_flow: 36 cassettes replayed from rating, refusals not_granted, '
+              'role_disabled, live_attitudes_present')
 
 
 if __name__ == '__main__':

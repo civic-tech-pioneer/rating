@@ -1623,6 +1623,79 @@ mod tests {
         );
     }
 
+    fn score_row(subject: &str, score: Option<f64>, override_value: Option<i64>) -> api::ScoreRow {
+        api::ScoreRow {
+            subject: subject.into(),
+            score,
+            override_value: override_value.map(|n| n.try_into().unwrap_or_default()),
+            place: None,
+            value: None,
+            factor: None,
+            cost: None,
+            parts: Vec::new(),
+            missing: Vec::new(),
+            splits: Vec::new(),
+            divergences: Vec::new(),
+            quadrant: None,
+        }
+    }
+
+    #[test]
+    fn score_rows_order_scored_before_unscored_then_by_score_count_subject() {
+        use std::cmp::Ordering::{Greater, Less};
+        let counts = std::collections::BTreeMap::from([("a".into(), 1), ("b".into(), 5)]);
+        let hidden = std::collections::BTreeMap::new();
+        let cmp = |a: &api::ScoreRow, b: &api::ScoreRow| compare_score_rows(a, b, &counts, &hidden);
+        // (Some, None) and (None, Some): a scored row comes first.
+        assert_eq!(
+            cmp(
+                &score_row("a", Some(1.0), None),
+                &score_row("b", None, None)
+            ),
+            Less
+        );
+        assert_eq!(
+            cmp(
+                &score_row("a", None, None),
+                &score_row("b", Some(1.0), None)
+            ),
+            Greater
+        );
+        // (Some, Some): higher score first; an override replaces the score.
+        assert_eq!(
+            cmp(
+                &score_row("a", Some(2.0), None),
+                &score_row("b", Some(1.0), None)
+            ),
+            Less
+        );
+        assert_eq!(
+            cmp(
+                &score_row("a", Some(9.0), Some(1000)),
+                &score_row("b", Some(2.0), None)
+            ),
+            Greater
+        );
+        // Equal scores: more ratings first, then the subject name.
+        assert_eq!(
+            cmp(
+                &score_row("a", Some(1.0), None),
+                &score_row("b", Some(1.0), None)
+            ),
+            Greater
+        );
+        let same = std::collections::BTreeMap::new();
+        assert_eq!(
+            compare_score_rows(
+                &score_row("a", Some(1.0), None),
+                &score_row("b", Some(1.0), None),
+                &same,
+                &hidden
+            ),
+            Less
+        );
+    }
+
     #[test]
     fn two_authors_with_self_voice_both_count() {
         let mut records = VoiceRecords::new();
