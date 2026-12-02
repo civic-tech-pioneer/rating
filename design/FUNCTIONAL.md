@@ -38,7 +38,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 - **F-RAT-1** An author rates an entry on a dimension from 1 to 9 with number keys, buttons or a slider. The 1 and 9 anchors show; the slider shows no number, and a value counts only when the author releases it or presses Enter or Space, so arrow-key steps alone rate nothing.
 - **F-RAT-2** An author may leave any rating empty. Empty is left out, never counted as the middle.
-- **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose.
+- **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose. Meanwhile it shows their own progress, "N of M entries rated": an entry counts as rated once the author rated or declined every live dimension of it; an empty rating (F-RAT-2) leaves it unrated. Nothing else on the page reveals another author's rating while scores are hidden: no other number, dot, mean, spread, count, split or divergence mark, order or motion.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
 - **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
 - **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. In S248 a person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice. See TECHNICAL 6 and attitudes#29.
@@ -47,7 +47,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.3 Scores
 
 - **F-SCO-1** Every entry with a score has a place. Ties go to the entry with more ratings, then by id.
-- **F-SCO-2** Each entry shows its score, its value, factor and cost parts, and per dimension the number of ratings, mean, spread and share of the score.
+- **F-SCO-2** Once scores show, each entry shows its score, its value, factor and cost parts, and per dimension the number of ratings, mean and spread. Each VALUE dimension also shows its share of the score (TECHNICAL 3, `contribution`), in words or numbers as well as colour; COST and FACTOR dimensions have no share, and an entry without a score shows none.
 - **F-SCO-3** An entry is marked split when any of its dimensions is split. The dimension is named.
 - **F-SCO-4** A score is missing, not zero, when its entry lacks a rating on a side the scale needs. The view says which side.
 - **F-SCO-5** The creator can set or clear an override. An overridden entry places by the override, and both numbers show.
@@ -70,15 +70,15 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.6 The page
 
-It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). Its objects are scales. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space (TECHNICAL 6, Demo).
+It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7), and follows the system's light or dark scheme and reduced motion (watane F-LOOK-2, F-LOOK-3). While scores are hidden, F-RAT-3 narrows F-SHW-2, F-SHW-3, F-SHW-4 and F-SHW-6 to the person's own ratings and progress: nothing updates, animates or opens to show another author's rating. Its objects are scales. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space (TECHNICAL 6, Demo).
 
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
 - **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
 - **F-PAG-4** Every cell opens to the C1 ratings available today: current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines. Superseded and retracted ratings and full history await attitudes#29 (TECHNICAL 6).
-- **F-PAG-5** The matrix: entries by dimensions. Each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean.
-- **F-PAG-6** A split cell is marked where the eye lands first, and opens to the two camps and their authors.
-- **F-PAG-7** The score column reorders live as ratings arrive; an entry that moves shows from where.
+- **F-PAG-5** The matrix: entries by dimensions. Once scores show, each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean; while hidden, only the person's own. At 640 px wide or less, a person rates an entry and walks the worklist without scrolling sideways.
+- **F-PAG-6** Once scores show, a split cell is marked where the eye lands first, and opens to the two camps and their authors.
+- **F-PAG-7** Once scores show, the score column reorders live as ratings arrive; an entry that moves glides to its place and shows from where.
 - **F-PAG-8** With a two-axis preset, a 2×2 plot places each entry, and entries glide as ratings change; the Eisenhower quadrants are labelled.
 - **F-PAG-9** Rating is one keystroke per cell (1 to 9) while walking the worklist, so a person rates a whole scale without the mouse.
 
