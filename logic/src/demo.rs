@@ -88,11 +88,10 @@ pub struct Planned {
     pub role: usize,
 }
 
-/// Checks the answers before anything is written: known ideas and roles, one answer per pair.
+/// Checks the answers before anything is written: known ideas and roles, one answer per pair,
+/// and every pair answered. An incomplete set is refused, because the run makes the space live
+/// and no later run there could add the missing answers.
 pub fn plan(answers: &[api::DemoAnswer]) -> Result<Vec<Planned>, String> {
-    if answers.is_empty() {
-        return Err("demo_answers_missing".into());
-    }
     let mut planned: Vec<Planned> = Vec::new();
     for answer in answers {
         let idea = IDEAS
@@ -110,6 +109,9 @@ pub fn plan(answers: &[api::DemoAnswer]) -> Result<Vec<Planned>, String> {
             return Err("demo_answer_twice".into());
         }
         planned.push(Planned { idea, role });
+    }
+    if planned.len() != IDEAS.len() * ROLES.len() {
+        return Err("demo_answers_missing".into());
     }
     Ok(planned)
 }
@@ -217,17 +219,14 @@ mod tests {
 
     #[test]
     fn plan_maps_each_answer_to_its_idea_and_role() {
-        let planned = plan(&[
-            answer("Better bus stops", "demo-rater-one"),
-            answer("Tree canopy", "demo-effort-judge"),
-        ]);
-        assert_eq!(
-            planned,
-            Ok(vec![
-                Planned { idea: 0, role: 0 },
-                Planned { idea: 11, role: 2 }
-            ])
-        );
+        let mut all: Vec<api::DemoAnswer> = IDEAS
+            .iter()
+            .flat_map(|idea| ROLES.iter().map(move |role| answer(idea, role.name)))
+            .collect();
+        all.reverse();
+        let planned = plan(&all).unwrap_or_default();
+        assert_eq!(planned.first(), Some(&Planned { idea: 11, role: 2 }));
+        assert_eq!(planned.last(), Some(&Planned { idea: 0, role: 0 }));
     }
 
     #[test]
