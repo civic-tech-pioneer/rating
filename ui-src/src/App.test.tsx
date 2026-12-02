@@ -197,6 +197,37 @@ test('r3_hides_other_ratings_until_scores_are_opened', async () => {
   expect(root.querySelector('table')?.textContent).not.toContain('9.00');
   expect(root.querySelector('table')?.textContent).not.toContain('Split');
   expect(root.querySelector('table')?.querySelectorAll('[data-voice]').length).toBe(0);
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
+  expect(root.textContent).not.toContain('stated · 9');
+  expect(root.textContent).not.toContain('Lower camp');
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')?.click();
   expect(root.querySelector('table')?.textContent).toContain('9.00');
+});
+
+test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
+  const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  window.watane = { on: () => undefined, call: async (name, args: any) => {
+    if (name === 'api.scales') return { ok: ['A', 'B'].map(id => ({ id, frame: { ...frame, title: 'Scale ' + id }, entries: 1, ratings: 1, splits: 1 })) };
+    if (name === 'api.get') return { ok: { id: args.scale, space: 'default', creator: 'page', frame, roles: [],
+      dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
+      entries: [{ id: 'e', subject: 'item' + args.scale, title: args.scale === 'A' ? 'Alpha' : 'Beta', body: '', link: null, origin: 'page' }] } };
+    if (name === 'api.cells') return { ok: [{ subject: 'item' + args.scale, dimension: 'd', count: 1, mean: 4.5, spread: 0, split: true, divergence: false,
+      ratings: [{ id: 'r', author: 'agent', voice: 'agent:rater', basis: 'opinion', state: 'stated', value: 8000, source: 'test', seq: 1 }] }] };
+    if (name === 'api.scores') return { ok: [] };
+    if (name === 'api.worklist') return { ok: args.taker === 'self' && args.scale === 'B' ? [{ subject: 'itemB', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] : [] };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  const button = (text: string) => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes(text)) as HTMLButtonElement | undefined;
+  await vi.waitFor(() => expect(button('Scale A ·')).toBeTruthy());
+  button('Scale A ·')?.click();
+  await vi.waitFor(() => expect(root.querySelector('table')?.textContent).toContain('4.50'));
+  button('All scales')?.click();
+  await vi.waitFor(() => expect(button('Scale B ·')).toBeTruthy());
+  button('Scale B ·')?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Beta'));
+  expect(root.querySelector('table')?.textContent).not.toContain('4.50');
+  expect(root.querySelector('[role="status"]')?.textContent).toContain('Rate Beta');
 });
