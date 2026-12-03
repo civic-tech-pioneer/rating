@@ -111,6 +111,8 @@ afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as { anima
 test('p1_1_moved_rows_glide_from_their_old_place', async () => {
   const animate = stubLayout();
   const { root, next } = mount(); await open(root);
+  // S297 (#45): opening a fully rated scale shows scores, and the three rows reveal first.
+  await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(3)); animate.mockClear();
   next();
   await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(2));
   const glides = new Map(animate.mock.contexts.map((el, i) => [(el as HTMLElement).dataset.subject, animate.mock.calls[i][0][0].transform]));

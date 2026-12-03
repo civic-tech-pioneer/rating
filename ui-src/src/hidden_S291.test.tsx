@@ -40,12 +40,14 @@ const open = async (root: HTMLElement) => {
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
 };
 
-test('ac1_progress_shows_in_the_worklist_and_the_hidden_score_column', async () => {
+test('ac1_progress_shows_once_and_the_hidden_score_column_reads_alike', async () => {
   const root = mount(); await open(root);
-  expect(root.querySelector('aside')?.textContent).toContain('3 of 12 entries rated');
+  // S297 (#44): one prominent count under the title, not one per row.
+  expect(root.querySelector('.progress-count')?.textContent).toContain('3 of 12 entries rated');
+  expect((root.textContent ?? '').split('3 of 12 entries rated').length - 1).toBe(1);
   const scoreCells = Array.from(root.querySelectorAll('tbody tr')).map(row => row.lastElementChild?.textContent ?? '');
   expect(scoreCells.length).toBe(12);
-  expect(scoreCells.every(text => text.includes('3 of 12 entries rated'))).toBe(true);
+  expect(scoreCells.every(text => text === scoreCells[0] && !/\d/.test(text))).toBe(true);
 });
 
 test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async () => {
@@ -54,7 +56,7 @@ test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async
   // s3 has d1 rated, d2 open: not rated yet. Rating its last cell makes it count before the save returns.
   (Array.from(root.querySelectorAll('aside button')).find(b => b.textContent === 'Idea 3 · d2') as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
-  await vi.waitFor(() => expect(root.querySelector('aside')?.textContent).toContain('4 of 12 entries rated'));
+  await vi.waitFor(() => expect(root.querySelector('.progress-count')?.textContent).toContain('4 of 12 entries rated'));
 });
 
 test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {
@@ -81,7 +83,7 @@ test('ac6_the_demo_opens_hidden_like_any_scale', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran'));
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   expect(Array.from(root.querySelectorAll('button')).some(b => b.textContent === 'Show scores')).toBe(true);
-  expect(root.querySelector('aside')?.textContent).toContain('3 of 12 entries rated');
+  expect(root.querySelector('.progress-count')?.textContent).toContain('3 of 12 entries rated');
 });
 
 test('r1_F1_1_progress_waits_for_the_own_worklist', async () => {
@@ -95,7 +97,7 @@ test('r1_F1_1_progress_waits_for_the_own_worklist', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   seen.push(root.textContent ?? '');
   release();
-  await vi.waitFor(() => expect(root.querySelector('aside')?.textContent).toContain('3 of 12 entries rated'));
+  await vi.waitFor(() => expect(root.querySelector('.progress-count')?.textContent).toContain('3 of 12 entries rated'));
   watch.disconnect();
   // Only a count read from her own worklist ever shows: never the empty list's "12 of 12".
   expect(seen.some(text => /\d+ of 12 entries rated/.test(text) && !text.includes('3 of 12'))).toBe(false);
