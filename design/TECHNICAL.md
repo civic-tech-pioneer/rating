@@ -189,7 +189,8 @@ shows once, under the scale's title; each hidden score cell reads the same
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
 the rows in their new order, each 30 ms after the one above; a lens switch
-re-reads and reorders but is not a change, so it marks no number (rating#45).
+re-reads and reorders but is not a change: no row glides, no "from #n" shows,
+and it drops any mark of the change before it (rating#45, S297 F1.1).
 Under reduced motion nothing animates.
 The calls still return every voice; this is a bias guard in the page, not a
 confidentiality boundary (rating#18).
