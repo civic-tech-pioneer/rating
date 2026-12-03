@@ -69,3 +69,15 @@ Constraints: F-RAT-3 wins over every parity item: nothing on the page reveals an
 `deputy compares`: the page against ComputeNet's alignment demo UI (`../computenet/demo/`, as the issues cite), each difference a spec rule, just as good, or back.
 Upkeep: the PR lists `Fixes #` for each issue it closes.
 Digest: the rating page matches the design comparison: on a phone the rating panel comes first under the header, the inside view opens right under its row, and a revealed card is compact (~450 px) with each value dimension's name and share as text. Builder Claude, reviewer Codex, 4 rounds (2/1, 0/1, deputy compares 3/2, 1/0, 0/0); cut at r3 (further phone-card layout -> known limit F-PAG-5, not needed). Ruling: r2 user-sim REJECTED with no failure is not a rejection. Polish -> #44, #45. Merged rating#43 (rebase 3fcedea1) 2026-12-03 00:22, ~4 h in flight.
+
+### S297: upkeep: the rating page after S291 and S283 (rating#44, #45, #37, #39, #17, #6) (builder Claude)
+Upkeep, builder Claude (cloud), reviewer Codex. Outcomes are each issue's check:
+- #37, #39.1 (polish): past the app's fuel limit, the demo and the live-space handoff say what a person can do, never "Run the demo again; it continues where it stopped" (TECHNICAL: such a call never continues); the rest of #39 as its items say.
+- #44 (polish): the "N of M entries rated" count shows once, prominently, not in every hidden score cell.
+- #45 (polish): Show scores reveals the rows with a short stagger; a lens switch does not fire the change highlight.
+- #17 (polish): the confirm link opens attitudes on the space and its drafts view.
+- #6 (polish): the test wiring items of P2.7, and scores-changed is emitted only for the scales a change affects (P2.8).
+Touches: `ui-src/`, the built `ui/`, `tests/`, `logic/` only for P2.8's event. Leaves out #7 (waits on the human: the non-goal vs `allow-kind`) and #38 (needs a `rating.wit` change).
+`deputy compares`: the reveal (#45) against ComputeNet's alignment demo, as S291 did.
+Constraints: F-RAT-3 wins over every item: nothing reveals another author's rating while scores are hidden. The PR lists `Fixes #` for each issue it closes.
+Digest: the count "N of M entries rated" shows once under the scale's title while scores are hidden; Show scores fades rows in 30 ms apart (opacity only, none with reduced motion); a lens switch marks no number as changed; no demo message promises a continuation; a peer gets scores-changed only for spaces whose print moved. Builder Claude, reviewer Codex, 2 rounds (r1 1/1, r2 0/0 approve); deputy compare PASS. Suite: page units 60 tests 6.3 s; ./check.sh 4 m 59 s. In flight 2026-12-03 00:21 to 03:08 UTC, ~2.8 h. Merged 74ef5a6d. Left: attitudes#64 (reads ?space= and #drafts, N6).
