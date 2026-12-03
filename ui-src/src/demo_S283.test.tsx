@@ -192,6 +192,7 @@ test('r2_f2_1_page_calls_run_demo_until_done_and_reads_a_fuel_stop', async () =>
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('Demo ready in “rating-demo”'));
   expect(calls.filter(item => item.name === 'api.run-demo')).toHaveLength(13);
-  expect(demoReadable('call exhausted its fuel')).toContain('continues where it stopped');
+  // S297 (#37, #39.1): run-demo retries a fuel stop itself; any other one is ordinary and promises nothing.
+  expect(demoReadable('call exhausted its fuel')).not.toContain('continues where it stopped');
   expect(readable('call exhausted its fuel')).not.toContain('Run the demo again');
 });

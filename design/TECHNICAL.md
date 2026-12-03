@@ -182,9 +182,14 @@ person's ratings and pending page drafts, shows each cell with only the
 person's own dots, mean and count, keeps entry order, leaves out the split and
 divergence items of the worklist, and animates nothing; it counts the person's
 progress from the `self` taker worklist (an entry with no item left is rated)
-and shows no count until that worklist is read for the open scale.
+and shows no count until that worklist is read for the open scale. The count
+shows once, under the scale's title; each hidden score cell reads the same
+"hidden" (rating#44).
 Once scores show, a moved row's "from #n" names its place before the latest
-change; a change that moves no row clears it (F-PAG-7).
+change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
+the rows in their new order, each 30 ms after the one above; a lens switch
+re-reads and reorders but is not a change, so it marks no number (rating#45).
+Under reduced motion nothing animates.
 The calls still return every voice; this is a bias guard in the page, not a
 confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
@@ -267,7 +272,8 @@ of fuel or refused by C1, continues where it stopped on the next call, with
 the subjects already made, as long as one 12-step call still fits (the
 limit below); the page retries a fuel stop once, and when the retry stops
 too it says the app has grown past the demo instead of promising a
-continuation (#39.1). A fuel stop while it prepares the live-space handoff
+continuation (#39.1); no other page text promises one either, and a fuel
+stop outside `run-demo` (the read after it) reads as an ordinary one (#37). A fuel stop while it prepares the live-space handoff
 reads as an ordinary one, and the page counts the role items it prepares. After the last step the demo scale's own records
 make the space live, so a further run there returns `live_attitudes_present`
 at once; the page opens the existing demo scale instead of replaying when it

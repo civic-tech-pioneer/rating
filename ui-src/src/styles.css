@@ -47,6 +47,9 @@ small { color: var(--kit-muted); }
 .share-2 { background: var(--kit-ink); }
 .part-list { list-style: none; margin: 0; padding: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .part-list li { margin: .15rem 0; }
+.progress-count { font-size: 1.05rem; padding: .6rem .9rem; border: 1px solid var(--kit-border); border-radius: 10px; background: var(--kit-surface); }
+.progress-count strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.hidden-score { font-family: var(--kit-font-mono); }
 .moved { font-family: var(--kit-font-mono); color: var(--kit-muted); }
 .changed { animation: rating-changed 900ms ease-out; }
 @keyframes rating-changed { from { background: var(--kit-hl); color: var(--kit-hl-ink); } }
