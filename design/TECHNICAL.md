@@ -153,7 +153,8 @@ five error classes proposed before the WIT was built.
 A vanished source keeps its entry's copied title until removed. The page
 links to attitudes for approval, draft confirmation and a person's confirmed
 retraction; the confirm link carries the space and the drafts view
-(`?space=<space>#drafts`, #17); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
+(`?space=<space>#drafts`, #17), which the attitudes page does not read yet
+(section 7, N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
 
 ### C2 records and role wiring
@@ -327,6 +328,7 @@ the reads.
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
+| N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
