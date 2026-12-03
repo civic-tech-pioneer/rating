@@ -209,15 +209,19 @@ export default function App() {
     const beforeNumbers = numbers(cells(), scores());
     const tops = new Map([...rowEls].filter(([, el]) => el.isConnected).map(([subject, el]) => [subject, el.getBoundingClientRect().top] as const));
     setCells(nextCells); setScores(nextScores); setWork(nextWork); setOwnWork(remaining); setOwnRead(id);
-    // Motion and marks only once scores show (F-RAT-3), and only for a change on this scale.
-    if (sameScale && showScores()) {
+    // Motion and marks only once scores show (F-RAT-3), and only for a change on this scale; a lens switch is neither.
+    if (!marks) {
+      // A lens switch is a new view, not a change: it drops the last change's marks and nothing glides (F1.1).
+      if (changedTimer) clearTimeout(changedTimer);
+      setMoved(new Map()); setChanged(new Set<string>());
+    } else if (sameScale && showScores()) {
       const from = moves(beforePlaces, nextScores);
       const now = changes(beforeNumbers, numbers(nextCells, nextScores));
       // A marker says where a row came from in the latest change; a change without moves clears it.
       if (from.size || now.size) setMoved(from);
       if (!prefersReducedMotion()) {
         glide(tops);
-        if (now.size && marks) { setChanged(now); if (changedTimer) clearTimeout(changedTimer); changedTimer = setTimeout(() => setChanged(new Set<string>()), 900); }
+        if (now.size) { setChanged(now); if (changedTimer) clearTimeout(changedTimer); changedTimer = setTimeout(() => setChanged(new Set<string>()), 900); }
       }
     }
     if (view.entries.length > 0 && nextOwn.length === 0) setShowScores(true);
