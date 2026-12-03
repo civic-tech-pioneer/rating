@@ -6,6 +6,17 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S297: upkeep: the rating page after S291 and S283 (rating#44, #45, #37, #39, #17, #6) (builder Claude)
+Upkeep, builder Claude (cloud), reviewer Codex. Outcomes are each issue's check:
+- #37, #39.1 (polish): past the app's fuel limit, the demo and the live-space handoff say what a person can do, never "Run the demo again; it continues where it stopped" (TECHNICAL: such a call never continues); the rest of #39 as its items say.
+- #44 (polish): the "N of M entries rated" count shows once, prominently, not in every hidden score cell.
+- #45 (polish): Show scores reveals the rows with a short stagger; a lens switch does not fire the change highlight.
+- #17 (polish): the confirm link opens attitudes on the space and its drafts view.
+- #6 (polish): the test wiring items of P2.7, and scores-changed is emitted only for the scales a change affects (P2.8).
+Touches: `ui-src/`, the built `ui/`, `tests/`, `logic/` only for P2.8's event. Leaves out #7 (waits on the human: the non-goal vs `allow-kind`) and #38 (needs a `rating.wit` change).
+`deputy compares`: the reveal (#45) against ComputeNet's alignment demo, as S291 did.
+Constraints: F-RAT-3 wins over every item: nothing reveals another author's rating while scores are hidden. The PR lists `Fixes #` for each issue it closes.
+
 ## Done
 
 ## Deputy decisions
