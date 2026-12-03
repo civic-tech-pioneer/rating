@@ -223,11 +223,11 @@ export default function App() {
     if (view.entries.length > 0 && nextOwn.length === 0) setShowScores(true);
     if (!active() && remaining.length) setActive(remaining[0]);
   };
-  /** Show scores reveals the rows one after another (#45); nothing moves while hidden (F-RAT-3) or under reduced motion. */
+  /** Show scores fades the rows in one after another (#45), a fade only so no row's box moves; nothing moves while hidden (F-RAT-3) or under reduced motion. */
   createEffect(on(showScores, (shown, was) => {
     if (!shown || was !== false || prefersReducedMotion()) return;
     queueMicrotask(() => orderedEntries().map(entry => rowEls.get(entry.subject)).filter(el => el?.isConnected && typeof el.animate === 'function')
-      .forEach((el, index) => el!.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+      .forEach((el, index) => el!.animate([{ opacity: 0 }, { opacity: 1 }],
         { duration: 280, delay: index * 30, easing: 'ease-out', fill: 'backwards' })));
   }));
   const makeScale = async () => run(async () => {
