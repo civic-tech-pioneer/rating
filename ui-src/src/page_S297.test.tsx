@@ -13,8 +13,8 @@ const entries = ['A', 'B', 'C'].map(title => ({ id: `e${title}`, subject: title,
 const row = (subject: string, place: number, score: number) => ({ subject, score, 'override-value': null, place, value: score, factor: null, cost: null,
   parts: [{ dimension: 'i', count: 2, mean: score, spread: 0, part: score }], missing: [], splits: [], divergences: [], quadrant: null });
 
-/** Three entries; Alice rated A only. The people lens reads other numbers than both. */
-function mount(reduced = false) {
+/** Three entries; Alice rated A only. The people lens reads other numbers than both; with `swap` it also trades A's and B's places. */
+function mount(reduced = false, swap = false) {
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   let round = 0;
   const animated: { el: Element; keyframes: unknown; options: KeyframeAnimationOptions }[] = [];
@@ -28,7 +28,7 @@ function mount(reduced = false) {
     if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 3, ratings: 6, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'i', count: 2, mean: 6 + bump, spread: 0, split: false, divergence: false, ratings: [] }] };
-    if (name === 'api.scores') return { ok: [row('A', 1, 6 + bump), row('B', 2, 4), row('C', 3, 2)] };
+    if (name === 'api.scores') return { ok: swap && people ? [row('B', 1, 4 + bump), row('A', 2, 2), row('C', 3, 1)] : [row('A', 1, 6 + bump), row('B', 2, 4), row('C', 3, 2)] };
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 'B', dimension: 'i', need: 'rate', reason: '', priority: 1 }, { subject: 'C', dimension: 'i', need: 'rate', reason: '', priority: 1 }] : [] };
     return { err: 'unexpected call' };
   } };
@@ -98,4 +98,24 @@ test('ac4_a_lens_switch_marks_no_change_but_an_event_still_does', async () => {
   expect(root.querySelectorAll('.changed').length).toBe(0);
   next();
   await vi.waitFor(() => expect(root.querySelectorAll('.changed').length).toBeGreaterThan(0));
+});
+
+test('ac4_a_lens_switch_that_reorders_rows_shows_no_change_effects', async () => {
+  // Row tops follow the rows' order in the table, so a reorder would glide (F1.1).
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const index = this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : 0;
+    return { top: index * 50, bottom: index * 50 + 40, left: 0, right: 100, width: 100, height: 40, x: 0, y: index * 50, toJSON: () => ({}) } as DOMRect;
+  });
+  const { root, animated, next } = mount(false, true); await open(root);
+  await show(root);
+  next(); // a real change: its highlight is still on when the lens switches
+  await vi.waitFor(() => expect(root.querySelectorAll('.changed').length).toBeGreaterThan(0));
+  animated.length = 0;
+  const voices = root.querySelector('select[aria-label="Voices"]') as HTMLSelectElement;
+  voices.value = 'people'; voices.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.waitFor(() => expect(Array.from(root.querySelectorAll('tbody tr')).map(tr => tr.getAttribute('data-subject'))).toEqual(['B', 'A', 'C']));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.querySelectorAll('.moved').length).toBe(0);
+  expect(root.querySelectorAll('.changed').length).toBe(0);
+  expect(animated.filter(item => JSON.stringify(item.keyframes).includes('translateY'))).toHaveLength(0);
 });
