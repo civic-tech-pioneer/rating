@@ -1,0 +1,227 @@
+{
+  "fakes": {
+    "mods:attitudes/api": {
+      "declare": {
+        "ok": null
+      },
+      "subject": {
+        "ok": "scale-1"
+      },
+      "state": {
+        "ok": "a1"
+      },
+      "get": {
+        "ok": {
+          "id": "scale-1",
+          "space": "s",
+          "kind": "local/rating#rating.scale",
+          "title": "What next",
+          "body": "",
+          "refs": [],
+          "origin": {
+            "capability": "local/rating",
+            "space": "s"
+          }
+        }
+      },
+      "current": {
+        "ok": [
+          {
+            "id": "a1",
+            "space": "s",
+            "author": "self",
+            "voice": "agent:local/rating",
+            "subject": "scale-1",
+            "kind": "local/rating#rating.frame",
+            "value": [
+              123,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              34,
+              87,
+              104,
+              97,
+              116,
+              32,
+              110,
+              101,
+              120,
+              116,
+              34,
+              44,
+              34,
+              112,
+              117,
+              114,
+              112,
+              111,
+              115,
+              101,
+              34,
+              58,
+              34,
+              34,
+              44,
+              34,
+              111,
+              112,
+              101,
+              110,
+              95,
+              101,
+              110,
+              116,
+              114,
+              105,
+              101,
+              115,
+              34,
+              58,
+              116,
+              114,
+              117,
+              101,
+              44,
+              34,
+              112,
+              114,
+              101,
+              115,
+              101,
+              116,
+              34,
+              58,
+              34,
+              101,
+              105,
+              115,
+              101,
+              110,
+              104,
+              111,
+              119,
+              101,
+              114,
+              34,
+              44,
+              34,
+              97,
+              114,
+              99,
+              104,
+              105,
+              118,
+              101,
+              100,
+              34,
+              58,
+              102,
+              97,
+              108,
+              115,
+              101,
+              44,
+              34,
+              99,
+              114,
+              101,
+              97,
+              116,
+              111,
+              114,
+              34,
+              58,
+              34,
+              112,
+              97,
+              103,
+              101,
+              34,
+              44,
+              34,
+              109,
+              117,
+              116,
+              101,
+              100,
+              34,
+              58,
+              91,
+              93,
+              125
+            ],
+            "basis": "opinion",
+            "prov": {
+              "capability": "local/rating",
+              "space": "s",
+              "source": "rating"
+            },
+            "seq": 1,
+            "state": "stated"
+          }
+        ]
+      },
+      "drafts": {
+        "err": "not_granted"
+      }
+    }
+  },
+  "steps": [
+    {
+      "call": "api.open-scale",
+      "args": {
+        "space": "s",
+        "frame": {
+          "title": "What next",
+          "purpose": "",
+          "open-entries": true,
+          "preset": "eisenhower",
+          "archived": false,
+          "muted": []
+        },
+        "dimensions": []
+      },
+      "returns": {
+        "ok": "scale-1"
+      },
+      "emits": [
+        {
+          "event": "changes.scores-changed",
+          "args": {
+            "scale": "scale-1"
+          }
+        }
+      ]
+    },
+    {
+      "deliver": "changes.changed",
+      "args": {},
+      "emits": [
+        {
+          "event": "changes.scores-changed",
+          "args": {
+            "scale": "scale-1"
+          }
+        }
+      ]
+    },
+    {
+      "deliver": "changes.changed",
+      "args": {},
+      "emits": [
+        {
+          "event": "changes.scores-changed",
+          "args": {
+            "scale": "scale-1"
+          }
+        }
+      ]
+    }
+  ]
+}

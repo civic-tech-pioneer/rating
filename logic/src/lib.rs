@@ -1416,13 +1416,68 @@ impl api::Guest for Mod {
     }
 }
 impl changes::Guest for Mod {
+    /// C1 changed somewhere: re-emit only for the scales of a space whose print moved (rating#6 P2.8).
     fn changed() {
+        let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
         for id in tracked_scales() {
-            if model::scale_frame(&id).is_ok() {
+            if let Ok((subject, _)) = model::scale_frame(&id) {
+                by_space.entry(subject.space).or_default().push(id);
+            }
+        }
+        for (space, scales) in by_space {
+            // A print that cannot be read emits, as every callback did before.
+            if let Some(print) = read_space_print(&space) {
+                let key = format!("rating-space-print:{space}");
+                if state::get(&key).as_deref() == Some(print.as_bytes()) {
+                    continue;
+                }
+                state::put(&key, print.as_bytes());
+            }
+            for id in scales {
                 changed(&id);
             }
         }
     }
+}
+
+/// The C1 kinds a scale's scores read: frame (roles, muted), dimensions, inclusions, ratings, overrides.
+const PRINT_KINDS: [&str; 5] = [
+    model::FRAME,
+    model::DIM,
+    model::INCLUDE,
+    model::SCORE,
+    model::OVERRIDE,
+];
+
+/// One space's current score inputs and pending drafts, as a print (TECHNICAL 6, Event volume).
+fn read_space_print(space: &str) -> Option<String> {
+    let kinds: Vec<String> = PRINT_KINDS.iter().map(|kind| (*kind).into()).collect();
+    let mut records = attitudes::current(space, &kinds, None).ok()?;
+    records.extend(attitudes::drafts(space).ok()?);
+    Some(space_print(&records))
+}
+
+/// A print of records of the score kinds: their count and an FNV-1a hash of each id, seq and state, in id order.
+fn space_print(records: &[attitudes::Attitude]) -> String {
+    let mut keys: Vec<(&str, u64, &str)> = records
+        .iter()
+        .filter(|record| PRINT_KINDS.contains(&record.kind.as_str()))
+        .map(|record| (record.id.as_str(), record.seq, record.state.as_str()))
+        .collect();
+    keys.sort_unstable();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for (id, seq, state) in &keys {
+        for byte in id
+            .bytes()
+            .chain([0])
+            .chain(seq.to_le_bytes())
+            .chain(state.bytes())
+            .chain([0])
+        {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{}:{hash:016x}", keys.len())
 }
 export!(Mod);
 
@@ -1448,6 +1503,28 @@ mod tests {
             seq: 1,
             state: state.into(),
         }
+    }
+
+    #[test]
+    fn s297_ac2_a_space_print_changes_with_a_new_newer_or_removed_record() {
+        let one = attitude("self", "opinion", "stated", b"5");
+        let mut newer = one.clone();
+        newer.seq = 2;
+        let mut other = one.clone();
+        other.id = "a2".into();
+        let base = space_print(std::slice::from_ref(&one));
+        assert_eq!(base, space_print(std::slice::from_ref(&one)));
+        assert_ne!(base, space_print(&[newer]));
+        assert_ne!(base, space_print(&[one.clone(), other.clone()]));
+        assert_ne!(space_print(&[one.clone(), other.clone()]), base);
+        assert_eq!(
+            space_print(&[one.clone(), other.clone()]),
+            space_print(&[other, one.clone()])
+        );
+        let mut foreign = one.clone();
+        foreign.id = "a3".into();
+        foreign.kind = "local/other#note".into();
+        assert_eq!(base, space_print(&[one, foreign]));
     }
 
     #[test]
