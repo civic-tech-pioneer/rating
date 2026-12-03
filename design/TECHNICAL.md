@@ -193,7 +193,7 @@ Under reduced motion nothing animates.
 The calls still return every voice; this is a bias guard in the page, not a
 confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
-re-read of the scale; it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
+that moved its space's print (Event volume, below); it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
 Scale facts and ratings remain in C1; aggregates are computed per call.
 S248's local deployment uses `local/rating` as its C1 kind owner and role
@@ -305,12 +305,17 @@ handoff still prepared all 36 role items after those seventeen. A 12-step
 call that does not fit never continues. The cure is C1 writes that cost
 what they write, an attitudes change.
 
-Event volume: C1's `changed()` carries no space, so rating re-emits
-`scores-changed` for every tracked scale on each C1 change; a peer may get
-events for scales in other spaces and re-reads only those it shows. Narrowing
-it per scale would need a re-read of each space's ratings on every C1 change,
-the cost S283 kept out of the callback, so it waits for a `changed()` that
-names its space (rating#6, P2.8).
+Event volume: C1's `changed()` carries no space, so on each C1 change rating
+reads one print per space that holds a tracked scale (two C1 reads: `current`
+over the frame, dimension, inclusion, score and override kinds, and `drafts`;
+the print is their count and a hash of each id, seq and state), keeps it in
+host state (`rating-space-print:<space>`), and re-emits `scores-changed` only
+for the scales of a space whose print moved (rating#6, P2.8). A print it cannot
+read emits for that space's scales, as before. Within one space the event is
+still per space, not per scale (that needs an index from dimensions and entries
+to their scale), and rating's own calls emit for their scale at once, so their
+callback may emit once more. A `changed()` that names its space would spare
+the reads.
 
 
 ## 7. What rating needs

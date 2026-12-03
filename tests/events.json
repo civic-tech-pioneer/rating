@@ -166,6 +166,9 @@
             "state": "stated"
           }
         ]
+      },
+      "drafts": {
+        "ok": []
       }
     }
   },
@@ -207,6 +210,11 @@
           }
         }
       ]
+    },
+    {
+      "deliver": "changes.changed",
+      "args": {},
+      "emits": []
     }
   ]
 }
