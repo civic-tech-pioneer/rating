@@ -44,7 +44,7 @@ def main():
             window.get_by_role('button', name='Show scales').click()
             window.get_by_role('button', name='Open Eisenhower scale').click()
             window.get_by_text('Matrix and scores').wait_for()
-            assert window.get_by_label('1 means').is_visible()  # F-PAG-2: the frame editor exposes the low anchor
+            assert window.get_by_label('1 means').first.is_visible()  # F-PAG-2: the frame editor exposes the low anchor
             window.get_by_label('Title', exact=True).fill('Fix buses')
             window.get_by_role('button', name='Create entry').click()
             window.get_by_text('Fix buses').first.wait_for()  # F-PAG-3: a created entry appears on the page
