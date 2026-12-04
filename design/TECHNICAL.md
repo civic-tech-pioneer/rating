@@ -74,8 +74,8 @@ authors) filters and weighs the counted `rating.score`s before any of them.
   cost if C (cost ≥ 1). A zero weight sum gives null, never NaN. Per value
   dim, `contribution = w·mean/Σ_V w × (factor or 1)/(cost or 1)`.
 - **Place.** By `override or score` descending, then Σn descending, then
-  entry id. Then entries without one, by agents-only score when the lens
-  hides agents (none = −1), then id: ComputeNet's machine order.
+  subject id. Then entries without one, by agents-only score when the lens
+  hides agents (none = −1), then subject id: ComputeNet's machine order.
 - **`rating.divergence@1`.** Reads cells under the people-only and the
   agents-only lens, each with the reader's basis; a dim whose two means
   differ by ≥ 2.0 diverges.
@@ -93,13 +93,14 @@ cell with n < 2 under the lens (priority 1000/(1+n), reason "Fewer than
 two ratings"), `split` (700, reason "Spread <s>" to two decimals) and
 `divergence` (600, reason "People and agents differ by at least 2"). The
 item names its entry and dimension; the reason does not repeat them.
-Items sort by priority, then entry id, then dimension id.
+Items sort by priority, then subject id (the entry's C1 subject), then
+dimension id.
 
 A taker's view (F-WRK-2) keeps the taker's own unrated cells of live
 dimensions only (a pending page draft counts as rated for `self`), each
 `rate` with reason "Your rating is missing" and priority 1000/(1+c),
 where c is the taker's own coverage of that entry: entries the taker
-covered least come first. Ties go by entry id, then dimension id:
+covered least come first. Ties go by subject id, then dimension id:
 deterministic, and no score, mean or other author in it. An empty list
 means the taker is done. Not built: a hashed H(taker, cell) tie order, a
 judge's view keeping only its dimensions, and an explicit `done` item.
@@ -191,7 +192,8 @@ the ID against `scales` and then the 36-rating completion count. The list
 marks that ID as a demo independently of title. A person's same-title scale
 is never marked.
 `scale-view` has id, space, creator, frame, dimensions, entries (each with
-id, subject, title, body, link and origin) and roles (name, profile,
+id, subject, title, body, link and origin; `body` is the stored body, so its
+last line is the link when one was given, and `link` repeats it) and roles (name, profile,
 dimension, judge). `rating-history` has id, author, voice, basis, state,
 optional milli value, source and sequence. `score-row` has subject, score,
 override, place, value, factor, cost, dimension contributions, missing sides,
