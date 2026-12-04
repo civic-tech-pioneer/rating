@@ -123,3 +123,15 @@ Sketched 2026-12-04 10:00 UTC by Deputy Rock. Builder Claude (rule 3), reviewer 
 - `deputy compares` the inspection rows at 375 and 1280, light and dark, against main (S335 shots).
 
 Done 2026-12-04 11:08 UTC (rating#62, rebase). Digest: a person reads a cell's ratings on a phone as tidy blocks (author, then basis, state and value, then provenance, rows apart); an open inspection and the scale list update when ratings change; a busy host shows a sentence. Builder Claude, reviewer Codex, 1 round (r1 0/1; user-sim could not preview, deputy compare at 375/1280 light/dark stood in). Fixes #59, Refs #7 (allow-kind waits on the human); polish https://github.com/civic-tech-pioneer/rating/issues/63. About 1 h in flight.
+
+### S348 rating upkeep: #63 and #7 except the allow-kind ruling (upkeep lane)
+Sketched 2026-12-04 11:30 UTC by Deputy Scissors. Builder Claude (rule 3: S346 Codex, S347 Codex), reviewer Codex. Upkeep lane; exempt from the size rule.
+Outcomes are each item's check:
+1. #63: design/TECHNICAL.md says what the worklist tie order really is (subject id); the inspection no longer cites an issue number to a person; whether rating's copy of the attitudes WIT lags attitudes main is answered in the PR, and brought level if it lags.
+2. #7 P2.9: the TECHNICAL claims on attitudes-agg vs math.rs and the taker worklist details match the code (fix the text, or the code where the text is the rule).
+3. #7 P2.10: each page wording item in that review is done, already done on main (say which commit), or listed with why.
+- Left out: the allow-kind question in #7 P2.9 (asked of the human, recommendation (a)); the PR body says `Refs #7` and keeps #7 open for it.
+- Touches: design/TECHNICAL.md, ui-src/ + ui/ (wording), the attitudes WIT copy if it lags. No change to an interface other mods import.
+- `deputy compares` the inspection at 375 and 1280 against main.
+
+Done 2026-12-04 12:20 UTC (rating#65, rebase, a8cabd70). Digest: the inspection tells a person in plain words that superseded and retracted ratings are not shown yet (no issue number); TECHNICAL states the real worklist and place tie order; rating's attitudes WIT copies are level with attitudes main (owner.retract). Builder Claude, reviewer Codex, 1 round (r1 0/0). Deputy compare: one sentence in the same paragraph, read from the diff. Closes #63, Refs #7 (allow-kind waits on the human). About 1 h in flight.
