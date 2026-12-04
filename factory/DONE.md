@@ -145,3 +145,11 @@ Outcomes are each item's check:
 - No page change: no deputy compare.
 
 Done 2026-12-04 13:15 UTC (rating#68, rebase, 63b99c09). Digest: a 300-entry rating scale (and so a 300-item triage board) reads scores within the host's fuel: scores reads the space's overrides once per call. Builder Claude, reviewer Codex, 1 round (r1 0/1, user-sim ACCEPTED on the real 300-entry flow; triage's 300-item regression passed too). Fixes #66; triage#70 closed; polish #69. About 40 min in flight.
+
+### S356 rating upkeep: the 300-entry regression proves its whole workload (#69) (upkeep lane)
+Sketched 2026-12-04 13:58 UTC by Deputy Paper. Builder Claude (rule 3: S354 and S355 Codex), reviewer Codex. Upkeep lane; exempt from the size rule.
+1. #69 (core): `tests/regress_S351_scores_300.py` builds the three dimensions its task asked for, asserts the dimension count, and still passes at 300 entries; a mutant with two dimensions fails it. Fixes #69.
+- Touches: `tests/regress_S351_scores_300.py` only. No behaviour, interface or page change: no deputy compare.
+- Leaves out: #7's allow-kind item, which waits on the human (Waiting on the human).
+
+Done 2026-12-04 (PR #71, aff62c95): the 300-entry scores regression builds three dimensions and asserts the count, so it proves the whole S351 workload. Fixes #69. Builder Claude, reviewer Codex; 1 round (0/0). About 35 min in flight.
