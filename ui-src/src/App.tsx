@@ -60,6 +60,7 @@ export const readable = (code: string, space = '') => {
     demo_unfinished: `The demo in${where} stopped before it finished. Run the demo again; if it stops again, run it in a fresh app.`,
     demo_past_limit: 'This app now holds too much for one step of the demo, so running it again here will not continue it. Run the demo in a fresh app.',
     'call exhausted its fuel': 'That action ran out of room before it finished. Try it again.',
+    'too many page calls': 'The page asked for too much at once. Wait a moment, then try again.',
     creator_only: 'Only the creator of this scale can change it.',
     title_required: 'Give it a title first.',
     entry_missing: 'That entry is no longer on this scale.',
@@ -228,6 +229,12 @@ export default function App() {
         glide(tops);
         if (now.size) { setChanged(now); if (changedTimer) clearTimeout(changedTimer); changedTimer = setTimeout(() => setChanged(new Set<string>()), 900); }
       }
+    }
+    // An open inspection follows the change too: a confirm on the attitudes page turns a draft stated (#7 P2.10).
+    const open = inspection();
+    if (sameScale && open) {
+      const records = await call<History[]>('inspect', { scale: id, subject: open.subject, dimension: open.dimension });
+      if (inspection() === open) setInspection({ ...open, records });
     }
     if (view.entries.length > 0 && nextOwn.length === 0) setShowScores(true);
     if (!active() && remaining.length) setActive(remaining[0]);
@@ -458,7 +465,8 @@ export default function App() {
     void run(() => refresh());
     let eventTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
-    window.watane.on(event => { if (!disposed && event.type === 'event' && event.function === 'scores-changed' && (!event.args?.scale || event.args.scale === scale()?.id)) {
+    window.watane.on(event => { if (!disposed && event.type === 'event' && event.function === 'scores-changed' && (!event.args?.scale || !scale() || event.args.scale === scale()?.id)) {
+      // With no scale open, any scale's change re-reads the list, so its counts stay live (#7 P2.10).
       if (eventTimer) clearTimeout(eventTimer);
       eventTimer = setTimeout(() => void refresh().catch(reason => setError(message(reason))), 120);
     } });

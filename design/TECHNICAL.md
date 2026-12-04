@@ -213,6 +213,11 @@ the rows in their new order, each 30 ms after the one above; a lens switch
 re-reads and reorders but is not a change: no row glides, no "from #n" shows,
 and it drops any mark of the change before it (rating#45, S297 F1.1).
 Under reduced motion nothing animates.
+On `scores-changed` for the open scale the page re-reads it, and an open
+inspection with it, so a draft confirmed on the attitudes page shows as
+stated; with no scale open, any `scores-changed` re-reads the scale list
+and its counts (rating#7 P2.10). Each inspection row reads author, then
+basis, state and value, then provenance, each on its own line (rating#59).
 The calls still return every voice; this is a bias guard in the page, not a
 confidentiality boundary (rating#18).
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
