@@ -81,3 +81,13 @@ Touches: `ui-src/`, the built `ui/`, `tests/`, `logic/` only for P2.8's event. L
 `deputy compares`: the reveal (#45) against ComputeNet's alignment demo, as S291 did.
 Constraints: F-RAT-3 wins over every item: nothing reveals another author's rating while scores are hidden. The PR lists `Fixes #` for each issue it closes.
 Digest: the count "N of M entries rated" shows once under the scale's title while scores are hidden; Show scores fades rows in 30 ms apart (opacity only, none with reduced motion); a lens switch marks no number as changed; no demo message promises a continuation; a peer gets scores-changed only for spaces whose print moved. Builder Claude, reviewer Codex, 2 rounds (r1 1/1, r2 0/0 approve); deputy compare PASS. Suite: page units 60 tests 6.3 s; ./check.sh 4 m 59 s. In flight 2026-12-03 00:21 to 03:08 UTC, ~2.8 h. Merged 74ef5a6d. Left: attitudes#64 (reads ?space= and #drafts, N6).
+
+### S324 rating upkeep: requirement pins, a demo the page can tell from a user scale (upkeep lane)
+Sketched 2026-12-04 00:10 UTC by Deputy Scissors. Upkeep slice (exempt from the size rule). Builder Codex, reviewer Claude. Issues: #49 (core), #38.
+1. #49: a test names each id of design/FUNCTIONAL that it checks, beside the assertion that checks it; each id with no behaviour behind it is listed in the PR body, not built. Fixes #49.
+2. #38: the page tells the finished demo apart from a person's own scale by a mark it can read, not by title: a user scale titled "Rate twelve ideas" is shown as the person's scale. Fixes #38.
+- Touches: tests across the repo, the page (ui-src/, ui/ rebuilt) and the demo seed. Interfaces: if the demo mark is stored, it is a new optional field that older data reads without it; say so in TECHNICAL.
+- Leaves out: #7 (its allow-kind part waits on the human's answer), #36 (needs a spec rule).
+- `deputy compares` the scale list with the demo and a user scale of the same title.
+
+Done 2026-12-04 (PR #52, 7e2c3277): the page tells the recorded demo from a person's own scale of the same title by a stored mark, and a live-space handoff reuses one scale across clicks, reloads and new contexts; requirement pins added (#49 stays open for three wrong pins). Builder Codex, reviewer Claude, 2 rounds (3/5, 0/5) + one kit re-sync before r1. Issues found: #53. About 2.5 h in flight.
