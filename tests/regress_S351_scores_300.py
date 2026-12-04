@@ -2,8 +2,8 @@
 
 `scores` read each entry's override in its own C1 call, a whole-space read each, and ran out of fuel
 near 230 entries (triage#70). It now reads the overrides once per call and takes each entry's newest
-by seq (TECHNICAL 6). Slow: only the real C1 and host fuel show the per-entry read; about a minute.
-Pass the size as the first argument.
+by seq (TECHNICAL 6). The workload is S351-1 AC2's: three dimensions (#69). Slow: only the real
+C1 and host fuel show the per-entry read; about a minute. Pass the size as the first argument.
 """
 import sys
 import urllib.error
@@ -13,6 +13,10 @@ from flow import ok, page, served
 SPACE = 'rating-regress-s351'
 FRAME = {'title': 'Large board', 'purpose': '', 'open-entries': True,
          'preset': 'eisenhower', 'archived': False, 'muted': []}
+# The third dimension beside the preset's importance and urgency: S351-1 AC2's workload (#69).
+EFFORT = {'id': '', 'name': 'effort', 'description': 'Work needed', 'low': 'tiny', 'high': 'huge',
+          'direction': 'value', 'weight': 1000, 'dropped': False}
+DIMENSIONS = [EFFORT]
 
 
 def scores(preview, scale, population):
@@ -28,14 +32,15 @@ def main():
     size = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     with served('rating-s351-') as (env, preview):
         assert page(preview, 'rating', 'api.open-scale', {'space': SPACE, 'frame': FRAME,
-            'dimensions': []}) == {'err': 'not_granted'}
+            'dimensions': DIMENSIONS}) == {'err': 'not_granted'}
         grant = next(row for row in ok(preview, 'attitudes', 'owner.access', {'space': SPACE})
                      if row['identity'] == 'local/rating')
         ok(preview, 'attitudes', 'owner.approve', {'space': SPACE, 'identity': grant['identity'],
             'reads': grant['declared-reads'], 'writes': grant['declared-writes']})
         scale = ok(preview, 'rating', 'api.open-scale', {'space': SPACE, 'frame': FRAME,
-            'dimensions': []})
+            'dimensions': DIMENSIONS})
         dims = [dim['id'] for dim in ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions']]
+        assert len(dims) == 3, dims  # #69, F-SCO-1: the regression scores on three dimensions
         items = [ok(preview, 'rating', 'api.create', {'scale': scale, 'title': f'Item {n}',
             'body': '', 'link': None}) for n in range(size)]
         for n, item in enumerate(items[:3]):
