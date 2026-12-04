@@ -7,7 +7,7 @@ interface api {
   record lens { population: population, basis: basis-filter }
   record frame { title: string, purpose: string, open-entries: bool, preset: option<string>, archived: bool, muted: list<string> }
   record dimension { id: string, name: string, description: string, low: string, high: string, direction: direction, weight: u32, dropped: bool }
-  record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32, demo: bool }
+  record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32 }
   record entry { id: string, subject: string, title: string, body: string, link: option<string>, origin: string }
   record role-config { name: string, profile: string, dimension: string, judge: bool }
   record scale-view { id: string, space: string, creator: string, frame: frame, dimensions: list<dimension>, entries: list<entry>, roles: list<role-config> }

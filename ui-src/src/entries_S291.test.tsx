@@ -1,4 +1,4 @@
-/** Who sees the entry forms, F-SCL-4 (design/TECHNICAL.md section 6, `add` and `create`). */
+/** Who sees the entry forms (design/TECHNICAL.md section 6, `add` and `create`). */
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
@@ -26,12 +26,12 @@ async function open(openEntries: boolean, creator: string) {
 
 test('ac1_closed_scale_hides_the_forms_from_everyone_but_the_creator', async () => {
   const { root, forms } = await open(false, 'mods/triage');
-  expect(forms).toEqual([]);
+  expect(forms).toEqual([]); // F-SCL-4: a closed scale hides entry forms from a non-creator
   expect(root.textContent).toContain('Only the creator of this scale adds entries.');
 });
 
 test('ac2_open_scale_or_creator_sees_the_forms', async () => {
-  expect((await open(true, 'mods/triage')).forms.length).toBe(3);
+  expect((await open(true, 'mods/triage')).forms.length).toBe(3); // F-SCL-4: an open scale lets another author add entries
   dispose?.(); document.body.innerHTML = '';
   const creator = await open(false, 'page');
   expect(creator.forms.length).toBe(3);

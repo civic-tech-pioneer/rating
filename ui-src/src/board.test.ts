@@ -1,4 +1,4 @@
-/** Score board readings (F-SCO-2, F-PAG-7; design/TECHNICAL.md sections 3 and 6). */
+/** Score board readings (design/TECHNICAL.md sections 3 and 6). */
 import { expect, test } from 'vitest';
 import { changes, moves, rowParts } from './board';
 
@@ -18,7 +18,7 @@ test('ac1_value_dims_carry_their_share_cost_dims_none', () => {
   // value 4 = (6 + 2) / 2, cost 2: score 2 = 1.5 + 0.5.
   const out = rowParts({ subject: 's', score: 2, place: 1, value: 4, factor: null, cost: 2, parts }, dims);
   expect(out.map(p => [p.name, p.count, p.mean, p.spread, p.share])).toEqual([
-    ['importance', 3, 6, 1, 0.75], ['urgency', 2, 2, 0.5, 0.25], ['effort', 1, 2, 0, null]]);
+    ['importance', 3, 6, 1, 0.75], ['urgency', 2, 2, 0.5, 0.25], ['effort', 1, 2, 0, null]]); // F-SCO-2: parts show count, mean, spread and VALUE shares
 });
 
 test('ac1_a_null_score_shows_no_share', () => {

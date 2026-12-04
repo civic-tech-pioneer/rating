@@ -168,12 +168,16 @@ from frame facts. A dimension contains name, description, low/high anchors, dire
 (VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
 people/agents/both and opinions/assessments/both.
 
-`scale-row` has id, frame, entry count, rating count and split count.
-It also has a read-only `demo` boolean, true only when the stored frame has
-`demo: true`. The demo seed writes that mark on its final frame record;
-ordinary and older frames omit it and read as false. The page uses this mark,
-then the 36-rating completion count, to recognize a finished demo regardless
-of its title. A person's scale titled "Rate twelve ideas" remains a person's scale.
+`scale-row` has id, frame, entry count, rating count and split count; C2's
+records stay unchanged for other mods. The recorded seed writes `demo: true`
+inside rating's C1 frame value. The page opens a live-space handoff with the
+private `rating-demo-handoff` preset; `open-scale` stores the same internal
+mark and returns the ordinary Eisenhower preset. Older frames omit the mark.
+The page asks `run-demo(space, [])` for the marked scale ID; that read checks
+C1's space grant and returns `demo_answers_missing` if none exists. It checks
+the ID against `scales` and then the 36-rating completion count. The page also
+remembers the ID locally as soon as it opens a handoff, so a second click
+during preparation reuses it. A person's same-title scale is never marked.
 `scale-view` has id, space, creator, frame, dimensions, entries (each with
 id, subject, title, body, link and origin) and roles (name, profile,
 dimension, judge). `rating-history` has id, author, voice, basis, state,

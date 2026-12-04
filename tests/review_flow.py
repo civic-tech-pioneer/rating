@@ -47,9 +47,7 @@ def main():
                 ok(preview, 'rating', 'api.create', {'scale': other,
                     'title': f'X{k}{i}', 'body': '', 'link': None})
         assert len(ok(preview, 'rating', 'api.scales',
-            {'space': SPACE, 'archived': False})) >= 5  # F-PAG-1: the scale list includes created scales
-        assert all(not row['demo'] for row in ok(preview, 'rating', 'api.scales',
-            {'space': SPACE, 'archived': False}))  # #38: ordinary frames, including older ones, have no demo mark
+            {'space': SPACE, 'archived': False})) >= 5
         drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
         ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in drafts]})
@@ -86,7 +84,7 @@ def main():
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
         declined = next(row for row in ok(preview, 'rating', 'api.scores',
             {'scale': scale, 'lens': LENS}) if row['subject'] == first_item)
-        assert declined['score'] is None and 'cost' in declined['missing'], declined  # F-RAT-4 F-SCO-4: decline leaves a missing cost
+        assert declined['score'] is None and 'cost' in declined['missing'], declined  # F-SCO-4: decline leaves a missing cost
         frame['title'] = 'Renamed backlog'
         ok(preview, 'rating', 'api.set-frame', {'scale': scale, 'frame': frame})
         assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['title'] == 'Renamed backlog'  # F-SCL-8: creator rename

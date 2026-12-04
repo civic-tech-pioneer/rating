@@ -158,15 +158,16 @@ mod tests {
     }
 
     #[test]
-    fn f_sco_3_ac2_split_uses_sample_spread() {
+    fn ac2_split_uses_sample_spread() {
         assert!(cell(&[3000, 7000]).split); // F-SCO-3: sample spread marks the cell split
         assert!(cell(&[3000, 5000, 7000]).split);
         assert!(!cell(&[5000, 7000]).split);
-        assert_eq!(cell(&[]).mean, None);
+        assert_eq!(cell(&[]).mean, None); // F-RAT-2: no rating supplies no middle value
+        assert_eq!(cell(&[]).count, 0); // F-RAT-2: an empty rating contributes no count
     }
 
     #[test]
-    fn f_sco_4_scores_at_one_weighted_values_and_missing_cost() {
+    fn scores_at_one_weighted_values_and_missing_cost() {
         let dims = vec![
             DimensionScore {
                 id: "v1".into(),

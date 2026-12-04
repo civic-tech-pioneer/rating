@@ -69,10 +69,10 @@ def main():
         rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
         assert [row['id'] for row in rows] == [scale], rows
         assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
-        assert rows[0]['demo'] is True, rows  # #38: the finished demo exposes its persisted mark
+        assert ok(preview, 'rating', 'api.run-demo', {'space': space, 'answers': []})['scale'] == scale  # #38: rating finds its internal mark
         ok(preview, 'rating', 'api.set-frame', {'scale': scale,
             'frame': ok(preview, 'rating', 'api.get', {'scale': scale})['frame']})
-        assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})[0]['demo'] is True  # #38: editing the frame preserves the mark
+        assert ok(preview, 'rating', 'api.run-demo', {'space': space, 'answers': []})['scale'] == scale  # #38: editing preserves the internal mark
         view = ok(preview, 'rating', 'api.get', {'scale': scale})
         assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)  # F-SCL-7: demo creates own titled entries
         assert sorted(dim['name'] for dim in view['dimensions']) == ['effort', 'importance', 'urgency']
@@ -100,7 +100,7 @@ def main():
         live = 'rating-demo-live'
         approve(preview, live)
         enable_roles(preview, live)
-        frame = {'title': 'Mine', 'purpose': '', 'open-entries': True,
+        frame = {'title': 'Rate twelve ideas', 'purpose': '', 'open-entries': True,
                  'preset': 'eisenhower', 'archived': False, 'muted': []}
         mine = ok(preview, 'rating', 'api.open-scale', {'space': live, 'frame': frame,
             'dimensions': []})
@@ -108,6 +108,12 @@ def main():
             {'err': 'live_attitudes_present'}
         assert [row['id'] for row in ok(preview, 'rating', 'api.scales',
             {'space': live, 'archived': False})] == [mine]
+        assert page(preview, 'rating', 'api.run-demo', {'space': live, 'answers': []}) == {'err': 'demo_answers_missing'}  # #38: a same-title user scale has no mark
+        handoff = ok(preview, 'rating', 'api.open-scale', {'space': live,
+            'frame': {**frame, 'title': 'Rate twelve ideas', 'preset': 'rating-demo-handoff'},
+            'dimensions': []})
+        assert ok(preview, 'rating', 'api.run-demo', {'space': live, 'answers': []})['scale'] == handoff  # #38: the internal handoff mark survives a new page visit
+        assert ok(preview, 'rating', 'api.get', {'scale': handoff})['frame']['preset'] == 'eisenhower'  # F-SCL-5: the private handoff preset is stored as ordinary Eisenhower
         # AC: a malformed request writes nothing.
         assert page(preview, 'rating', 'api.run-demo', {'space': 'rating-demo-bad',
             'answers': [{'idea': 'Moon base', 'role': ROLES[0], 'value': [53]}]}) == \

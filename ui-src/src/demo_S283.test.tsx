@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import App, { demoReadable, plural, readable } from './App';
 
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { dispose?.(); document.body.innerHTML = ''; window.localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const frame = { title: 'Rate twelve ideas', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
 const dims = ['importance', 'urgency', 'effort'].map(name => ({ id: name, name, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }));
@@ -78,7 +78,7 @@ test('ac1_demo_runs_in_the_demo_space_the_person_names', async () => {
 test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0, demo: false }] };
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0 }] };
     if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
@@ -90,19 +90,20 @@ test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
 
 test('ac1_marked_finished_demo_is_recognized', async () => {
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 36, splits: 0, demo: true }] };
+    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 36, splits: 0 }] };
+    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 0, total: 0 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
   });
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran')); // #38: the persisted mark identifies a completed demo
-  expect(calls.some(item => item.name === 'api.run-demo')).toBe(false);
+  expect(calls.filter(item => item.name === 'api.run-demo').map(item => item.args.answers)).toEqual([[]]);
 });
 
 test('ac2_live_space_handoff_does_not_reuse_same_title_user_scale', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0, demo: false }] };
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0 }] };
     if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
     if (name === 'api.open-scale') return { ok: 'handoff' };
     if (name === 'api.get') return { err: 'stop_after_open' };
@@ -160,7 +161,7 @@ test('p25_counts_are_singular_and_approval_advice_only_where_it_applies', async 
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe('Give it a title first.'));
 });
 
-test('F-RAT-1_p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async () => {
+test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async () => {
   const scaleFrame = { ...frame, title: 'What next' };
   const rates: number[] = [];
   const { root } = await mount((name, args) => {
@@ -179,12 +180,12 @@ test('F-RAT-1_p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter',
   await vi.waitFor(() => expect(rates).toEqual([3000]));
   await vi.waitFor(() => expect(document.activeElement).toBe(slider()));
   slider().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  await vi.waitFor(() => expect(rates).toEqual([3000, 5000]));
+  await vi.waitFor(() => expect(rates).toEqual([3000, 5000])); // F-RAT-1: Enter commits the chosen slider value
   await vi.waitFor(() => expect(root.textContent).toContain('effort · press 1–9'));
   expect(document.activeElement).toBe(slider());
 });
 
-test('F-PAG-8_p24_quadrant_plot_names_its_axes', async () => {
+test('p24_quadrant_plot_names_its_axes', async () => {
   const { root } = await mount(name => {
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's' } };
@@ -195,7 +196,7 @@ test('F-PAG-8_p24_quadrant_plot_names_its_axes', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.querySelector('svg.quadrants')).not.toBeNull());
   const axes = Array.from(root.querySelectorAll('svg.quadrants text.axis')).map(text => text.textContent);
-  expect(axes).toEqual(['urgency →', '↑ importance']);
+  expect(axes).toEqual(['urgency →', '↑ importance']); // F-PAG-8: both preset axes are named
 });
 
 test('p7_weight_in_units_entry_link_shown_inspector_names_dimension_role_buttons_need_a_role', async () => {

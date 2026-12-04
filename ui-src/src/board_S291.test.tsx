@@ -1,4 +1,4 @@
-/** The score board once scores show: parts and shares, moves, change marks, inside view (F-SCO-2, F-PAG-7; design/TECHNICAL.md section 6). */
+/** The score board once scores show: parts and shares, moves, change marks, inside view (design/TECHNICAL.md section 6). */
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
@@ -62,7 +62,7 @@ test('ac2_ac3_a_move_says_from_where_and_changes_are_marked_once_shown', async (
   next();
   await vi.waitFor(() => expect(rowOf(root, 'C').querySelector('.moved')?.textContent).toBe(' ↑ from #2'));
   expect(rowOf(root, 'A').querySelector('.moved')?.textContent).toBe(' ↓ from #1');
-  expect(Array.from(root.querySelectorAll('tbody tr')).map(tr => tr.getAttribute('data-subject'))).toEqual(['C', 'A', 'B']);
+  expect(Array.from(root.querySelectorAll('tbody tr')).map(tr => tr.getAttribute('data-subject'))).toEqual(['C', 'A', 'B']); // F-PAG-7: the score column reorders rows after a change
   expect(rowOf(root, 'C').querySelector('.score')?.classList.contains('changed')).toBe(true);
   expect(rowOf(root, 'A').querySelector('.cell button')?.classList.contains('changed')).toBe(true);
   expect(rowOf(root, 'B').querySelector('.score')?.classList.contains('changed')).toBe(false);
