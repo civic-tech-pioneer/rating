@@ -668,7 +668,6 @@ impl api::Guest for Mod {
                 entries: entries.len() as u32,
                 ratings: cells.iter().map(|cell| cell.count).sum(),
                 splits: cells.iter().filter(|cell| cell.split).count() as u32,
-                demo: value["demo"].as_bool().unwrap_or(false),
             });
         }
         rows.sort_by(|a, b| a.id.cmp(&b.id));
@@ -676,9 +675,13 @@ impl api::Guest for Mod {
     }
     fn open_scale(
         space: String,
-        frame: api::Frame,
+        mut frame: api::Frame,
         dimensions: Vec<api::Dimension>,
     ) -> Result<String, String> {
+        let handoff = frame.preset.as_deref() == Some(demo::HANDOFF_PRESET);
+        if handoff {
+            frame.preset = Some("eisenhower".into());
+        }
         if frame.title.trim().is_empty() {
             return Err("title_required".into());
         }
@@ -700,12 +703,12 @@ impl api::Guest for Mod {
             &frame.purpose,
             Vec::new(),
         )?;
-        model::write(
-            &space,
-            &id,
-            model::FRAME,
-            &model::frame_value(&frame, &creator),
-        )?;
+        let mut stored_frame = model::frame_value(&frame, &creator);
+        if handoff {
+            stored_frame["demo"] = json!(true);
+            stored_frame["demo_handoff"] = json!(true);
+        }
+        model::write(&space, &id, model::FRAME, &stored_frame)?;
         track_scale(&id)?;
         if frame.preset.as_deref() == Some("eisenhower") {
             for name in ["importance", "urgency"] {
@@ -762,6 +765,9 @@ impl api::Guest for Mod {
         next["external_kinds"] = value["external_kinds"].clone();
         if value["demo"] == true {
             next["demo"] = json!(true);
+        }
+        if value["demo_handoff"] == true {
+            next["demo_handoff"] = json!(true);
         }
         model::write(&subject.space, &scale, model::FRAME, &next)?;
         changed(&scale);
@@ -1489,6 +1495,72 @@ export!(Mod);
 mod tests {
     use super::*;
 
+    #[test]
+    fn opening_rejects_zero_dimension_weight() {
+        let frame = api::Frame {
+            title: "Weights".into(),
+            purpose: String::new(),
+            open_entries: true,
+            preset: None,
+            archived: false,
+            muted: Vec::new(),
+        };
+        let dimension = api::Dimension {
+            id: String::new(),
+            name: "Importance".into(),
+            description: "How much it matters".into(),
+            low: "little".into(),
+            high: "much".into(),
+            direction: api::Direction::Value,
+            weight: 0,
+            dropped: false,
+        };
+        assert_eq!(
+            <Mod as api::Guest>::open_scale("space".into(), frame, vec![dimension]),
+            Err("invalid_dimension".into())
+        ); // F-SCL-2: a dimension's weight must be above zero
+    }
+
+    #[test]
+    fn agent_decline_is_visible_but_not_counted() {
+        let decline = attitude("agent:rater", "opinion", "stated", b"declined");
+        let history = rating_history(&decline);
+        assert_eq!(history.value, None); // F-RAT-4: the agent decline stays empty
+        assert_eq!(history.voice, "agent:rater"); // F-RAT-4: the declining voice remains visible
+        let records =
+            std::collections::BTreeMap::from([(("entry".into(), "dim".into()), vec![decline])]);
+        let entries = [api::Entry {
+            id: "entry".into(),
+            subject: "item".into(),
+            title: "Idea".into(),
+            body: String::new(),
+            link: None,
+            origin: "page".into(),
+        }];
+        let dimensions = [api::Dimension {
+            id: "dim".into(),
+            name: "Importance".into(),
+            description: String::new(),
+            low: "low".into(),
+            high: "high".into(),
+            direction: api::Direction::Value,
+            weight: 1000,
+            dropped: false,
+        }];
+        let cells = cells_from_records(
+            &entries,
+            &dimensions,
+            &json!({"muted":[],"roles":[]}),
+            "scale",
+            &records,
+            api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            },
+        );
+        assert_eq!(cells[0].count, 0); // F-RAT-4: a decline does not count as a number
+    }
+
     fn attitude(voice: &str, basis: &str, state: &str, value: &[u8]) -> attitudes::Attitude {
         attitudes::Attitude {
             id: "a1".into(),
@@ -1757,13 +1829,13 @@ mod tests {
             ),
             Greater
         );
-        // F-SCO-1: equal scores place more ratings first, then the subject name.
+        // Equal scores: more ratings first, then the subject name.
         assert_eq!(
             cmp(
                 &score_row("a", Some(1.0), None),
                 &score_row("b", Some(1.0), None)
             ),
-            Greater
+            Greater // F-SCO-1: an equal score with fewer ratings places later
         );
         let same = std::collections::BTreeMap::new();
         assert_eq!(

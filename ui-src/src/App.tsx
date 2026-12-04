@@ -13,7 +13,7 @@ type Dimension = { id: string; name: string; description: string; low: string; h
 type Entry = { id: string; subject: string; title: string; body: string; link: string | null; origin: string };
 type RoleConfig = { name: string; profile: string; dimension: string; judge: boolean };
 type Scale = { id: string; space: string; creator: string; frame: Frame; dimensions: Dimension[]; entries: Entry[]; roles: RoleConfig[] };
-type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number; demo: boolean };
+type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number };
 type History = { id: string; author: string; voice: string; basis: string; state: string; value: number | null; source: string; seq: number };
 type Cell = { subject: string; dimension: string; count: number; mean: number | null; spread: number; split: boolean; divergence: boolean; ratings: History[] };
 type Score = { subject: string; score: number | null; 'override-value': number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: { dimension: string; count: number; mean: number | null; spread: number; part: number | null }[]; missing: string[]; splits: string[]; divergences: string[]; quadrant: string | null };
@@ -23,6 +23,10 @@ const call = async <T,>(name: string, args: unknown): Promise<T> => {
   if ('err' in result) throw new Error(result.err);
   return result.ok as T;
 };
+/** The page remembers a handoff as soon as it opens it; C1's internal frame mark is authoritative on later visits. */
+const demoKey = (space: string) => `rating-demo-scale:${space}`;
+const localDemo = (space: string) => { try { return window.localStorage.getItem(demoKey(space)); } catch { return null; } };
+const rememberDemo = (space: string, id: string) => { try { window.localStorage.setItem(demoKey(space), id); } catch { /* C1's frame still carries the mark. */ } };
 const defaultFrame = (title: string): Frame => ({ title, purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] });
 const lensArg = (lens: KitLens) => ({ population: lens.voices, basis: lens.basis === 'opinion' ? 'opinions' : lens.basis === 'assessment' ? 'assessments' : 'both' });
 const number = (value: number | null) => value === null ? '—' : value.toFixed(2);
@@ -301,8 +305,10 @@ export default function App() {
     setBusy(true); setDemoItems([]); setDemoNote(''); setError('');
     try {
       const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
+      const marked = found.length ? await call<DemoRun>('run-demo', { space: target, answers: [] }).then(run => run.scale).catch(() => null) : null;
+      const known = found.find(row => row.id === marked) ?? found.find(row => row.id === localDemo(target));
       // Finished only with every recorded rating in: a half-replayed handoff still needs its list.
-      const existing = found.find(row => row.demo === true && row.ratings >= demoIdeas.length * demoRoles.length);
+      const existing = known && known.ratings >= demoIdeas.length * demoRoles.length ? known : null;
       if (existing) { setSpace(target); await refresh(existing.id); setDemoNote(`The demo already ran in “${target}”.`); return; }
       const answers = await loadDemoAnswers();
       try {
@@ -323,6 +329,7 @@ export default function App() {
         }
         if (step.done < step.total) throw new Error('demo_unfinished');
         const id = step.scale;
+        rememberDemo(target, id);
         setSpace(target); await refresh(id);
         setDemoNote(`Demo ready in “${target}”: ${plural(answers.length, 'recorded role rating')}.`);
       } catch (reason) {
@@ -330,7 +337,7 @@ export default function App() {
         setDemoNote('');
         setError(demoReadable(code, target));
         // The handoff is not the demo run: its refusals, a fuel stop too, read as ordinary ones (#37).
-        if (code === 'live_attitudes_present') await prepareHandoff(target).catch((failed: unknown) => { setDemoNote(''); setError(message(failed)); });
+        if (code === 'live_attitudes_present') await prepareHandoff(target, known?.id).catch((failed: unknown) => { setDemoNote(''); setError(message(failed)); });
       }
     } catch (reason) { setDemoNote(''); setError(demoReadable(reason instanceof Error ? reason.message : String(reason), target)); } finally { setBusy(false); }
   };
@@ -345,11 +352,12 @@ export default function App() {
     return answers;
   };
   /** The owner's path in a space with live attitudes: prepare the items, list the cassettes. */
-  const prepareHandoff = async (target: string) => {
+  const prepareHandoff = async (target: string, known?: string) => {
     setSpace(target);
     const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
-    const id = found.find(row => row.demo === true)?.id
-      ?? await call<string>('open-scale', { space: target, frame: defaultFrame('Rate twelve ideas'), dimensions: [] });
+    const id = found.find(row => row.id === known)?.id
+      ?? await call<string>('open-scale', { space: target, frame: { ...defaultFrame('Rate twelve ideas'), preset: 'rating-demo-handoff' }, dimensions: [] });
+    rememberDemo(target, id);
     let view = await call<Scale>('get', { scale: id });
     let effort = view.dimensions.find(dim => dim.name === 'effort')?.id;
     if (!effort) effort = await call<string>('set-dim', { scale: id, dimension: { id: '', name: 'effort', description: 'Work needed', low: 'tiny', high: 'huge', direction: 'cost', weight: 1000, dropped: false } });

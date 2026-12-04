@@ -44,9 +44,10 @@ def main():
             window.get_by_role('button', name='Show scales').click()
             window.get_by_role('button', name='Open Eisenhower scale').click()
             window.get_by_text('Matrix and scores').wait_for()
+            assert window.get_by_label('1 means').is_visible()  # F-PAG-2: the frame editor exposes the low anchor
             window.get_by_label('Title', exact=True).fill('Fix buses')
             window.get_by_role('button', name='Create entry').click()
-            window.get_by_text('Fix buses').first.wait_for()
+            window.get_by_text('Fix buses').first.wait_for()  # F-PAG-3: a created entry appears on the page
             personal = ok(preview, 'rating', 'api.scales', {'space': SPACE, 'archived': False})[0]
             personal_view = ok(preview, 'rating', 'api.get', {'scale': personal['id']})
             ok(preview, 'rating', 'api.configure-role', {'scale': personal['id'],
@@ -94,7 +95,7 @@ def main():
             phone.get_by_role('button', name='Rate twelve ideas ·').click()
             phone.get_by_text('0 of 12 entries rated').first.wait_for()
             width = phone.evaluate('[document.documentElement.scrollWidth, innerWidth]')
-            assert width[0] <= width[1], width
+            assert width[0] <= width[1], width  # F-PAG-5: the phone matrix needs no sideways scrolling
             assert phone.evaluate("getComputedStyle(document.documentElement).backgroundColor") == 'rgb(11, 13, 24)'
             assert phone.get_by_role('button', name='9', exact=True).is_visible()
             # S291 r3 (D3.1): on a phone the rating panel is the first thing under the header.

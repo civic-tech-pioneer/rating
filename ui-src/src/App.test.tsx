@@ -7,7 +7,7 @@ import App from './App';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
 
-test('F-SCL-1_F-SCL-5_ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
+test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
   const calls: { name: string; args: unknown }[] = [];
   window.watane = {
     on: () => undefined,
@@ -26,12 +26,12 @@ test('F-SCL-1_F-SCL-5_ac1_scale_creation_passes_eisenhower_frame_and_opens_scale
   const button = Array.from(root.querySelectorAll('button')).find(item => item.textContent?.includes('Open Eisenhower scale'));
   await vi.waitFor(() => expect(button?.disabled).toBe(false));
   button?.click();
-  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.open-scale')).toBe(true));
+  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.open-scale')).toBe(true)); // F-SCL-1: the page opens a scale
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'), { timeout: 2000 });
   expect(calls.find(item => item.name === 'api.open-scale')?.args).toMatchObject({ space: 'default', frame: { preset: 'eisenhower' }, dimensions: [] }); // F-SCL-5: preset opens the scale
 });
 
-test('F-PAG-9_r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
+test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   const calls: { name: string; args: any }[] = [];
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   const releases: (() => void)[] = [];
@@ -72,10 +72,10 @@ test('F-PAG-9_r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () =
   releases.shift()?.();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
   await vi.waitFor(() => expect(root.textContent).not.toContain('Saving 2 ratings'));
-  expect(new Set(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).size).toBe(2);
+  expect(new Set(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).size).toBe(2); // F-PAG-9: consecutive keys rate distinct cells
 });
 
-test('F-SCO-3_F-SCO-4_F-SCO-5_F-PAG-6_F-PAG-8_r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
+test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const entries = ['A', 'B', 'C', 'D'].map((title, index) => ({ id: `e${index === 2 ? 3 : index === 3 ? 2 : index}`, subject: title, title, body: '', link: null, origin: 'page' }));
   window.watane = { on: () => undefined, call: async name => {
@@ -95,14 +95,14 @@ test('F-SCO-3_F-SCO-4_F-SCO-5_F-PAG-6_F-PAG-8_r1_score_rows_show_place_override_
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('4 entries · 7 ratings'));
+  await vi.waitFor(() => expect(root.textContent).toContain('4 entries · 7 ratings')); // F-PAG-1: the page lists entry and rating counts
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('4 entries'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const rows = root.querySelectorAll('tbody tr');
-  expect(rows[0]?.textContent).toContain('B');
-  expect(rows[1]?.textContent).toContain('2.00');
-  expect(rows[1]?.textContent).toContain('0.75');
-  expect(rows[2]?.textContent).toMatch(/missing: cost/);
+  expect(rows[0]?.textContent).toContain('B'); // F-PAG-7: the score order places B first
+  expect(rows[1]?.textContent).toContain('2.00'); // F-SCO-5: the override is shown
+  expect(rows[1]?.textContent).toContain('0.75'); // F-SCO-5: the computed score stays visible
+  expect(rows[2]?.textContent).toMatch(/missing: cost/); // F-SCO-4: the missing side is named
   expect(rows[2]?.textContent).toContain('C');
   expect(rows[3]?.textContent).toContain('D');
   expect(rows[1]?.querySelectorAll('[data-voice]').length).toBe(3);
@@ -112,10 +112,10 @@ test('F-SCO-3_F-SCO-4_F-SCO-5_F-PAG-6_F-PAG-8_r1_score_rows_show_place_override_
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
   expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-4: inspected ratings identify their author and voice
   expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');
-  expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/);
+  expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/); // F-PAG-8: the quadrants are labelled
 });
 
-test('F-RAT-1_F-RAT-5_r2_key_and_button_rate_the_visible_cell_once', async () => {
+test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   const calls: { name: string; args: any }[] = [];
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
@@ -142,14 +142,14 @@ test('F-RAT-1_F-RAT-5_r2_key_and_button_rate_the_visible_cell_once', async () =>
   expect(assessment).toBeTruthy();
   assessment.click();
   assessment.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
-  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1));
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1)); // F-RAT-1: the key commits one rating
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3']);
   expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment'); // F-RAT-5: a person may choose assessment
   const next = root.querySelector('[role="status"]')?.textContent;
   (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
-  // Second looks show only once scores show (F-RAT-3).
+  // Second looks show only once scores show.
   (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores') as HTMLButtonElement).click();
   (Array.from(root.querySelectorAll('aside button')).filter(button => button.textContent?.includes('d3')).pop() as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
@@ -243,7 +243,7 @@ test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
-  expect(root.querySelector('table')?.textContent).not.toContain('9.00');
+  expect(root.querySelector('table')?.textContent).not.toContain('9.00'); // F-RAT-3: another author's number stays hidden
   expect(root.querySelector('table')?.textContent).not.toContain('Split');
   // Another author's rating leaves no trace while hidden: the cell reads as unrated, no second look.
   expect(root.querySelector('.cell button')?.textContent).toBe('— · 0 ratings');

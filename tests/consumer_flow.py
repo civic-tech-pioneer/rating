@@ -37,9 +37,15 @@ def main():
             'dimension': dim, 'value': {'milli': 7000}, 'basis': 'opinion',
             'draft': False, 'source': 'page'}) == {'err': 'caller_requires_draft'}
         assert page(preview, 'rating', 'api.retract', {'scale': scale,
-            'subject': item, 'dimension': dim}) == {'err': 'use_attitudes_page'}
+            'subject': item, 'dimension': dim}) == {'err': 'use_attitudes_page'}  # F-RAT-6: the person's retraction belongs on attitudes
         assert page(preview, 'rating-consumer', 'api.try-retract', {'scale': scale,
-            'subject': item, 'dimension': dim}) == {'err': 'caller_voice_not_supported'}
+            'subject': item, 'dimension': dim}) == {'err': 'caller_voice_not_supported'}  # F-RAT-6: a peer cannot retract another voice
+        ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+            'decisions': [{'id': draft['id'], 'action': 'confirm', 'value': None} for draft in drafts]})
+        stated = ok(preview, 'rating', 'api.inspect', {'scale': scale,
+            'subject': item, 'dimension': dim})
+        assert any(row['source'] == f"agent-assisted:{drafts[0]['id']}" and row['voice'] == 'self'
+                   for row in stated), stated  # F-RAT-7: a confirmed outside value points back to its sourced draft
         assert page(preview, 'rating-consumer', 'api.received', {}) >= 1
         print('consumer_flow: C2 call and scores-changed subscription')
 

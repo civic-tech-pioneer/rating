@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 
 /// The demo scale's title, also shown to the person.
 pub const TITLE: &str = "Rate twelve ideas";
+/// A page-only preset on `open-scale`; the stored and returned preset remains Eisenhower.
+pub const HANDOFF_PRESET: &str = "rating-demo-handoff";
 
 /// The twelve seeded ideas, in cassette order (`idea-<n>-…`).
 pub const IDEAS: [&str; 12] = [
@@ -388,6 +390,23 @@ pub fn advance(
 /// A fresh run first declares rating's kinds and the demo roles, and refuses a space where a rating frame is already
 /// live; a run whose earlier call stopped (out of fuel, or refused) continues where it stopped.
 pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, String> {
+    if answers.is_empty() {
+        // A read through C1 keeps the grant check and finds the internal mark across browsers.
+        let marked = model::current(space, model::FRAME)?
+            .into_iter()
+            .find_map(|item| {
+                model::decode(&item.value)
+                    .ok()
+                    .filter(|value| value["demo"] == true)
+                    .map(|_| item.subject)
+            })
+            .ok_or("demo_answers_missing")?;
+        return Ok(api::DemoRun {
+            scale: marked,
+            done: 0,
+            total: 0,
+        });
+    }
     let planned = plan(answers)?;
     let kept = state::get(&progress_key(space))
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())

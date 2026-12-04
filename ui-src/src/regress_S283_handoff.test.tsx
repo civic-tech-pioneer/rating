@@ -20,8 +20,10 @@ test('regress_S283_handoff_after_partial_replay', async () => {
   }));
   let prepared = 0;
   window.watane = { on: () => undefined, call: async (name: string, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 1, splits: 0, demo: true }] };
-    if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
+    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 1, splits: 0 }] };
+    if (name === 'api.run-demo') return args.answers.length === 0
+      ? { ok: { scale: 'demo', done: 0, total: 0 } }
+      : { err: 'live_attitudes_present' };
     if (name === 'api.get') return { ok: view };
     if (name === 'api.create' || name === 'api.configure-role') return { ok: null };
     if (name === 'api.prepare-role-item') return { ok: `todo-${args.name}-${prepared++}` };

@@ -20,6 +20,7 @@ function mount(opts: { rate?: () => Promise<any>; scales?: unknown[]; self?: Pro
     .map(dim => ({ subject: entry.subject, dimension: dim.id, need: 'rate', reason: '', priority: 1000 })));
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     if (name === 'api.scales') return { ok: opts.scales ?? [{ id: 'sc', frame, entries: 12, ratings: 30, splits: 4 }] };
+    if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: entries.flatMap(entry => dims.map(dim => other(entry.subject, dim.id))) };
     if (name === 'api.scores') return { ok: entries.map((entry, i) => ({ subject: entry.subject, score: 12 - i, 'override-value': null, place: 12 - i,
@@ -50,13 +51,13 @@ test('ac1_progress_shows_once_and_the_hidden_score_column_reads_alike', async ()
   expect(scoreCells.every(text => text === scoreCells[0] && !/\d/.test(text))).toBe(true);
 });
 
-test('F-RAT-2_ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async () => {
+test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async () => {
   expect(ownProgress([{ subject: 'a' }, { subject: 'b' }], [{ subject: 'b' }])).toEqual({ rated: 1, total: 2 });
   const root = mount({ rate: () => new Promise(() => undefined) }); await open(root);
   // s3 has d1 rated, d2 open: not rated yet. Rating its last cell makes it count before the save returns.
   (Array.from(root.querySelectorAll('aside button')).find(b => b.textContent === 'Idea 3 · d2') as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
-  await vi.waitFor(() => expect(root.querySelector('.progress-count')?.textContent).toContain('4 of 12 entries rated'));
+  await vi.waitFor(() => expect(root.querySelector('.progress-count')?.textContent).toContain('4 of 12 entries rated')); // F-RAT-3: progress counts a fully rated entry
 });
 
 test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {
@@ -75,7 +76,7 @@ test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {
 
 test('ac6_the_demo_opens_hidden_like_any_scale', async () => {
   const demoFrame = { ...frame, title: 'Rate twelve ideas' };
-  const root = mount({ scales: [{ id: 'sc', frame: demoFrame, entries: 12, ratings: 36, splits: 4, demo: true }] });
+  const root = mount({ scales: [{ id: 'sc', frame: demoFrame, entries: 12, ratings: 36, splits: 4 }] });
   await vi.waitFor(() => expect(root.textContent).toContain('Rate twelve ideas'));
   const demo = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Rate twelve ideas · demo') as HTMLButtonElement;
   await vi.waitFor(() => expect(demo().disabled).toBe(false));
