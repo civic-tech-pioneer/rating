@@ -1010,6 +1010,7 @@ impl api::Guest for Mod {
             &all_records,
             lens,
         );
+        let overrides = newest_overrides(model::current(&view.space, model::OVERRIDE)?);
         let mut rows = Vec::new();
         for entry in &view.entries {
             let mut dims = Vec::new();
@@ -1100,10 +1101,7 @@ impl api::Guest for Mod {
                     }
                 })
                 .collect();
-            let override_value = model::current_one(&view.space, model::OVERRIDE, &entry.id)?
-                .and_then(|item| model::decode(&item.value).ok())
-                .and_then(|value| value["milli"].as_u64())
-                .and_then(|value| u32::try_from(value).ok());
+            let override_value = overrides.get(&entry.id).copied();
             let quadrant = importance.zip(urgency).map(|(i, u)| {
                 match (i >= 5.0, u >= 5.0) {
                     (true, true) => "do",
@@ -1446,6 +1444,30 @@ impl changes::Guest for Mod {
     }
 }
 
+/// Each entry's current override from one read of the space's override records: the newest by seq
+/// wins, whatever C1's order; a cleared override (`milli` null) gives none (TECHNICAL 6, #66).
+fn newest_overrides(records: Vec<attitudes::Attitude>) -> std::collections::BTreeMap<String, u32> {
+    let mut newest = std::collections::BTreeMap::<String, attitudes::Attitude>::new();
+    for record in records
+        .into_iter()
+        .filter(|record| record.kind == model::OVERRIDE)
+    {
+        if newest
+            .get(&record.subject)
+            .is_none_or(|old| record.seq > old.seq)
+        {
+            newest.insert(record.subject.clone(), record);
+        }
+    }
+    newest
+        .into_iter()
+        .filter_map(|(entry, record)| {
+            let milli = model::decode(&record.value).ok()?["milli"].as_u64()?;
+            Some((entry, u32::try_from(milli).ok()?))
+        })
+        .collect()
+}
+
 /// The C1 kinds a scale's scores read: frame (roles, muted), dimensions, inclusions, ratings, overrides.
 const PRINT_KINDS: [&str; 5] = [
     model::FRAME,
@@ -1597,6 +1619,35 @@ mod tests {
         foreign.id = "a3".into();
         foreign.kind = "local/other#note".into();
         assert_eq!(base, space_print(&[one, foreign]));
+    }
+
+    #[test]
+    fn s351_ac1_newest_override_by_seq_wins_and_a_cleared_one_gives_none() {
+        let override_of = |subject: &str, seq: u64, value: &[u8]| {
+            let mut record = attitude("agent:local/rating", "opinion", "stated", value);
+            record.kind = model::OVERRIDE.into();
+            record.subject = subject.into();
+            record.seq = seq;
+            record
+        };
+        let mut score = override_of("entry-c", 9, br#"{"milli":7000}"#);
+        score.kind = model::SCORE.into();
+        let records = vec![
+            override_of("entry-a", 5, br#"{"milli":8500}"#),
+            override_of("entry-a", 2, br#"{"milli":1000}"#),
+            override_of("entry-b", 3, br#"{"milli":4000}"#),
+            override_of("entry-b", 4, br#"{"milli":null}"#),
+            score,
+        ];
+        let newest = newest_overrides(records.clone());
+        // F-SCO-5: the newest override by seq, not the last in C1's order; a cleared one shows none.
+        assert_eq!(newest.get("entry-a"), Some(&8500));
+        assert_eq!(newest.get("entry-b"), None);
+        assert_eq!(newest.get("entry-c"), None);
+        assert_eq!(
+            newest_overrides(records.into_iter().rev().collect()),
+            newest
+        );
     }
 
     #[test]
