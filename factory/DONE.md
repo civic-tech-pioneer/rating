@@ -100,3 +100,15 @@ Sketched 2026-12-04 04:50 UTC by Deputy Rock. Builder Codex (rule 3: S331 is Cla
 - `deputy compares` the scale list at 375 and 1280, light and dark, against the S324 shots.
 
 Done 2026-12-04 (PR #55, 94eb940c): every design/FUNCTIONAL id a test checks is named in that test (37 built, 0 claimed; F-AGT-4, F-AGT-5 have no behaviour yet); a demo scale reads '· Demo' in 'Your scales'. Builder Codex, reviewer Claude, 1 round (0/4) + deputy compare. ~0.6 h in flight. Polish -> #56.
+
+### S335 rating upkeep: pins check what their requirement says; a refused demo leaves no scale behind
+Sketched 2026-12-04 ~05:50 UTC by Deputy Paper. Upkeep lane (no story; exempt from the size rule). Builder Codex (rule 3: S333 codex, S334 claude), reviewer Claude. Issues: #56 (all items), #7 (P2.10 only). spec-check: not run (upkeep; each item names its own spec line).
+1. #56 note: in a space that already holds a personal scale, a refused demo ("live attitudes") leaves no "Rate twelve ideas · Demo" scale in the list (red test first). Core.
+2. #56 P1.2, P1.4: F-PAG-4 is pinned to author, voice, basis, state and provenance, not only "draft · 5"; each older pin that checks only part of its requirement's words checks all of them, or the PR body names the words with no behaviour behind them. Core.
+3. #56 P1.1, P1.3: the demo test's `.every(...)` fails on an empty list; F-PAG-7's pin comment sits beside its assertion (board_S291.test.tsx), not in App.tsx source. Polish.
+4. #56 note: TECHNICAL 6 records the one read-only run-demo read per non-empty list refresh under the event budget. #7 P2.10: the page wording of the review (rating#3 issuecomment-7325836197). Polish. Fixes #56; Refs #7 (P2.9 stays open: it waits on the human, allow-kind).
+- Touches: ui-src/ (App.tsx, tests), ui/ (rebuilt), logic/ demo path and its tests, design/TECHNICAL.md 6. Interfaces: none change (wit/ untouched).
+- Leaves out: #7 P2.9 (allow-kind vs the non-goal: Waiting on the human); F-AGT-4, F-AGT-5 (no behaviour yet: a later main-line slice).
+- `deputy compares`: the scale list after a refused demo at 375 and 1280 against the canvas https://claude.ai/artifact/C4BjPjTToba2GCiY6XLvBm.
+
+Done 2026-12-04 (PR #58, bc065ec4): a refused demo leaves the space's own scales as they were and names the space; a pending draft and a decline read plainly in the panel. Builder Codex, reviewer Claude; 2 rounds (r1 2/6, r2 0/1). Deputy compare replaced by user-sim at 375/1280 (only the alert and draft label changed). Polish P2.1 (inspection rows at 375) -> upkeep issue. ~1.5 h in flight.
