@@ -80,9 +80,12 @@ test('ac4_the_inside_view_opens_from_the_row_with_live_numbers', async () => {
   (rowOf(root, 'A').querySelector('.parts button') as HTMLButtonElement).click();
   const view = () => root.querySelector('.kit-inside')?.textContent ?? '';
   await vi.waitFor(() => expect(view()).toContain('rating.cells@1 · importance: 3 ratings, mean 6.00, spread 1.20'));
-  expect(view()).toContain('value 4.00 ← importance, urgency');
-  expect(view()).toContain('cost 2.00 ← effort');
-  expect(view()).toContain('rating.scores@1 · score 2.00 · #1 ← value, cost');
+  expect(root.querySelector('.kit-node[data-node="value"] .kit-node-reads')?.textContent).toBe('reads importance, urgency');
+  expect(root.querySelector('.kit-node[data-node="cost"] .kit-node-reads')?.textContent).toBe('reads effort');
+  expect(root.querySelector('.kit-node[data-node="score"] .kit-node-reads')?.textContent).toBe('reads value 4.00, cost 2.00');
+  expect(view()).toContain('value 4.00');
+  expect(view()).toContain('cost 2.00');
+  expect(view()).toContain('rating.scores@1 · score 2.00 · #1');
   next();
   await vi.waitFor(() => expect(view()).toContain('score 2.00 · #2'));
 });

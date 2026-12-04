@@ -69,8 +69,12 @@ def main():
         rows = ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})
         assert [row['id'] for row in rows] == [scale], rows
         assert rows[0]['entries'] == 12 and rows[0]['ratings'] == 36, rows
+        assert rows[0]['demo'] is True, rows  # #38: the finished demo exposes its persisted mark
+        ok(preview, 'rating', 'api.set-frame', {'scale': scale,
+            'frame': ok(preview, 'rating', 'api.get', {'scale': scale})['frame']})
+        assert ok(preview, 'rating', 'api.scales', {'space': space, 'archived': False})[0]['demo'] is True  # #38: editing the frame preserves the mark
         view = ok(preview, 'rating', 'api.get', {'scale': scale})
-        assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)
+        assert sorted(entry['title'] for entry in view['entries']) == sorted(IDEAS)  # F-SCL-7: demo creates own titled entries
         assert sorted(dim['name'] for dim in view['dimensions']) == ['effort', 'importance', 'urgency']
         assert sorted(role['name'] for role in view['roles']) == sorted(ROLES)
         voices = set()

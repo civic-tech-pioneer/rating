@@ -668,6 +668,7 @@ impl api::Guest for Mod {
                 entries: entries.len() as u32,
                 ratings: cells.iter().map(|cell| cell.count).sum(),
                 splits: cells.iter().filter(|cell| cell.split).count() as u32,
+                demo: value["demo"].as_bool().unwrap_or(false),
             });
         }
         rows.sort_by(|a, b| a.id.cmp(&b.id));
@@ -759,6 +760,9 @@ impl api::Guest for Mod {
         let mut next = model::frame_value(&frame, &model::text(&value, "creator")?);
         next["roles"] = value["roles"].clone();
         next["external_kinds"] = value["external_kinds"].clone();
+        if value["demo"] == true {
+            next["demo"] = json!(true);
+        }
         model::write(&subject.space, &scale, model::FRAME, &next)?;
         changed(&scale);
         Ok(())
@@ -1562,7 +1566,7 @@ mod tests {
     }
 
     #[test]
-    fn divergence_reads_basis_lens_and_holds_at_two() {
+    fn f_sco_6_divergence_reads_basis_lens_and_holds_at_two() {
         let mut opinion = attitude("self", "opinion", "stated", b"3000");
         opinion.id = "opinion".into();
         let mut assessment = attitude("self", "assessment", "stated", b"9000");
@@ -1612,7 +1616,7 @@ mod tests {
             )[0]
             .divergence
         };
-        assert!(row(api::BasisFilter::Opinions));
+        assert!(row(api::BasisFilter::Opinions)); // F-SCO-6: the basis lens changes divergence
         assert!(!row(api::BasisFilter::Both));
         assert!(!row(api::BasisFilter::Assessments));
     }
@@ -1718,7 +1722,7 @@ mod tests {
     }
 
     #[test]
-    fn score_rows_order_scored_before_unscored_then_by_score_count_subject() {
+    fn f_sco_1_score_rows_order_scored_before_unscored_then_by_score_count_subject() {
         use std::cmp::Ordering::{Greater, Less};
         let counts = std::collections::BTreeMap::from([("a".into(), 1), ("b".into(), 5)]);
         let hidden = std::collections::BTreeMap::new();
@@ -1753,7 +1757,7 @@ mod tests {
             ),
             Greater
         );
-        // Equal scores: more ratings first, then the subject name.
+        // F-SCO-1: equal scores place more ratings first, then the subject name.
         assert_eq!(
             cmp(
                 &score_row("a", Some(1.0), None),

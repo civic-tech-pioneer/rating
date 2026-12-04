@@ -15,7 +15,7 @@ const view = { id: 's', space: 'default', creator: 'page', frame, dimensions: di
 
 test('regress_S283_fuel_text', async () => {
   window.watane = { on: () => undefined, call: async (name: string) => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 36, splits: 0 }] };
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 36, splits: 0, demo: true }] };
     if (name === 'api.get') return { ok: view };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     // watane.js rejects a call the host stopped (WataneError code 'limit', limit 'fuel').

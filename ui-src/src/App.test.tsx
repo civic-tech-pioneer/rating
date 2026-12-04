@@ -28,7 +28,7 @@ test('F-SCL-1_F-SCL-5_ac1_scale_creation_passes_eisenhower_frame_and_opens_scale
   button?.click();
   await vi.waitFor(() => expect(calls.some(item => item.name === 'api.open-scale')).toBe(true));
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'), { timeout: 2000 });
-  expect(calls.find(item => item.name === 'api.open-scale')?.args).toMatchObject({ space: 'default', frame: { preset: 'eisenhower' }, dimensions: [] });
+  expect(calls.find(item => item.name === 'api.open-scale')?.args).toMatchObject({ space: 'default', frame: { preset: 'eisenhower' }, dimensions: [] }); // F-SCL-5: preset opens the scale
 });
 
 test('F-PAG-9_r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
@@ -108,7 +108,7 @@ test('F-SCO-3_F-SCO-4_F-SCO-5_F-PAG-6_F-PAG-8_r1_score_rows_show_place_override_
   expect(rows[1]?.querySelectorAll('[data-voice]').length).toBe(3);
   (rows[1]?.querySelector('.cell button') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
-  expect(root.textContent).toContain('Upper camp:');
+  expect(root.textContent).toContain('Upper camp:'); // F-PAG-6: the split opens to both camps
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
   expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-4: inspected ratings identify their author and voice
   expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');

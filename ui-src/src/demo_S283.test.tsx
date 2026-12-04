@@ -75,6 +75,44 @@ test('ac1_demo_runs_in_the_demo_space_the_person_names', async () => {
   expect(calls.find(item => item.name === 'api.run-demo')?.args.space).toBe('my-demo');
 });
 
+test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
+  vi.stubGlobal('fetch', cassetteFetch());
+  const { root, calls } = await mount(name => {
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0, demo: false }] };
+    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
+    if (name === 'api.get') return { ok: view };
+    return undefined;
+  });
+  await clickDemo(root);
+  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.run-demo')).toBe(true)); // #38: an unmarked user scale is never recognized as the demo
+  expect(root.textContent).not.toContain('The demo already ran');
+});
+
+test('ac1_marked_finished_demo_is_recognized', async () => {
+  const { root, calls } = await mount(name => {
+    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 36, splits: 0, demo: true }] };
+    if (name === 'api.get') return { ok: view };
+    return undefined;
+  });
+  await clickDemo(root);
+  await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran')); // #38: the persisted mark identifies a completed demo
+  expect(calls.some(item => item.name === 'api.run-demo')).toBe(false);
+});
+
+test('ac2_live_space_handoff_does_not_reuse_same_title_user_scale', async () => {
+  vi.stubGlobal('fetch', cassetteFetch());
+  const { root, calls } = await mount(name => {
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0, demo: false }] };
+    if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
+    if (name === 'api.open-scale') return { ok: 'handoff' };
+    if (name === 'api.get') return { err: 'stop_after_open' };
+    return undefined;
+  });
+  await clickDemo(root);
+  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.open-scale')).toBe(true)); // #38: the handoff does not turn a user scale into a demo
+  expect(calls.some(item => item.name === 'api.get' && item.args.scale === 'personal')).toBe(false);
+});
+
 test('ac2_live_space_says_why_and_offers_the_attitudes_page_path', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   let prepared = 0;
@@ -122,7 +160,7 @@ test('p25_counts_are_singular_and_approval_advice_only_where_it_applies', async 
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe('Give it a title first.'));
 });
 
-test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async () => {
+test('F-RAT-1_p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async () => {
   const scaleFrame = { ...frame, title: 'What next' };
   const rates: number[] = [];
   const { root } = await mount((name, args) => {
@@ -146,7 +184,7 @@ test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async (
   expect(document.activeElement).toBe(slider());
 });
 
-test('p24_quadrant_plot_names_its_axes', async () => {
+test('F-PAG-8_p24_quadrant_plot_names_its_axes', async () => {
   const { root } = await mount(name => {
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's' } };
