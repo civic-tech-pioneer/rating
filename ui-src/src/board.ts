@@ -1,4 +1,4 @@
-/** The score board's reading of a row: parts and shares, moves and changes (F-SCO-2, F-PAG-7; design/TECHNICAL.md sections 3 and 6). */
+/** The score board's reading of a row: parts and shares, moves and changes (F-SCO-2; design/TECHNICAL.md sections 3 and 6). */
 export type Part = { dimension: string; count: number; mean: number | null; spread: number; part: number | null };
 export type Dim = { id: string; name: string; direction: 'value' | 'factor' | 'cost'; dropped: boolean };
 export type ScoreLike = { subject: string; score: number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: Part[] };
