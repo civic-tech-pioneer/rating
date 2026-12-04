@@ -66,7 +66,7 @@ def main():
             window.get_by_role('button', name='Show scores').click()
             window.get_by_text('Value').first.wait_for()
             demo_space = 'rating-demo'
-            demo_button = window.get_by_role('button', name='Rate twelve ideas · demo')
+            demo_button = window.get_by_role('button', name='Rate twelve ideas · demo', exact=True)
             demo_button.click()
             window.get_by_role('alert').filter(has_text='approve rating’s kinds').wait_for()
             grant = next(row for row in ok(preview, 'attitudes', 'owner.access', {'space': demo_space})
@@ -141,15 +141,17 @@ def main():
                     'identity': 'local/rating', 'name': name, 'enabled': True})
             window.get_by_role('button', name='All scales').click()
             window.get_by_label('Demo space').fill(SPACE)
+            before = ok(preview, 'rating', 'api.scales', {'space': SPACE, 'archived': False})
             demo_button.click()
-            window.get_by_text('Recorded demo handoff').wait_for(timeout=60000)
+            window.get_by_role('alert').filter(has_text='already holds live attitudes').wait_for(timeout=60000)
             alert = window.get_by_role('alert').text_content()
-            assert 'already holds live attitudes' in alert and 'live_attitudes_present' not in alert, alert
-            handoff = window.locator('section').filter(has_text='Recorded demo handoff').first
-            assert handoff.locator('a[download]').count() == 36
+            assert 'Choose an empty demo space' in alert and 'live_attitudes_present' not in alert, alert
+            assert window.get_by_text('Recorded demo handoff').count() == 0
+            after = ok(preview, 'rating', 'api.scales', {'space': SPACE, 'archived': False})
+            assert after == before and len(after) == 1, (before, after)  # #56 F-PAG-1: refusal adds no demo scale
             assert not errors, errors
             browser.close()
-        print('page_flow: page rating, one-click demo with readable refusals, handoff in a live space')
+        print('page_flow: page rating, one-click demo and unchanged personal scale on refusal')
 
 
 if __name__ == '__main__':
