@@ -91,6 +91,7 @@ test('ac1_refused_demo_leaves_a_personal_scale_as_the_only_scale', async () => {
   expect(root.textContent).not.toContain('Rate twelve ideas · Demo');
   const alert = root.querySelector('[role="alert"]')?.textContent ?? '';
   expect(alert).toContain('Choose an empty demo space');
+  expect(alert).toContain('the scales in “rating-demo” have not changed');
   expect(alert).not.toMatch(/cassettes|attitudes page|replay/);
 });
 

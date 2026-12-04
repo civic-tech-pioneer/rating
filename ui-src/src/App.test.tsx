@@ -321,7 +321,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   expect(records).toEqual(expect.arrayContaining([
     expect.stringContaining('selfAgent voice · agent:local/rating/rater-one/mock-rater-a · opinion · stated · 8session:mock-1'),
     expect.stringContaining('selfAgent voice · agent:local/rating/rater-two/mock-rater-b · opinion · stated · declinedsession:mock-2'),
-    expect.stringContaining('Your draft, pending confirmation · selfAgent voice · agent:local/rating · opinion · draft · 5rating page'),
+    expect.stringContaining('Your draft, pending confirmationselfAgent voice · agent:local/rating · opinion · draft · 5rating page'),
   ])); // F-PAG-4: current stated and pending draft show author, voice, basis, state and provenance
   (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores') as HTMLButtonElement).click();
   includeOwnDraft = false;

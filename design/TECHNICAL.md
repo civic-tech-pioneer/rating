@@ -296,7 +296,7 @@ approving rating's kinds for the space (`not_granted`) and enabling
 (`role_disabled`; `run-demo` declares them first, so they are listed). The
 page turns each C1 refusal into a sentence that says what to do and links
 the attitudes page only when the step is there. In a space that holds a
-live attitude but no scale, the page says why the replay cannot run, prepares the 36
+live attitude but no scale other than its demo scale, the page says why the replay cannot run, prepares the 36
 role items, and lists them with their cassettes: the attitudes-page path,
 where the owner marks the space as a demo and replays them (C1
 `owner.demo-space`, `owner.replay`). If the space already lists a personal
