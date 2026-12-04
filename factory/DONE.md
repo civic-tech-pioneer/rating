@@ -112,3 +112,14 @@ Sketched 2026-12-04 ~05:50 UTC by Deputy Paper. Upkeep lane (no story; exempt fr
 - `deputy compares`: the scale list after a refused demo at 375 and 1280 against the canvas https://claude.ai/artifact/C4BjPjTToba2GCiY6XLvBm.
 
 Done 2026-12-04 (PR #58, bc065ec4): a refused demo leaves the space's own scales as they were and names the space; a pending draft and a decline read plainly in the panel. Builder Codex, reviewer Claude; 2 rounds (r1 2/6, r2 0/1). Deputy compare replaced by user-sim at 375/1280 (only the alert and draft label changed). Polish P2.1 (inspection rows at 375) -> upkeep issue. ~1.5 h in flight.
+
+### S342 rating upkeep: inspection rows at 375 and the S2 wording leftovers (#59, #7)
+Sketched 2026-12-04 10:00 UTC by Deputy Rock. Builder Claude (rule 3), reviewer Codex. Upkeep lane: exempt from the size rule.
+1. At 375 px each inspection row puts basis, state, value and provenance on their own line under the author block, and two consecutive drafts have a visible gap between them (#59; *polish*).
+2. The page wording items of #7 P2.10 read as that review asks (*polish*).
+3. The documentation items of #7 P2.9 that need no ruling: TECHNICAL agrees with the code on attitudes-agg versus math.rs and on the taker worklist details (*polish*).
+- Leaves out: #7's allow-kind question (reading other capabilities' kinds vs the non-goal "rating reads only its own kinds"): it waits on the human (Waiting on the human). The PR says 'Refs #7' and lists it as left; 'Fixes #59'.
+- Touches: ui-src/ (page, tests), ui/ (rebuilt), design/TECHNICAL.md (P2.9 lines only). No logic or WIT change; every record other mods import stays as on main.
+- `deputy compares` the inspection rows at 375 and 1280, light and dark, against main (S335 shots).
+
+Done 2026-12-04 11:08 UTC (rating#62, rebase). Digest: a person reads a cell's ratings on a phone as tidy blocks (author, then basis, state and value, then provenance, rows apart); an open inspection and the scale list update when ratings change; a busy host shows a sentence. Builder Claude, reviewer Codex, 1 round (r1 0/1; user-sim could not preview, deputy compare at 375/1280 light/dark stood in). Fixes #59, Refs #7 (allow-kind waits on the human); polish https://github.com/civic-tech-pioneer/rating/issues/63. About 1 h in flight.
