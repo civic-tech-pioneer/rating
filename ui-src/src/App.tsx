@@ -23,10 +23,6 @@ const call = async <T,>(name: string, args: unknown): Promise<T> => {
   if ('err' in result) throw new Error(result.err);
   return result.ok as T;
 };
-/** The page remembers a handoff as soon as it opens it; C1's internal frame mark is authoritative on later visits. */
-const demoKey = (space: string) => `rating-demo-scale:${space}`;
-const localDemo = (space: string) => { try { return window.localStorage.getItem(demoKey(space)); } catch { return null; } };
-const rememberDemo = (space: string, id: string) => { try { window.localStorage.setItem(demoKey(space), id); } catch { /* C1's frame still carries the mark. */ } };
 const defaultFrame = (title: string): Frame => ({ title, purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] });
 const lensArg = (lens: KitLens) => ({ population: lens.voices, basis: lens.basis === 'opinion' ? 'opinions' : lens.basis === 'assessment' ? 'assessments' : 'both' });
 const number = (value: number | null) => value === null ? '—' : value.toFixed(2);
@@ -311,7 +307,7 @@ export default function App() {
     try {
       const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
       const marked = found.length ? await call<DemoRun>('run-demo', { space: target, answers: [] }).then(run => run.scale).catch(() => null) : null;
-      const known = found.find(row => row.id === marked) ?? found.find(row => row.id === localDemo(target));
+      const known = found.find(row => row.id === marked);
       // Finished only with every recorded rating in: a half-replayed handoff still needs its list.
       const existing = known && known.ratings >= demoIdeas.length * demoRoles.length ? known : null;
       if (existing) { setSpace(target); await refresh(existing.id); setDemoNote(`The demo already ran in “${target}”.`); return; }
@@ -334,7 +330,6 @@ export default function App() {
         }
         if (step.done < step.total) throw new Error('demo_unfinished');
         const id = step.scale;
-        rememberDemo(target, id);
         setSpace(target); await refresh(id);
         setDemoNote(`Demo ready in “${target}”: ${plural(answers.length, 'recorded role rating')}.`);
       } catch (reason) {
@@ -362,7 +357,6 @@ export default function App() {
     const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
     const id = found.find(row => row.id === known)?.id
       ?? await call<string>('open-scale', { space: target, frame: { ...defaultFrame('Rate twelve ideas'), preset: 'rating-demo-handoff' }, dimensions: [] });
-    rememberDemo(target, id);
     let view = await call<Scale>('get', { scale: id });
     let effort = view.dimensions.find(dim => dim.name === 'effort')?.id;
     if (!effort) effort = await call<string>('set-dim', { scale: id, dimension: { id: '', name: 'effort', description: 'Work needed', low: 'tiny', high: 'huge', direction: 'cost', weight: 1000, dropped: false } });

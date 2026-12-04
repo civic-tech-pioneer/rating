@@ -17,7 +17,7 @@ def main():
             'writes': grant['declared-writes']})
         scale = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
             'frame': frame, 'dimensions': []})
-        assert ok(preview, 'rating-consumer', 'api.count-scales', {'space': SPACE}) == 1
+        assert ok(preview, 'rating-consumer', 'api.count-scales', {'space': SPACE}) == 1  # F-API-2: a granted peer mod can call C2
         assert page(preview, 'rating-consumer', 'api.try-state', {}) == {'err': 'caller_requires_draft'}
         assert page(preview, 'rating-consumer', 'api.try-prepare', {'scale': scale}) == {'err': 'creator_only'}
         assert page(preview, 'rating-consumer', 'api.try-run-role', {'scale': scale}) == {'err': 'creator_only'}
@@ -45,7 +45,7 @@ def main():
         stated = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': dim})
         assert any(row['source'] == f"agent-assisted:{drafts[0]['id']}" and row['voice'] == 'self'
-                   for row in stated), stated  # F-RAT-7: a confirmed outside value points back to its sourced draft
+                   for row in stated), stated  # F-AGT-3 F-RAT-7: the confirmed agent draft retains its source
         assert page(preview, 'rating-consumer', 'api.received', {}) >= 1
         print('consumer_flow: C2 call and scores-changed subscription')
 

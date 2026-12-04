@@ -706,7 +706,6 @@ impl api::Guest for Mod {
         let mut stored_frame = model::frame_value(&frame, &creator);
         if handoff {
             stored_frame["demo"] = json!(true);
-            stored_frame["demo_handoff"] = json!(true);
         }
         model::write(&space, &id, model::FRAME, &stored_frame)?;
         track_scale(&id)?;
@@ -765,9 +764,6 @@ impl api::Guest for Mod {
         next["external_kinds"] = value["external_kinds"].clone();
         if value["demo"] == true {
             next["demo"] = json!(true);
-        }
-        if value["demo_handoff"] == true {
-            next["demo_handoff"] = json!(true);
         }
         model::write(&subject.space, &scale, model::FRAME, &next)?;
         changed(&scale);

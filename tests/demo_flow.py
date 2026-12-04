@@ -113,7 +113,7 @@ def main():
             'frame': {**frame, 'title': 'Rate twelve ideas', 'preset': 'rating-demo-handoff'},
             'dimensions': []})
         assert ok(preview, 'rating', 'api.run-demo', {'space': live, 'answers': []})['scale'] == handoff  # #38: the internal handoff mark survives a new page visit
-        assert ok(preview, 'rating', 'api.get', {'scale': handoff})['frame']['preset'] == 'eisenhower'  # F-SCL-5: the private handoff preset is stored as ordinary Eisenhower
+        assert ok(preview, 'rating', 'api.get', {'scale': handoff})['frame']['preset'] == 'eisenhower'  # #38: the private handoff preset is stored as ordinary Eisenhower
         # AC: a malformed request writes nothing.
         assert page(preview, 'rating', 'api.run-demo', {'space': 'rating-demo-bad',
             'answers': [{'idea': 'Moon base', 'role': ROLES[0], 'value': [53]}]}) == \
