@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S324 rating upkeep: requirement pins, a demo the page can tell from a user scale (upkeep lane)
+Sketched 2026-12-04 00:10 UTC by Deputy Scissors. Upkeep slice (exempt from the size rule). Builder Codex, reviewer Claude. Issues: #49 (core), #38.
+1. #49: a test names each id of design/FUNCTIONAL that it checks, beside the assertion that checks it; each id with no behaviour behind it is listed in the PR body, not built. Fixes #49.
+2. #38: the page tells the finished demo apart from a person's own scale by a mark it can read, not by title: a user scale titled "Rate twelve ideas" is shown as the person's scale. Fixes #38.
+- Touches: tests across the repo, the page (ui-src/, ui/ rebuilt) and the demo seed. Interfaces: if the demo mark is stored, it is a new optional field that older data reads without it; say so in TECHNICAL.
+- Leaves out: #7 (its allow-kind part waits on the human's answer), #36 (needs a spec rule).
+- `deputy compares` the scale list with the demo and a user scale of the same title.
+
 ## Done
 
 ## Deputy decisions
