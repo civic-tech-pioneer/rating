@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: 094de11b092e91ea7da1c35b288771cf89614795 # attitudes main with the shared kit used by rating; run-demo and the handoff stay within fuel
+          ref: 859872e229f59ac39bbb1d41f17c468ce25cdbd0 # attitudes main: its WIT equals rating's copy (owner.retract, S329-1); shared kit; run-demo and the handoff stay within fuel
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
