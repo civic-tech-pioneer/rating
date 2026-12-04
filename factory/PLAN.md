@@ -6,14 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S332 rating upkeep: every requirement id pinned to the test that checks it; demo scales marked in the list
-Sketched 2026-12-04 04:50 UTC by Deputy Rock. Builder Codex (rule 3: S331 is Claude), reviewer Claude. Issues: #49 (core), #53 (polish). Upkeep lane.
-1. #49: each id in design/FUNCTIONAL.md that a test checks is named in that test (`// F-XXX-n` beside the assertion); each id with no behaviour behind it is listed in the PR body for the deputy to sketch. `.claude/factory/spec-trace.sh --open` shows no `claimed` id. Fixes #49.
-2. #53 P2.5: 'Your scales' marks a demo scale with the demo mark S324 stores, so two 'Rate twelve ideas' entries are told apart. Fixes #53 with P2.1 to P2.3 (wrong pins, the PR-body left-out list, the handoff test).
-- Touches: tests/, logic/ tests, ui-src/ (scale list, tests), ui/ (rebuilt). Interfaces: C2 `rating.wit` unchanged (the S324 F1.2 decision stands: the demo mark is internal).
-- `deputy compares` the scale list at 375 and 1280, light and dark, against the S324 shots.
-
-
 ## Done
 
 ## Deputy decisions
