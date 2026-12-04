@@ -20,8 +20,7 @@ test('regress_S324_handoff_reuse', async () => {
   const opened: string[] = [];
   let prepared = 0;
   window.watane = { on: () => undefined, call: async (name: string, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 0, ratings: 0, splits: 0 },
-      ...opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 }))] };
+    if (name === 'api.scales') return { ok: opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 })) };
     if (name === 'api.run-demo') return args.answers.length ? { err: 'live_attitudes_present' }
       : opened.length ? { ok: { scale: opened[0], done: 0, total: 0 } } : { err: 'demo_answers_missing' };
     if (name === 'api.open-scale') { opened.push(`handoff-${opened.length}`); return { ok: opened[opened.length - 1] }; }
@@ -41,5 +40,5 @@ test('regress_S324_handoff_reuse', async () => {
     await vi.waitFor(() => expect(root.textContent).toContain('Recorded demo handoff'));
     await vi.waitFor(() => expect(demo()?.disabled).toBe(false));
   }
-  expect(opened).toHaveLength(1); // one handoff scale per space, not one per click; the person's scale untouched
+  expect(opened).toHaveLength(1); // one handoff scale per empty-scale live space, not one per click
 });
