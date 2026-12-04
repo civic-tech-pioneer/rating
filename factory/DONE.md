@@ -91,3 +91,12 @@ Sketched 2026-12-04 00:10 UTC by Deputy Scissors. Upkeep slice (exempt from the 
 - `deputy compares` the scale list with the demo and a user scale of the same title.
 
 Done 2026-12-04 (PR #52, 7e2c3277): the page tells the recorded demo from a person's own scale of the same title by a stored mark, and a live-space handoff reuses one scale across clicks, reloads and new contexts; requirement pins added (#49 stays open for three wrong pins). Builder Codex, reviewer Claude, 2 rounds (3/5, 0/5) + one kit re-sync before r1. Issues found: #53. About 2.5 h in flight.
+
+### S332 rating upkeep: every requirement id pinned to the test that checks it; demo scales marked in the list
+Sketched 2026-12-04 04:50 UTC by Deputy Rock. Builder Codex (rule 3: S331 is Claude), reviewer Claude. Issues: #49 (core), #53 (polish). Upkeep lane.
+1. #49: each id in design/FUNCTIONAL.md that a test checks is named in that test (`// F-XXX-n` beside the assertion); each id with no behaviour behind it is listed in the PR body for the deputy to sketch. `.claude/factory/spec-trace.sh --open` shows no `claimed` id. Fixes #49.
+2. #53 P2.5: 'Your scales' marks a demo scale with the demo mark S324 stores, so two 'Rate twelve ideas' entries are told apart. Fixes #53 with P2.1 to P2.3 (wrong pins, the PR-body left-out list, the handoff test).
+- Touches: tests/, logic/ tests, ui-src/ (scale list, tests), ui/ (rebuilt). Interfaces: C2 `rating.wit` unchanged (the S324 F1.2 decision stands: the demo mark is internal).
+- `deputy compares` the scale list at 375 and 1280, light and dark, against the S324 shots.
+
+Done 2026-12-04 (PR #55, 94eb940c): every design/FUNCTIONAL id a test checks is named in that test (37 built, 0 claimed; F-AGT-4, F-AGT-5 have no behaviour yet); a demo scale reads '· Demo' in 'Your scales'. Builder Codex, reviewer Claude, 1 round (0/4) + deputy compare. ~0.6 h in flight. Polish -> #56.
