@@ -135,3 +135,13 @@ Outcomes are each item's check:
 - `deputy compares` the inspection at 375 and 1280 against main.
 
 Done 2026-12-04 12:20 UTC (rating#65, rebase, a8cabd70). Digest: the inspection tells a person in plain words that superseded and retracted ratings are not shown yet (no issue number); TECHNICAL states the real worklist and place tie order; rating's attitudes WIT copies are level with attitudes main (owner.retract). Builder Claude, reviewer Codex, 1 round (r1 0/0). Deputy compare: one sentence in the same paragraph, read from the diff. Closes #63, Refs #7 (allow-kind waits on the human). About 1 h in flight.
+
+### S351 rating upkeep: scores holds on a 300-item board (upkeep lane)
+Sketched 2026-12-04 13:25 UTC by Deputy Rock. Builder Claude (rule 3: S349 Codex, S350 Codex), reviewer Codex. Upkeep lane; exempt from the size rule; it unblocks triage#70 (a 300-item triage board fails today).
+Outcomes are each item's check:
+1. #66 (core): rating's `scores` answers on a scale of 300 entries within the host's fuel, reading the overrides once per call and picking the newest by `seq`; triage's `tests/regress_S345_large_board.py 300` passes against this rating checkout (`RATING_MOD_DIR`), and a rating-side test pins it. Fixes #66.
+- Touches: `logic/src/` (scores only) and its tests. No interface change; every record other mods import stays as on main.
+- Constraints: the patch in #66 is a starting point, not a design; no other read path is changed unless the same per-entry read shows up in it at 300 entries (say which in the PR).
+- No page change: no deputy compare.
+
+Done 2026-12-04 13:15 UTC (rating#68, rebase, 63b99c09). Digest: a 300-entry rating scale (and so a 300-item triage board) reads scores within the host's fuel: scores reads the space's overrides once per call. Builder Claude, reviewer Codex, 1 round (r1 0/1, user-sim ACCEPTED on the real 300-entry flow; triage's 300-item regression passed too). Fixes #66; triage#70 closed; polish #69. About 40 min in flight.
