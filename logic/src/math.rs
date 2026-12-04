@@ -158,7 +158,8 @@ mod tests {
     }
 
     #[test]
-    fn ac2_split_uses_sample_spread() {
+    fn f_sco_3_ac2_split_uses_sample_spread() {
+        // F-SCO-3: sample spread sets the split flag
         assert!(cell(&[3000, 7000]).split);
         assert!(cell(&[3000, 5000, 7000]).split);
         assert!(!cell(&[5000, 7000]).split);
@@ -166,7 +167,8 @@ mod tests {
     }
 
     #[test]
-    fn scores_at_one_weighted_values_and_missing_cost() {
+    fn f_sco_4_scores_at_one_weighted_values_and_missing_cost() {
+        // F-SCO-4: missing cost leaves score absent
         let dims = vec![
             DimensionScore {
                 id: "v1".into(),

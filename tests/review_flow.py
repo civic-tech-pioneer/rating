@@ -24,7 +24,7 @@ def main():
                           'weight': 1000, 'dropped': False}})
         view = ok(preview, 'rating', 'api.get', {'scale': scale})
         dims = [d['id'] for d in view['dimensions']]
-        assert effort in dims
+        assert effort in dims  # F-SCL-3: the creator adds a dimension
         first_item = None
         for i in range(12):
             item = ok(preview, 'rating', 'api.create', {'scale': scale,
@@ -39,7 +39,7 @@ def main():
             'title': 'Unrated', 'body': '', 'link': None})
         own = ok(preview, 'rating', 'api.worklist',
             {'scale': scale, 'lens': LENS, 'taker': 'self'})
-        assert {item['subject'] for item in own} == {extra}, own
+        assert {item['subject'] for item in own} == {extra}, own  # F-WRK-2: taker's unrated entry only
         for k in range(4):
             other = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
                 'frame': {**frame, 'title': f'S{k}'}, 'dimensions': []})
@@ -47,7 +47,9 @@ def main():
                 ok(preview, 'rating', 'api.create', {'scale': other,
                     'title': f'X{k}{i}', 'body': '', 'link': None})
         assert len(ok(preview, 'rating', 'api.scales',
-            {'space': SPACE, 'archived': False})) >= 5
+            {'space': SPACE, 'archived': False})) >= 5  # F-PAG-1: the scale list includes created scales
+        assert all(not row['demo'] for row in ok(preview, 'rating', 'api.scales',
+            {'space': SPACE, 'archived': False}))  # #38: ordinary frames, including older ones, have no demo mark
         drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
         ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in drafts]})
@@ -55,7 +57,7 @@ def main():
                          ('api.scores', {'scale': scale, 'lens': LENS}),
                          ('api.cells', {'scale': scale, 'lens': LENS}),
                          ('api.worklist', {'scale': scale, 'lens': LENS, 'taker': None})]:
-            assert 'ok' in page(preview, 'rating', fn, args), fn
+            assert 'ok' in page(preview, 'rating', fn, args), fn  # F-API-1: the public interface reads scales, scores, cells and work
         for population in ['people', 'agents']:
             assert 'ok' in page(preview, 'rating', 'api.scores',
                 {'scale': scale, 'lens': {**LENS, 'population': population}}), population
@@ -70,12 +72,12 @@ def main():
         ok(preview, 'rating', 'api.add', {'scale': scale, 'subjects': [first_item]})
         restored = next(row for row in ok(preview, 'rating', 'api.scores',
             {'scale': scale, 'lens': LENS}) if row['subject'] == first_item)
-        assert abs(restored['score'] - expected) < 1e-10, restored
+        assert abs(restored['score'] - expected) < 1e-10, restored  # F-SCL-6: re-adding the same subject keeps its rating
         ok(preview, 'rating', 'api.override', {'scale': scale, 'subject': first_item,
             'milli': 2500})
         overridden = next(row for row in ok(preview, 'rating', 'api.scores',
             {'scale': scale, 'lens': LENS}) if row['subject'] == first_item)
-        assert overridden['override-value'] == 2500 and overridden['score'] == restored['score']
+        assert overridden['override-value'] == 2500 and overridden['score'] == restored['score']  # F-SCO-5: override is separate from computed score
         ok(preview, 'rating', 'api.rate', {'scale': scale, 'subject': first_item,
             'dimension': effort, 'value': 'declined', 'basis': 'opinion',
             'draft': True, 'source': 'rating page'})
@@ -84,12 +86,12 @@ def main():
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
         declined = next(row for row in ok(preview, 'rating', 'api.scores',
             {'scale': scale, 'lens': LENS}) if row['subject'] == first_item)
-        assert declined['score'] is None and 'cost' in declined['missing'], declined
+        assert declined['score'] is None and 'cost' in declined['missing'], declined  # F-RAT-4 F-SCO-4: decline leaves a missing cost
         frame['title'] = 'Renamed backlog'
         ok(preview, 'rating', 'api.set-frame', {'scale': scale, 'frame': frame})
-        assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['title'] == 'Renamed backlog'
+        assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['title'] == 'Renamed backlog'  # F-SCL-8: creator rename
         ok(preview, 'rating', 'api.archive', {'scale': scale, 'on': True})
-        assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['archived'] is True
+        assert ok(preview, 'rating', 'api.get', {'scale': scale})['frame']['archived'] is True  # F-SCL-8: creator archive
         ok(preview, 'rating', 'api.archive', {'scale': scale, 'on': False})
         golden_frame = {**frame, 'title': 'Golden score', 'preset': None}
         golden_dims = [

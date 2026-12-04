@@ -7,7 +7,7 @@ import App from './App';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
 
-test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
+test('F-SCL-1_F-SCL-5_ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
   const calls: { name: string; args: unknown }[] = [];
   window.watane = {
     on: () => undefined,
@@ -31,7 +31,7 @@ test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
   expect(calls.find(item => item.name === 'api.open-scale')?.args).toMatchObject({ space: 'default', frame: { preset: 'eisenhower' }, dimensions: [] });
 });
 
-test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
+test('F-PAG-9_r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   const calls: { name: string; args: any }[] = [];
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   const releases: (() => void)[] = [];
@@ -75,7 +75,7 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   expect(new Set(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).size).toBe(2);
 });
 
-test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
+test('F-SCO-3_F-SCO-4_F-SCO-5_F-PAG-6_F-PAG-8_r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const entries = ['A', 'B', 'C', 'D'].map((title, index) => ({ id: `e${index === 2 ? 3 : index === 3 ? 2 : index}`, subject: title, title, body: '', link: null, origin: 'page' }));
   window.watane = { on: () => undefined, call: async name => {
@@ -110,12 +110,12 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
   expect(root.textContent).toContain('Upper camp:');
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
-  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2');
+  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-4: inspected ratings identify their author and voice
   expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/);
 });
 
-test('r2_key_and_button_rate_the_visible_cell_once', async () => {
+test('F-RAT-1_F-RAT-5_r2_key_and_button_rate_the_visible_cell_once', async () => {
   const calls: { name: string; args: any }[] = [];
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
@@ -144,7 +144,7 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   assessment.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1));
   expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3']);
-  expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment');
+  expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment'); // F-RAT-5: a person may choose assessment
   const next = root.querySelector('[role="status"]')?.textContent;
   (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
