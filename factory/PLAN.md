@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S351 rating upkeep: scores holds on a 300-item board (upkeep lane)
+Sketched 2026-12-04 13:25 UTC by Deputy Rock. Builder Claude (rule 3: S349 Codex, S350 Codex), reviewer Codex. Upkeep lane; exempt from the size rule; it unblocks triage#70 (a 300-item triage board fails today).
+Outcomes are each item's check:
+1. #66 (core): rating's `scores` answers on a scale of 300 entries within the host's fuel, reading the overrides once per call and picking the newest by `seq`; triage's `tests/regress_S345_large_board.py 300` passes against this rating checkout (`RATING_MOD_DIR`), and a rating-side test pins it. Fixes #66.
+- Touches: `logic/src/` (scores only) and its tests. No interface change; every record other mods import stays as on main.
+- Constraints: the patch in #66 is a starting point, not a design; no other read path is changed unless the same per-entry read shows up in it at 300 entries (say which in the PR).
+- No page change: no deputy compare.
+
 ## Done
 
 ## Deputy decisions
