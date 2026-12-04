@@ -7,8 +7,11 @@ worklist is read-only in S248; it does not take C1 claims.
 
 ## 1. The model
 
-Rating declares subject types and kinds and computes its aggregates with
-`attitudes-agg`. The scale, cell and role-item indexes live in host state; scale facts and
+Rating declares subject types and kinds. Which ratings a lens counts is
+`attitudes-agg`'s rule, from a copy of it (`logic/src/attitudes_agg/`, pinned to an
+attitudes commit and checked by the gate with `copy-agg.py`); the cell statistics and
+the score arithmetic of section 3 are rating's own (`logic/src/math.rs`), since
+attitudes-agg has no engine for them yet (N2). The scale, cell and role-item indexes live in host state; scale facts and
 ratings live in C1. Contract tests are fixtures. It reads only its own kinds (`../attitudes` F-AGG-4).
 
 ```
@@ -86,12 +89,21 @@ factor g = 0.5 ÷ cost 2 = 1.75. Any change of arithmetic is `@2`.
 ## 4. The worklist
 
 `rating.worklist@1` gives `(cell, need, reason, priority)`: `rate` for a
-cell with n < 2 under the lens (priority 1000/(1+n)), `split` (700) and
-`divergence` (600), reason naming the dim and spread. A taker's view
-(F-WRK-2) keeps their own unrated cells only, entries by own coverage
-ascending, ties ordered by H(taker, cell): deterministic, and no score,
-mean or other author in it. A judge's view keeps only its dims. `done`
-once the taker rated every cell it may rate. Claim-taking is outside S248.
+cell with n < 2 under the lens (priority 1000/(1+n), reason "Fewer than
+two ratings"), `split` (700, reason "Spread <s>" to two decimals) and
+`divergence` (600, reason "People and agents differ by at least 2"). The
+item names its entry and dimension; the reason does not repeat them.
+Items sort by priority, then entry id, then dimension id.
+
+A taker's view (F-WRK-2) keeps the taker's own unrated cells of live
+dimensions only (a pending page draft counts as rated for `self`), each
+`rate` with reason "Your rating is missing" and priority 1000/(1+c),
+where c is the taker's own coverage of that entry: entries the taker
+covered least come first. Ties go by entry id, then dimension id:
+deterministic, and no score, mean or other author in it. An empty list
+means the taker is done. Not built: a hashed H(taker, cell) tie order, a
+judge's view keeping only its dimensions, and an explicit `done` item.
+Claim-taking is outside S248.
 
 ## 5. Roles and agents
 
@@ -339,7 +351,7 @@ budget above, and neither creates a scale nor replays an answer.
 | # | From | Need | Today |
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
-| N2 | attitudes-agg | the contract and recompute engine | proposed |
+| N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
