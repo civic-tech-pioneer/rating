@@ -6,16 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S342 rating upkeep: inspection rows at 375 and the S2 wording leftovers (#59, #7)
-Sketched 2026-12-04 10:00 UTC by Deputy Rock. Builder Claude (rule 3), reviewer Codex. Upkeep lane: exempt from the size rule.
-1. At 375 px each inspection row puts basis, state, value and provenance on their own line under the author block, and two consecutive drafts have a visible gap between them (#59; *polish*).
-2. The page wording items of #7 P2.10 read as that review asks (*polish*).
-3. The documentation items of #7 P2.9 that need no ruling: TECHNICAL agrees with the code on attitudes-agg versus math.rs and on the taker worklist details (*polish*).
-- Leaves out: #7's allow-kind question (reading other capabilities' kinds vs the non-goal "rating reads only its own kinds"): it waits on the human (Waiting on the human). The PR says 'Refs #7' and lists it as left; 'Fixes #59'.
-- Touches: ui-src/ (page, tests), ui/ (rebuilt), design/TECHNICAL.md (P2.9 lines only). No logic or WIT change; every record other mods import stays as on main.
-- `deputy compares` the inspection rows at 375 and 1280, light and dark, against main (S335 shots).
-
-
 ## Done
 
 ## Deputy decisions
