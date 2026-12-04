@@ -6,6 +6,12 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S356 rating upkeep: the 300-entry regression proves its whole workload (#69) (upkeep lane)
+Sketched 2026-12-04 13:58 UTC by Deputy Paper. Builder Claude (rule 3: S354 and S355 Codex), reviewer Codex. Upkeep lane; exempt from the size rule.
+1. #69 (core): `tests/regress_S351_scores_300.py` builds the three dimensions its task asked for, asserts the dimension count, and still passes at 300 entries; a mutant with two dimensions fails it. Fixes #69.
+- Touches: `tests/regress_S351_scores_300.py` only. No behaviour, interface or page change: no deputy compare.
+- Leaves out: #7's allow-kind item, which waits on the human (Waiting on the human).
+
 ## Done
 
 ## Deputy decisions
