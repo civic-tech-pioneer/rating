@@ -226,6 +226,10 @@ confidentiality boundary (rating#18).
 that moved its space's print (Event volume, below); it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
 Scale facts and ratings remain in C1; aggregates are computed per call.
+`scores` reads each C1 kind once per call, never once per entry: a C1
+`current` reads the whole space, so one per entry ran out of fuel near 230
+entries (#66). An entry's override is its newest `rating.override` by `seq`,
+whatever C1's order; `milli` null clears it.
 S248's local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.

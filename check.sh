@@ -35,6 +35,7 @@ if [ -f wit/world.wit ]; then
   step python3 tests/demo_flow.py  # slow: only the real C1 proves 36 replays precede rating's live records.
   step python3 tests/regress_S283_demo_fuel.py  # three demos in one app: run-demo stays within fuel.
   step python3 tests/regress_S283_handoff_fuel.py  # six demos, then the live-space handoff prepares all 36 items.
+  step python3 tests/regress_S351_scores_300.py  # slow: only the real C1 and host fuel show a per-entry read at 300 entries (#66).
   # The built page in a browser: Playwright's own lookup, or $CHROMIUM when set.
   if python3 -c 'import playwright' 2>/dev/null; then
     step python3 tests/page_flow.py  # slow: only a browser shows the page's refusals and handoff links.
