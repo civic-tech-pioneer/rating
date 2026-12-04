@@ -59,6 +59,11 @@ details > summary { cursor: pointer; font-size: 13px; color: var(--kit-muted); p
 details.override label { margin: .3rem 0; }
 .inside-row > td { padding: 0 .6rem; }
 .inside-panel { margin: .25rem 0 1rem; }
+/* The cell's ratings (F-PAG-4, #59): author, then basis, state and value, then provenance, each on its own line; rows stand apart. */
+.inspect-row { margin: .5rem 0; }
+.inspect-row + .inspect-row { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--kit-border); }
+.inspect-facts { display: block; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.inspect-source { display: block; overflow-wrap: anywhere; }
 /* Phone (F-PAG-5): the rating panel sits under the header (App.tsx renders it there), each matrix row is
    a compact card (score, rank, move and shares at a glance; parts and override fold), nothing wider than the screen. */
 @media (max-width: 640px) {
