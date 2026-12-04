@@ -6,6 +6,16 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S348 rating upkeep: #63 and #7 except the allow-kind ruling (upkeep lane)
+Sketched 2026-12-04 11:30 UTC by Deputy Scissors. Builder Claude (rule 3: S346 Codex, S347 Codex), reviewer Codex. Upkeep lane; exempt from the size rule.
+Outcomes are each item's check:
+1. #63: design/TECHNICAL.md says what the worklist tie order really is (subject id); the inspection no longer cites an issue number to a person; whether rating's copy of the attitudes WIT lags attitudes main is answered in the PR, and brought level if it lags.
+2. #7 P2.9: the TECHNICAL claims on attitudes-agg vs math.rs and the taker worklist details match the code (fix the text, or the code where the text is the rule).
+3. #7 P2.10: each page wording item in that review is done, already done on main (say which commit), or listed with why.
+- Left out: the allow-kind question in #7 P2.9 (asked of the human, recommendation (a)); the PR body says `Refs #7` and keeps #7 open for it.
+- Touches: design/TECHNICAL.md, ui-src/ + ui/ (wording), the attitudes WIT copy if it lags. No change to an interface other mods import.
+- `deputy compares` the inspection at 375 and 1280 against main.
+
 ## Done
 
 ## Deputy decisions
