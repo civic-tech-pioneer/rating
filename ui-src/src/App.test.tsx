@@ -292,6 +292,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   let includeOwnDraft = true;
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const agent = { id: 'a:28', author: 'self', voice: 'agent:local/rating/rater-one/mock-rater-a', basis: 'opinion', state: 'stated', value: 8000, source: 'session:mock-1', seq: 28 };
+  const decline = { id: 'a:29', author: 'self', voice: 'agent:local/rating/rater-two/mock-rater-b', basis: 'opinion', state: 'stated', value: null, source: 'session:mock-2', seq: 29 };
   const own = { id: 'a:50', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 5000, source: 'rating page', seq: 50 };
   window.watane = { on: () => undefined, call: async name => {
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 2, ratings: 1, splits: 0 }] };
@@ -301,7 +302,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
                 { id: 'f', subject: 'item2', title: 'Bravo two', body: '', link: null, origin: 'page' }] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 8, spread: 0, split: false, divergence: false, ratings: [agent] }] };
     if (name === 'api.scores') return { ok: [] };
-    if (name === 'api.inspect') return { ok: includeOwnDraft ? [agent, own] : [agent] };
+    if (name === 'api.inspect') return { ok: includeOwnDraft ? [agent, decline, own] : [agent] };
     if (name === 'api.worklist') return { ok: [{ subject: 'item2', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
     return { err: 'unexpected call' };
   } };
@@ -319,6 +320,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   const records = Array.from(root.querySelectorAll('section.panel article')).map(article => article.textContent ?? '');
   expect(records).toEqual(expect.arrayContaining([
     expect.stringContaining('selfAgent voice · agent:local/rating/rater-one/mock-rater-a · opinion · stated · 8session:mock-1'),
+    expect.stringContaining('selfAgent voice · agent:local/rating/rater-two/mock-rater-b · opinion · stated · declinedsession:mock-2'),
     expect.stringContaining('Your draft, pending confirmation · selfAgent voice · agent:local/rating · opinion · draft · 5rating page'),
   ])); // F-PAG-4: current stated and pending draft show author, voice, basis, state and provenance
   (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores') as HTMLButtonElement).click();

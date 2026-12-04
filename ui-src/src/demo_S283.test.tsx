@@ -89,6 +89,23 @@ test('ac1_refused_demo_leaves_a_personal_scale_as_the_only_scale', async () => {
   expect(root.textContent).not.toContain('Recorded demo handoff');
   expect(root.textContent).toContain('12 entries'); // F-PAG-1: the existing personal scale remains listed
   expect(root.textContent).not.toContain('Rate twelve ideas · Demo');
+  const alert = root.querySelector('[role="alert"]')?.textContent ?? '';
+  expect(alert).toContain('Choose an empty demo space');
+  expect(alert).not.toMatch(/cassettes|attitudes page|replay/);
+});
+
+test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
+  vi.stubGlobal('fetch', cassetteFetch());
+  const { root, calls } = await mount(name => {
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0 }] };
+    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
+    if (name === 'api.get') return { ok: view };
+    return undefined;
+  });
+  await clickDemo(root);
+  await vi.waitFor(() => expect(root.textContent).toContain('Demo ready in “rating-demo”')); // #38: title alone does not identify a finished demo
+  expect(calls.some(item => item.name === 'api.run-demo' && item.args.answers.length === 36)).toBe(true);
+  expect(root.textContent).not.toContain('The demo already ran');
 });
 
 test('ac1_marked_finished_demo_is_recognized', async () => {
@@ -100,7 +117,9 @@ test('ac1_marked_finished_demo_is_recognized', async () => {
   });
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran')); // #38: the persisted mark identifies a completed demo
-  expect(calls.filter(item => item.name === 'api.run-demo' && item.args.answers.length === 0).length).toBeGreaterThan(0); // refresh also reads the stored mark for the scale list
+  const reads = calls.filter(item => item.name === 'api.run-demo');
+  expect(reads.length).toBeGreaterThan(0); // the stored mark is read
+  expect(reads.every(item => item.args.answers.length === 0)).toBe(true); // a finished demo is never replayed
 });
 
 test('ac2_live_space_refusal_does_not_create_a_demo_scale', async () => {
