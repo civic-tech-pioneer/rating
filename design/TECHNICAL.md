@@ -169,6 +169,11 @@ from frame facts. A dimension contains name, description, low/high anchors, dire
 people/agents/both and opinions/assessments/both.
 
 `scale-row` has id, frame, entry count, rating count and split count.
+It also has a read-only `demo` boolean, true only when the stored frame has
+`demo: true`. The demo seed writes that mark on its final frame record;
+ordinary and older frames omit it and read as false. The page uses this mark,
+then the 36-rating completion count, to recognize a finished demo regardless
+of its title. A person's scale titled "Rate twelve ideas" remains a person's scale.
 `scale-view` has id, space, creator, frame, dimensions, entries (each with
 id, subject, title, body, link and origin) and roles (name, profile,
 dimension, judge). `rating-history` has id, author, voice, basis, state,

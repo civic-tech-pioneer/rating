@@ -11,7 +11,7 @@ use crate::watane::host::state;
 use crate::{api, model};
 use serde_json::{Value, json};
 
-/// The demo scale's title; the page looks for it.
+/// The demo scale's title, also shown to the person.
 pub const TITLE: &str = "Rate twelve ideas";
 
 /// The twelve seeded ideas, in cassette order (`idea-<n>-…`).
@@ -292,6 +292,7 @@ fn frame_record(progress: &Progress) -> Result<Value, String> {
         muted: Vec::new(),
     };
     let mut value = model::frame_value(&frame, &progress.creator);
+    value["demo"] = json!(true);
     let mut roles = Vec::new();
     for role in &ROLES {
         roles.push(json!({"name":role.name,"profile":role.profile,
@@ -586,6 +587,15 @@ mod tests {
         assert_eq!(all.len(), TOTAL);
         assert_eq!(all.last(), Some(&Op::Frame));
         assert_eq!(all.iter().filter(|op| **op == Op::Frame).count(), 1);
+    }
+
+    #[test]
+    fn ac1_demo_frame_has_persisted_mark() {
+        let progress = Progress {
+            dims: vec!["importance".into(), "urgency".into(), "effort".into()],
+            ..Progress::default()
+        };
+        assert_eq!(frame_record(&progress).unwrap()["demo"], true); // #38: the demo identity is stored independently of its title
     }
 
     #[test]

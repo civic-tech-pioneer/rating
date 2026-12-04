@@ -13,7 +13,7 @@ type Dimension = { id: string; name: string; description: string; low: string; h
 type Entry = { id: string; subject: string; title: string; body: string; link: string | null; origin: string };
 type RoleConfig = { name: string; profile: string; dimension: string; judge: boolean };
 type Scale = { id: string; space: string; creator: string; frame: Frame; dimensions: Dimension[]; entries: Entry[]; roles: RoleConfig[] };
-type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number };
+type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number; demo: boolean };
 type History = { id: string; author: string; voice: string; basis: string; state: string; value: number | null; source: string; seq: number };
 type Cell = { subject: string; dimension: string; count: number; mean: number | null; spread: number; split: boolean; divergence: boolean; ratings: History[] };
 type Score = { subject: string; score: number | null; 'override-value': number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: { dimension: string; count: number; mean: number | null; spread: number; part: number | null }[]; missing: string[]; splits: string[]; divergences: string[]; quadrant: string | null };
@@ -302,7 +302,7 @@ export default function App() {
     try {
       const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
       // Finished only with every recorded rating in: a half-replayed handoff still needs its list.
-      const existing = found.find(row => row.frame.title === 'Rate twelve ideas' && row.ratings >= demoIdeas.length * demoRoles.length);
+      const existing = found.find(row => row.demo === true && row.ratings >= demoIdeas.length * demoRoles.length);
       if (existing) { setSpace(target); await refresh(existing.id); setDemoNote(`The demo already ran in “${target}”.`); return; }
       const answers = await loadDemoAnswers();
       try {
@@ -348,7 +348,7 @@ export default function App() {
   const prepareHandoff = async (target: string) => {
     setSpace(target);
     const found = await call<ScaleRow[]>('scales', { space: target, archived: false }).catch(() => []);
-    const id = found.find(row => row.frame.title === 'Rate twelve ideas')?.id
+    const id = found.find(row => row.demo === true)?.id
       ?? await call<string>('open-scale', { space: target, frame: defaultFrame('Rate twelve ideas'), dimensions: [] });
     let view = await call<Scale>('get', { scale: id });
     let effort = view.dimensions.find(dim => dim.name === 'effort')?.id;

@@ -75,7 +75,7 @@ test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {
 
 test('ac6_the_demo_opens_hidden_like_any_scale', async () => {
   const demoFrame = { ...frame, title: 'Rate twelve ideas' };
-  const root = mount({ scales: [{ id: 'sc', frame: demoFrame, entries: 12, ratings: 36, splits: 4 }] });
+  const root = mount({ scales: [{ id: 'sc', frame: demoFrame, entries: 12, ratings: 36, splits: 4, demo: true }] });
   await vi.waitFor(() => expect(root.textContent).toContain('Rate twelve ideas'));
   const demo = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Rate twelve ideas · demo') as HTMLButtonElement;
   await vi.waitFor(() => expect(demo().disabled).toBe(false));
