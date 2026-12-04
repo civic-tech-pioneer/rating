@@ -175,9 +175,9 @@ private `rating-demo-handoff` preset; `open-scale` stores the same internal
 mark and returns the ordinary Eisenhower preset. Older frames omit the mark.
 The page asks `run-demo(space, [])` for the marked scale ID; that read checks
 C1's space grant and returns `demo_answers_missing` if none exists. It checks
-the ID against `scales` and then the 36-rating completion count. The page also
-remembers the ID locally as soon as it opens a handoff, so a second click
-during preparation reuses it. A person's same-title scale is never marked.
+the ID against `scales` and then the 36-rating completion count. The list
+marks that ID as a demo independently of title. A person's same-title scale
+is never marked.
 `scale-view` has id, space, creator, frame, dimensions, entries (each with
 id, subject, title, body, link and origin) and roles (name, profile,
 dimension, judge). `rating-history` has id, author, voice, basis, state,

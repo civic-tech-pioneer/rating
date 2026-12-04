@@ -137,7 +137,7 @@ def main():
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
         threshold_row = next(row for row in ok(preview, 'rating', 'api.scores',
             {'scale': scale, 'lens': LENS}) if row['subject'] == threshold)
-        assert threshold_row['quadrant'] == 'do', threshold_row
+        assert threshold_row['quadrant'] == 'do', threshold_row  # F-SCL-5: Eisenhower places the entry in its quadrant
         print('review_flow: 12 by 3 ratings remain scoreable')
 
 

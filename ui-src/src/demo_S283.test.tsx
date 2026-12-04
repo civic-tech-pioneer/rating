@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import App, { demoReadable, plural, readable } from './App';
 
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.innerHTML = ''; window.localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { dispose?.(); document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const frame = { title: 'Rate twelve ideas', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
 const dims = ['importance', 'urgency', 'effort'].map(name => ({ id: name, name, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }));
@@ -97,7 +97,7 @@ test('ac1_marked_finished_demo_is_recognized', async () => {
   });
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran')); // #38: the persisted mark identifies a completed demo
-  expect(calls.filter(item => item.name === 'api.run-demo').map(item => item.args.answers)).toEqual([[]]);
+  expect(calls.filter(item => item.name === 'api.run-demo').every(item => item.args.answers.length === 0)).toBe(true); // refresh also reads the stored mark for the scale list
 });
 
 test('ac2_live_space_handoff_does_not_reuse_same_title_user_scale', async () => {

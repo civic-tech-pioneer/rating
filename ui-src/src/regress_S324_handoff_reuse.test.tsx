@@ -16,13 +16,14 @@ test('regress_S324_handoff_reuse', async () => {
     const role = { 'rater-one': 'demo-rater-one', 'rater-two': 'demo-rater-two', 'effort-judge': 'demo-effort-judge' }[suffix];
     return { ok: Boolean(role), json: async () => ({ role, answer: [55] }) } as unknown as Response;
   }));
-  // As the logic answers: open-scale writes an ordinary frame, so its scale-row reads demo: false.
+  // The handoff preset stores an internal mark, returned by run-demo with empty answers.
   const opened: string[] = [];
   let prepared = 0;
   window.watane = { on: () => undefined, call: async (name: string, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 0, ratings: 0, splits: 0, demo: false },
-      ...opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0, demo: false }))] };
-    if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 0, ratings: 0, splits: 0 },
+      ...opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 }))] };
+    if (name === 'api.run-demo') return args.answers.length ? { err: 'live_attitudes_present' }
+      : opened.length ? { ok: { scale: opened[0], done: 0, total: 0 } } : { err: 'demo_answers_missing' };
     if (name === 'api.open-scale') { opened.push(`handoff-${opened.length}`); return { ok: opened[opened.length - 1] }; }
     if (name === 'api.get') return { ok: { id: args.scale, space: 'rating-demo', creator: 'page', frame, dimensions: dims, roles: [],
       entries: [{ id: 'e', subject: 'item', title: 'Better bus stops', body: '', link: null, origin: 'local/rating' }] } };

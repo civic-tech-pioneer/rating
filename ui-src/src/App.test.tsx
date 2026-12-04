@@ -99,7 +99,7 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('4 entries'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const rows = root.querySelectorAll('tbody tr');
-  expect(rows[0]?.textContent).toContain('B'); // F-PAG-7: the score order places B first
+  expect(rows[0]?.textContent).toContain('B'); // the score order places B first
   expect(rows[1]?.textContent).toContain('2.00'); // F-SCO-5: the override is shown
   expect(rows[1]?.textContent).toContain('0.75'); // F-SCO-5: the computed score stays visible
   expect(rows[2]?.textContent).toMatch(/missing: cost/); // F-SCO-4: the missing side is named
@@ -110,7 +110,7 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
   expect(root.textContent).toContain('Upper camp:'); // F-PAG-6: the split opens to both camps
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
-  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-4: inspected ratings identify their author and voice
+  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-6: the lower camp names its authors
   expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/); // F-PAG-8: the quadrants are labelled
 });
@@ -314,7 +314,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
   expect(root.textContent).not.toContain('stated · 8');
   expect(root.textContent).toContain('Your draft, pending confirmation');
-  expect(root.textContent).toContain('draft · 5');
+  expect(root.textContent).toContain('draft · 5'); // F-PAG-4: inspection includes the pending draft
   includeOwnDraft = false;
   (root.querySelector('.cell button') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(root.textContent).toContain('Other ratings are hidden until you rate every entry or show scores.'));
