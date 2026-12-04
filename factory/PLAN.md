@@ -6,17 +6,10 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S324 rating upkeep: requirement pins, a demo the page can tell from a user scale (upkeep lane)
-Sketched 2026-12-04 00:10 UTC by Deputy Scissors. Upkeep slice (exempt from the size rule). Builder Codex, reviewer Claude. Issues: #49 (core), #38.
-1. #49: a test names each id of design/FUNCTIONAL that it checks, beside the assertion that checks it; each id with no behaviour behind it is listed in the PR body, not built. Fixes #49.
-2. #38: the page tells the finished demo apart from a person's own scale by a mark it can read, not by title: a user scale titled "Rate twelve ideas" is shown as the person's scale. Fixes #38.
-- Touches: tests across the repo, the page (ui-src/, ui/ rebuilt) and the demo seed. Interfaces: if the demo mark is stored, it is a new optional field that older data reads without it; say so in TECHNICAL.
-- Leaves out: #7 (its allow-kind part waits on the human's answer), #36 (needs a spec rule).
-- `deputy compares` the scale list with the demo and a user scale of the same title.
-
 ## Done
 
 ## Deputy decisions
+- S324 F1.2 (Scissors, 2026-12-04): C2's public records (wit/world.wit scale-row and every record other mods import) stay as on main; the demo mark lives inside rating's C1 frame value. The sketch had allowed an optional field, but a WIT record change breaks triage. Undo: none needed.
 
 - 2026-12-01 (Deputy Paper, S248 sketch): design/TECHNICAL.md Q1 to Q3 ruled for S248, cheap to undo (a lens weight, a stat, a page default): Q1 each agent voice weighs as one author (F-AGT-4: two agents are two authors; the people/agents lens keeps them apart); Q2 the spread stays unweighted, as ComputeNet's scores@1; Q3 keep F-RAT-3, no creator-revealed board.
 
