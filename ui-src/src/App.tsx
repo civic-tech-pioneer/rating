@@ -139,6 +139,7 @@ export default function App() {
   const [demoSpace, setDemoSpace] = createSignal('rating-demo');
   const [demoNote, setDemoNote] = createSignal('');
   const [demoItems, setDemoItems] = createSignal<{ role: string; item: string; cassette: string }[]>([]);
+  const [markedDemo, setMarkedDemo] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [pendingSaves, setPendingSaves] = createSignal(0);
   const [error, setError] = createSignal('');
@@ -200,6 +201,10 @@ export default function App() {
     // A fresh app has not declared rating's kinds yet: no scales, not a refusal (#39.2).
     const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() })
       .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw reason; });
+    // C1's persisted frame mark is authoritative; an empty demo request only reads its id.
+    const marked = listed.length ? await call<DemoRun>('run-demo', { space: space(), answers: [] })
+      .then(result => result.scale).catch(() => null) : null;
+    setMarkedDemo(marked);
     setScales(listed);
     if (!id) return;
     const view = await call<Scale>('get', { scale: id });
@@ -487,7 +492,7 @@ export default function App() {
     <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(space())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
-    <Show when={!scale()}><section class="panel"><h2>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales()}>{row => <p><button class="secondary" onClick={() => void run(() => refresh(row.id))}>{row.frame.title} · {plural(row.entries, 'entry', 'entries')} · {plural(row.ratings, 'rating')} · {plural(row.splits, 'split')}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
+    <Show when={!scale()}><section class="panel"><h2>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales()}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => void run(() => refresh(row.id))}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''} · {plural(row.entries, 'entry', 'entries')} · {plural(row.ratings, 'rating')} · {plural(row.splits, 'split')}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
     <Show when={scale()}>{current => <>
       <div class="actions"><button class="secondary" onClick={() => { setScale(null); setActive(null); }} disabled={pendingSaves() > 0}>All scales</button><button class="secondary" onClick={() => setShowScores(!showScores())}>{showScores() ? 'Hide scores' : 'Show scores'}</button><button class="secondary" onClick={() => void run(async () => { await call('archive', { scale: current().id, on: true }); setScale(null); await refresh(); })} disabled={pendingSaves() > 0}>Archive</button></div>
       <h2>{current().frame.title}</h2><p>{current().frame.purpose}</p>
