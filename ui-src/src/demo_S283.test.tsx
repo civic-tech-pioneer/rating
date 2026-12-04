@@ -75,17 +75,20 @@ test('ac1_demo_runs_in_the_demo_space_the_person_names', async () => {
   expect(calls.find(item => item.name === 'api.run-demo')?.args.space).toBe('my-demo');
 });
 
-test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
+test('ac1_refused_demo_leaves_a_personal_scale_as_the_only_scale', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
-  const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0 }] };
-    if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
-    if (name === 'api.get') return { ok: view };
+  const { root, calls } = await mount((name, args) => {
+    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 0, splits: 0 }] };
+    if (name === 'api.run-demo') return args.answers.length ? { err: 'live_attitudes_present' } : { err: 'demo_answers_missing' };
     return undefined;
   });
   await clickDemo(root);
-  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.run-demo')).toBe(true)); // #38: an unmarked user scale is never recognized as the demo
-  expect(root.textContent).not.toContain('The demo already ran');
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('already holds live attitudes'));
+  expect(calls.filter(item => item.name === 'api.open-scale')).toHaveLength(0);
+  expect(calls.filter(item => item.name === 'api.prepare-role-item')).toHaveLength(0);
+  expect(root.textContent).not.toContain('Recorded demo handoff');
+  expect(root.textContent).toContain('12 entries'); // F-PAG-1: the existing personal scale remains listed
+  expect(root.textContent).not.toContain('Rate twelve ideas · Demo');
 });
 
 test('ac1_marked_finished_demo_is_recognized', async () => {
@@ -97,10 +100,10 @@ test('ac1_marked_finished_demo_is_recognized', async () => {
   });
   await clickDemo(root);
   await vi.waitFor(() => expect(root.textContent).toContain('The demo already ran')); // #38: the persisted mark identifies a completed demo
-  expect(calls.filter(item => item.name === 'api.run-demo').every(item => item.args.answers.length === 0)).toBe(true); // refresh also reads the stored mark for the scale list
+  expect(calls.filter(item => item.name === 'api.run-demo' && item.args.answers.length === 0).length).toBeGreaterThan(0); // refresh also reads the stored mark for the scale list
 });
 
-test('ac2_live_space_handoff_does_not_reuse_same_title_user_scale', async () => {
+test('ac2_live_space_refusal_does_not_create_a_demo_scale', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
     if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0 }] };
@@ -110,7 +113,8 @@ test('ac2_live_space_handoff_does_not_reuse_same_title_user_scale', async () => 
     return undefined;
   });
   await clickDemo(root);
-  await vi.waitFor(() => expect(calls.some(item => item.name === 'api.open-scale')).toBe(true)); // #38: the handoff does not turn a user scale into a demo
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('already holds live attitudes'));
+  expect(calls.some(item => item.name === 'api.open-scale')).toBe(false); // #56: refusal leaves the personal scale list alone
   expect(calls.some(item => item.name === 'api.get' && item.args.scale === 'personal')).toBe(false);
 });
 

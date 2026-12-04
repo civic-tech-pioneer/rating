@@ -337,7 +337,11 @@ export default function App() {
         setDemoNote('');
         setError(demoReadable(code, target));
         // The handoff is not the demo run: its refusals, a fuel stop too, read as ordinary ones (#37).
-        if (code === 'live_attitudes_present') await prepareHandoff(target, known?.id).catch((failed: unknown) => { setDemoNote(''); setError(message(failed)); });
+        if (code === 'live_attitudes_present' && found.length && !known) {
+          setError(`Space “${target}” already holds live attitudes. Choose an empty demo space; the existing scales here have not changed.`);
+        } else if (code === 'live_attitudes_present') {
+          await prepareHandoff(target, known?.id).catch((failed: unknown) => { setDemoNote(''); setError(message(failed)); });
+        }
       }
     } catch (reason) { setDemoNote(''); setError(demoReadable(reason instanceof Error ? reason.message : String(reason), target)); } finally { setBusy(false); }
   };
