@@ -50,7 +50,7 @@ test('ac1_progress_shows_once_and_the_hidden_score_column_reads_alike', async ()
   expect(scoreCells.every(text => text === scoreCells[0] && !/\d/.test(text))).toBe(true);
 });
 
-test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async () => {
+test('F-RAT-2_ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async () => {
   expect(ownProgress([{ subject: 'a' }, { subject: 'b' }], [{ subject: 'b' }])).toEqual({ rated: 1, total: 2 });
   const root = mount({ rate: () => new Promise(() => undefined) }); await open(root);
   // s3 has d1 rated, d2 open: not rated yet. Rating its last cell makes it count before the save returns.

@@ -25,7 +25,7 @@ def role(preview, scale, item, dim, name, profile, answer, judge=False):
     marker = next(row for row in todos if json.loads(bytes(row['value']))['role'] == declared['name'])
     subject = ok(preview, 'attitudes', 'api.get', {'id': marker['subject']})
     assert 'What next' in subject['body'] and ('urgency' in subject['body'].lower() if not judge else 'effort' in subject['body'].lower()), subject['body']
-    assert 'Another entry' not in subject['body'] and 'score' not in subject['body'].lower()
+    assert 'Another entry' not in subject['body'] and 'score' not in subject['body'].lower()  # F-AGT-1: blind ask
     refs = [ok(preview, 'attitudes', 'api.get', {'id': ref}) for ref in subject['refs']]
     ask = json.dumps({'body': subject['body'], 'title': subject['title'],
         'type': subject['kind'], 'refs': [{'title': ref['title'], 'type': ref['kind']} for ref in refs]},
@@ -67,8 +67,8 @@ def main():
         voices = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': None})
         agent_voices = {row['voice'] for row in voices if row['voice'].startswith('agent:')}
-        assert len(agent_voices) == 3, agent_voices
-        assert sum(row['basis'] == 'assessment' for row in voices) == 1, voices
+        assert len(agent_voices) == 3, agent_voices  # F-AGT-1: role voices state separately
+        assert sum(row['basis'] == 'assessment' for row in voices) == 1, voices  # F-AGT-2: judge assessment
         ok(preview, 'rating', 'api.rate', {'scale': scale, 'subject': item,
             'dimension': urgency, 'value': {'milli': 3000}, 'basis': 'opinion',
             'draft': True, 'source': 'rating page'})
@@ -78,7 +78,7 @@ def main():
         cells = ok(preview, 'rating', 'api.cells', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'}})
         cell = next(row for row in cells if row['dimension'] == urgency)
-        assert cell['divergence'] and cell['split'], cell
+        assert cell['divergence'] and cell['split'], cell  # F-SCO-3 F-SCO-6: split and divergence
         people = ok(preview, 'rating', 'api.cells', {'scale': scale,
             'lens': {'population': 'people', 'basis': 'opinions'}})
         agents = ok(preview, 'rating', 'api.cells', {'scale': scale,
@@ -96,7 +96,7 @@ def main():
             assert part['mean'] == mean, (population, part)
         work = ok(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'}, 'taker': None})
-        assert {row['need'] for row in work} >= {'split', 'divergence'}, work
+        assert {row['need'] for row in work} >= {'split', 'divergence'}, work  # F-WRK-1: worklist names both needs
         assert page(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'},
             'taker': 'agent:someone-else'}) == {'err': 'taker_mismatch'}
