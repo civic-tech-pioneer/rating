@@ -296,10 +296,12 @@ approving rating's kinds for the space (`not_granted`) and enabling
 (`role_disabled`; `run-demo` declares them first, so they are listed). The
 page turns each C1 refusal into a sentence that says what to do and links
 the attitudes page only when the step is there. In a space that holds a
-live attitude, the page says why the replay cannot run, prepares the 36
+live attitude but no scale, the page says why the replay cannot run, prepares the 36
 role items, and lists them with their cassettes: the attitudes-page path,
 where the owner marks the space as a demo and replays them (C1
-`owner.demo-space`, `owner.replay`). A demo scale with fewer than 36
+`owner.demo-space`, `owner.replay`). If the space already lists a personal
+scale, the refusal leaves that list unchanged and directs the person to an
+empty demo space; it does not create a handoff scale. A demo scale with fewer than 36
 ratings is such a handoff in progress, so the page keeps listing its
 cassettes after a partial replay.
 
@@ -326,7 +328,10 @@ read emits for that space's scales, as before. Within one space the event is
 still per space, not per scale (that needs an index from dimensions and entries
 to their scale), and rating's own calls emit for their scale at once, so their
 callback may emit once more. A `changed()` that names its space would spare
-the reads.
+the reads. For each non-empty scale-list refresh the page makes one
+read-only `run-demo(space, [])` call to find the stored demo mark; it makes
+none for an empty list. This single C1 frame read is inside the event
+budget above, and neither creates a scale nor replays an answer.
 
 
 ## 7. What rating needs

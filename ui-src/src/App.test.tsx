@@ -314,7 +314,14 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind'));
   expect(root.textContent).not.toContain('stated · 8');
   expect(root.textContent).toContain('Your draft, pending confirmation');
-  expect(root.textContent).toContain('draft · 5'); // F-PAG-4: inspection includes the pending draft
+  expect(root.textContent).toContain('draft · 5');
+  (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores') as HTMLButtonElement).click();
+  const records = Array.from(root.querySelectorAll('section.panel article')).map(article => article.textContent ?? '');
+  expect(records).toEqual(expect.arrayContaining([
+    expect.stringContaining('selfAgent voice · agent:local/rating/rater-one/mock-rater-a · opinion · stated · 8session:mock-1'),
+    expect.stringContaining('Your draft, pending confirmation · selfAgent voice · agent:local/rating · opinion · draft · 5rating page'),
+  ])); // F-PAG-4: current stated and pending draft show author, voice, basis, state and provenance
+  (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores') as HTMLButtonElement).click();
   includeOwnDraft = false;
   (root.querySelector('.cell button') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(root.textContent).toContain('Other ratings are hidden until you rate every entry or show scores.'));

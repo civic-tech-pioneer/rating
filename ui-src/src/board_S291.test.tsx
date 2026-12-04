@@ -119,7 +119,7 @@ test('p1_1_moved_rows_glide_from_their_old_place', async () => {
   next();
   await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(2));
   const glides = new Map(animate.mock.contexts.map((el, i) => [(el as HTMLElement).dataset.subject, animate.mock.calls[i][0][0].transform]));
-  expect(glides).toEqual(new Map([['A', 'translateY(-100px)'], ['C', 'translateY(100px)']]));
+  expect(glides).toEqual(new Map([['A', 'translateY(-100px)'], ['C', 'translateY(100px)']])); // F-PAG-7: moved rows glide to their changed places
 });
 
 test('p1_1_reduced_motion_glides_nothing', async () => {
