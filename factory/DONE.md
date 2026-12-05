@@ -166,3 +166,13 @@ A person's coding agent uses rating as an MCP toolset served by the host at `/mc
 - Outcomes run on a real watane with the agent stand-in of watane's tests or a scripted MCP client; no real model needed.
 
 Done 2026-12-05 (PR #76, rebase f537eed): a person's coding agent uses rating as an MCP toolset on watane: lists scales, adds entries, reads scores, takes work under agent:<handle> and drafts ratings the person confirms on attitudes (agent-assisted); own-voice calls refused, creator-only calls refused on scales it did not open. Builder Claude, reviewer Codex, 1 round (0/1 approve; accepted risk: per-space scores-changed, already in TECHNICAL). In flight 03:17 to 04:45 UTC (~1.5 h; ~50 min lost: DELIVERED only in the PR body). Polish -> #77.
+
+### S381 rating upkeep: #77 and #7 (upkeep lane)
+Sketched 2026-12-05 04:48 UTC by Deputy Paper. Builder Claude (rule 3: S379 Claude, S380 Codex: two Claude builds in a row, since Codex holds S375 review, S380 build), reviewer Codex. Upkeep: no spec-check.
+Outcomes are each issue's check:
+1. #77 (core): tests/toolset_flow.py proves the pre-consent `open-scale` refusal writes nothing: after it, C1 holds no current rating and no draft from the agent; the assertion fails if the refusal is removed (shown red).
+2. #7 P2.9: design/TECHNICAL.md says what the code does: attitudes-agg against `math.rs`, the taker worklist details (now with S377's `agent:<handle>` taker), and which kinds rating reads. Deputy ruling on allow-kind vs "It reads only its own kinds" (design/TECHNICAL.md:15, citing attitudes F-AGG-4): the code decides; if rating reads another capability's kinds, that line is narrowed to the literal behaviour (which kinds, read-only, why) in the same PR; if that would contradict attitudes F-AGG-4, stop and say so in the PR (BLOCKED) instead; if a read is not needed, remove it. P2.10: the page wording list in the review of #3.
+- Touches: rating only: `tests/toolset_flow.py`, `design/TECHNICAL.md`, `ui-src/` and `ui/` for P2.10 wording. Interfaces: none change.
+- PR body: `Fixes #77`, `Fixes #7`.
+
+Done 2026-12-05 (PR #79, rebase 52603db): the pre-consent open-scale refusal is proven to write nothing; TECHNICAL says what the code does (agg, taker worklist, read kinds); every refusal code has its readable sentence, pinned. Builder Claude, reviewer Codex, 2 rounds (r1 2/0, r2 0/0 approve). In flight 04:48 to 06:30 UTC (~1.7 h). Fixes #77, #7.
