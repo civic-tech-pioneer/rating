@@ -404,15 +404,52 @@ fn resolve_cell(
     Ok(None)
 }
 
-fn page_draft_cells(
+/// Whose work a `worklist` taker view lists, from the caller and the taker it names (TECHNICAL 4,
+/// The toolset).
+#[derive(Debug, PartialEq)]
+enum Taker {
+    /// The page, for the participant: taker `self`.
+    Page,
+    /// An outside caller drafting for the participant: a mod (`agent:<identity>`) or an MCP agent
+    /// (its host identity `agent:<handle>`). Holds the source prefix of its own drafts.
+    Caller(String),
+}
+
+fn taker_of(identity: &str, taker: &str) -> Result<Taker, String> {
+    let own = if identity == "page" {
+        taker == "self"
+    } else if identity.starts_with("agent:") {
+        taker == identity
+    } else {
+        taker.strip_prefix("agent:") == Some(identity)
+    };
+    match (own, identity) {
+        (false, _) => Err("taker_mismatch".into()),
+        (true, "page") => Ok(Taker::Page),
+        (true, _) => Ok(Taker::Caller(caller_source(identity, ""))),
+    }
+}
+
+/// The provenance source of an outside caller's draft: its identity first, so it cannot pose as
+/// the page or another caller (TECHNICAL 5).
+fn caller_source(identity: &str, source: &str) -> String {
+    format!("caller:{identity}; {source}")
+}
+
+fn own_draft_cells(
     drafts: &[attitudes::Attitude],
     space: &str,
     subjects: &mut CellIndex,
+    taker: &Taker,
     resolve: impl Fn(&str, &str, &mut CellIndex) -> Result<Option<(String, String)>, String>,
 ) -> std::collections::BTreeSet<(String, String)> {
     drafts
         .iter()
-        .filter(|draft| draft.kind == model::SCORE && draft.prov.source == "rating page")
+        .filter(|draft| draft.kind == model::SCORE)
+        .filter(|draft| match taker {
+            Taker::Page => draft.prov.source == "rating page",
+            Taker::Caller(prefix) => draft.prov.source.starts_with(prefix.as_str()),
+        })
         .filter_map(|draft| resolve(space, &draft.subject, subjects).ok().flatten())
         .collect()
 }
@@ -940,7 +977,7 @@ impl api::Guest for Mod {
         let source = source.unwrap_or_else(|| "rating".into());
         let provenance = attitudes::SourceProvenance {
             source: if draft && caller_identity != "page" {
-                format!("caller:{caller_identity}; {source}")
+                caller_source(&caller_identity, &source)
             } else {
                 source
             },
@@ -1205,22 +1242,12 @@ impl api::Guest for Mod {
         taker: Option<String>,
     ) -> Result<Vec<api::WorkItem>, String> {
         if let Some(taker) = taker {
-            let identity = caller::identity();
-            let voice = if identity == "page" && taker == "self" {
-                "self".to_string()
-            } else if taker == format!("agent:{identity}") {
-                taker.clone()
-            } else {
-                return Err("taker_mismatch".into());
-            };
+            let taker = taker_of(&caller::identity(), &taker)?;
             let view = Self::get(scale)?;
             let drafts = attitudes::drafts(&view.space)?;
             let mut subjects = cell_index(&view.space);
-            let page_draft_cells = if voice == "self" {
-                page_draft_cells(&drafts, &view.space, &mut subjects, resolve_cell)
-            } else {
-                std::collections::BTreeSet::new()
-            };
+            let draft_cells =
+                own_draft_cells(&drafts, &view.space, &mut subjects, &taker, resolve_cell);
             let all_records = all_cell_records(&view.space)?;
             let mut rows = Vec::new();
             for entry in &view.entries {
@@ -1228,8 +1255,8 @@ impl api::Guest for Mod {
                 let mut missing = Vec::new();
                 for dim in view.dimensions.iter().filter(|dim| !dim.dropped) {
                     let current = cell_records(&all_records, &entry.id, &dim.id);
-                    let has_own = current.iter().any(|item| item.voice == voice)
-                        || page_draft_cells.contains(&(entry.id.clone(), dim.id.clone()));
+                    let has_own = current.iter().any(|item| item.voice == "self")
+                        || draft_cells.contains(&(entry.id.clone(), dim.id.clone()));
                     if has_own {
                         coverage += 1;
                     } else {
@@ -1665,14 +1692,90 @@ mod tests {
         other_kind.kind = model::OVERRIDE.into();
         let mut index = CellIndex::new();
         let drafts = [bad, good, other_source, other_kind];
-        let cells = page_draft_cells(&drafts, "s", &mut index, |_, id, _| match id {
-            "unreadable" => Err("not_found".into()),
-            "readable" => Ok(Some(("entry".into(), "dimension".into()))),
-            other => Ok(Some(("wrong".into(), other.into()))),
-        });
+        let cells = own_draft_cells(
+            &drafts,
+            "s",
+            &mut index,
+            &Taker::Page,
+            |_, id, _| match id {
+                "unreadable" => Err("not_found".into()),
+                "readable" => Ok(Some(("entry".into(), "dimension".into()))),
+                other => Ok(Some(("wrong".into(), other.into()))),
+            },
+        );
         assert_eq!(
             cells,
             std::collections::BTreeSet::from([("entry".into(), "dimension".into())])
+        );
+    }
+
+    #[test]
+    fn s377_ac1_an_mcp_caller_takes_work_as_its_own_host_identity() {
+        // F-WRK-2 F-AGT-5: an MCP agent (host Caller::Agent) is `agent:<handle>` and takes as that.
+        assert_eq!(
+            taker_of("agent:laptop", "agent:laptop"),
+            Ok(Taker::Caller("caller:agent:laptop; ".into()))
+        );
+        for other in [
+            "agent:agent:laptop",
+            "agent:other",
+            "self",
+            "agent:local/rating",
+        ] {
+            assert_eq!(
+                taker_of("agent:laptop", other),
+                Err("taker_mismatch".into())
+            );
+        }
+    }
+
+    #[test]
+    fn s377_ac2_page_and_mod_takers_are_unchanged() {
+        // F-WRK-2: the page takes as `self`, a mod as `agent:<identity>`; nobody else.
+        assert_eq!(taker_of("page", "self"), Ok(Taker::Page));
+        assert_eq!(
+            taker_of("local/x", "agent:local/x"),
+            Ok(Taker::Caller("caller:local/x; ".into()))
+        );
+        for (identity, taker) in [
+            ("page", "agent:page"),
+            ("local/x", "self"),
+            ("local/x", "local/x"),
+            ("local/x", "agent:local/y"),
+            ("local/x", "agent:someone-else"),
+        ] {
+            assert_eq!(taker_of(identity, taker), Err("taker_mismatch".into()));
+        }
+    }
+
+    #[test]
+    fn s377_ac3_an_outside_takers_own_pending_draft_covers_its_cell() {
+        let draft = |subject: &str, source: &str| {
+            let mut record = attitude("agent:local/rating", "assessment", "draft", b"5000");
+            record.subject = subject.into();
+            record.prov.source = source.into();
+            record
+        };
+        let drafts = [
+            draft("mine", &caller_source("agent:laptop", "estimate")),
+            draft("other-agent", &caller_source("agent:laptop-2", "estimate")),
+            draft("page", "rating page"),
+            draft("posing", "agent:laptop; estimate"),
+        ];
+        let resolve = |_: &str, id: &str, _: &mut CellIndex| Ok(Some((id.into(), "dim".into())));
+        let taker = taker_of("agent:laptop", "agent:laptop").expect("own taker");
+        let cells = own_draft_cells(&drafts, "s", &mut CellIndex::new(), &taker, resolve);
+        // F-WRK-2 F-AGT-3: only this caller's drafts leave its list; another agent's and the
+        // page's do not.
+        assert_eq!(
+            cells,
+            std::collections::BTreeSet::from([("mine".into(), "dim".into())])
+        );
+        let page = own_draft_cells(&drafts, "s", &mut CellIndex::new(), &Taker::Page, resolve);
+        // AC4: the page's view still counts only its own drafts.
+        assert_eq!(
+            page,
+            std::collections::BTreeSet::from([("page".into(), "dim".into())])
         );
     }
 
