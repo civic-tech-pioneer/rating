@@ -18,7 +18,9 @@ async function open() {
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item', title: 'Alpha', body: 'Why\nhttps://example.org/alpha', link: 'https://example.org/alpha', origin: 'page' }] } };
-    if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
+    if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 4, spread: 0, split: false, divergence: false,
+      ratings: [{ id: 'r', author: 'me', voice: 'self', basis: 'opinion', state: 'live', value: 4000, source: 'rating page', seq: 1 }] }] };
+    if (name === 'api.scores') return { ok: [] };
     if (name === 'api.worklist') return { ok: args.taker === null ? [] : [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
     if (name === 'api.set-dim') return { ok: 'd' };
     if (name === 'api.rate') return { ok: 'draft' };
@@ -100,8 +102,10 @@ test('ac4_each_mapped_refusal_has_a_distinct_sentence', () => {
 });
 
 test('ac5_one_reads_singular', async () => {
-  const { list } = await open();
+  const { root, list } = await open();
   expect(list).toContain('1 entry · 1 rating · 1 split'); // F-PAG-1: no "1 ratings"
+  const cell = root.querySelector('tr[data-subject="item"] td[data-label="urgency"] .cell button');
+  expect(cell?.textContent).toBe('4.00 · 1 rating'); // F-PAG-1: a matrix cell with count 1 reads singular
 });
 
 test('ac6_after_unmount_a_key_rates_nothing', async () => {
