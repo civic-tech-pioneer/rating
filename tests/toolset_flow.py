@@ -95,7 +95,9 @@ def main():
         # approved in the space, so C1 refuses it; the host refuses a call outside the toolset.
         frame = {'title': 'Backlog', 'purpose': 'What next', 'open-entries': True,
                  'preset': 'eisenhower', 'archived': False, 'muted': []}
-        assert agent.call('open-scale', space=SPACE, frame=frame, dimensions=[]) == (True, 'not_granted')
+        refused = agent.call('open-scale', space=SPACE, frame=frame, dimensions=[])
+        assert c1(preview) == ([], []), c1(preview)  # F-AGT-5 (#77): the refusal wrote no rating fact and no draft
+        assert refused == (True, 'not_granted'), refused
         assert page(preview, 'rating', 'api.scales', {'space': SPACE, 'archived': False}) == {'err': 'not_granted'}
         mcp = preview['mcp']['url']
         hello = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}}
