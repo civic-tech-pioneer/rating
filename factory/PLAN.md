@@ -6,18 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S377 rating: the toolset, drafts only (VISION order of work 3; main line)
-Sketched 2026-12-05 03:55 UTC by Deputy Rock. Builder Claude (rule 3: S375 Claude, S376 Codex; S378 beside it goes to Codex, so two in three stay Codex), reviewer Codex. spec-check e9d01ec (Sonnet, unconfirmed by Codex): findings 1 to 6 are scoped below.
-A person's coding agent uses rating as an MCP toolset served by the host at `/mcp/<toolset>` (as attitudes does, attitudes design/TECHNICAL.md 7): it lists scales, adds or creates entries, drafts ratings with a basis, reads scores and takes work, with the participant's consent; what it states reaches the person as drafts they confirm on attitudes.
-1. With a toolset of rating's `api` functions configured and consented on a real watane, an agent's MCP `tools/list` names each tool `<local>_<interface>_<function>`, and `tools/call` lists scales, adds an entry, reads scores and takes work from `worklist`. F-API-2 (the MCP half), F-AGT-5 (part).
-2. An agent's rating through the toolset arrives as a draft with its basis; the person confirms it on attitudes and the score counts it as agent-assisted; a call that asks to state (`draft=false`) is refused with `caller_requires_draft` and writes nothing. F-AGT-3.
-3. A call outside the participant's consent is refused by the host, and a creator-only call (`set-frame`, `configure-role`, `run-role`, `retract`) made by an agent that did not open the scale is refused, and nothing is written. F-AGT-5 (part).
-4. design/TECHNICAL.md gains the toolset section: which functions are tools and which are not (and why: `open-scale`, `run-demo`, `complete-role` named one way or the other), the identity an MCP caller's draft `source` and `worklist(taker)` carry (host `Caller::Agent(<handle>)`), WIT-to-JSON argument mapping, and the 64-byte tool-name limit. FUNCTIONAL F-AGT-3 ("In S248") and F-AGT-5 ("every call") and TECHNICAL ("The MCP toolset is outside S248") are reworded to what is built, as a spec diff in the PR.
-- Touches: rating only: `logic/`, `wit/` only if a call needs an MCP-friendly shape, `tests/`, `design/FUNCTIONAL.md`, `design/TECHNICAL.md`. Interfaces: C2 is served as tools; no C2 signature change unless the TECHNICAL section says why. Not attitudes or watane.
-- Leaves out: an agent's own voice and a judge service stating assessments (Waiting on the human, own voice); the VISION wording (proposed to the human).
-- Outcomes run on a real watane with the agent stand-in of watane's tests or a scripted MCP client; no real model needed.
-
-
 ## Done
 
 ## Deputy decisions
@@ -36,5 +24,6 @@ A person's coding agent uses rating as an MCP toolset served by the host at `/mc
 
 
 ## Friction
+- 2026-12-05 (Deputy Paper): S377 put DELIVERED in the PR body only (again, as S276/S277 on 2026-12-02 in ranking): the slice waited ~50 min unseen. Proposed to the human as a factory fix (watch-all also wakes on a PR body that starts with DELIVERED).
 
 ## Suite time
