@@ -12,7 +12,13 @@ Rating declares subject types and kinds. Which ratings a lens counts is
 attitudes commit and checked by the gate with `copy-agg.py`); the cell statistics and
 the score arithmetic of section 3 are rating's own (`logic/src/math.rs`), since
 attitudes-agg has no engine for them yet (N2). The scale, cell and role-item indexes live in host state; scale facts and
-ratings live in C1. Contract tests are fixtures. It reads only its own kinds (`../attitudes` F-AGG-4).
+ratings live in C1. Contract tests are fixtures. Its aggregates read only its own kinds
+(`../attitudes` F-AGG-4): every `current` read of cells, scores, worklist and divergence names
+`rating.*` kinds only. Another mod's subjects are read only as subjects, read-only, because a
+person may put any subject in the space on a scale (F-SCL-6): once the creator names its kind with
+`allow-kind`, rating declares that kind as a C1 read for the participant to approve, and then `add`
+reads the subject to check its space and copy its title into the entry, and `get` reads it for
+the entry's title and link. No attitude of another kind is read, and none feeds an aggregate.
 
 ```
 current(rating.*) ─► rating.cells (n, mean, stdev, split per entry × dim, under a lens)
@@ -97,7 +103,7 @@ Items sort by priority, then subject id (the entry's C1 subject), then
 dimension id.
 
 A taker's view (F-WRK-2) keeps the taker's own unrated cells of live
-dimensions only, each
+dimensions only (the lens does not apply to it), each
 `rate` with reason "Your rating is missing" and priority 1000/(1+c),
 where c is the taker's own coverage of that entry: entries the taker
 covered least come first. Ties go by subject id, then dimension id:
@@ -153,7 +159,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `archive(scale, on)` | unit | Scale creator only. |
 | `set-dim(scale, dimension)` | dimension ID | Scale creator only. |
 | `add(scale, subjects)` | unit | Creator, or any granted caller when `open-entries` is true. Re-add reuses the existing entry and ratings. |
-| `allow-kind(scale, kind)` | unit | Creator only; declares an external subject kind for participant-approved reading before `add`. |
+| `allow-kind(scale, kind)` | unit | Creator only; declares another mod's subject kind as a C1 read, for the participant to approve, so `add` and `get` can read those subjects (titles and links only, section 1); `invalid_kind` unless it names `<mod>#<kind>`. |
 | `create(scale, title, body, link?)` | subject ID | Creator, or any granted caller when `open-entries` is true. |
 | `remove(scale, subjects)` | unit | Creator only. |
 | `rate(scale, subject, dimension, value, basis, draft, source?)` | attitude ID | Any granted caller may submit a draft. `draft=false` returns `caller_requires_draft` for page and outside callers. A caller cannot select a voice. Outside drafts prefix their source with the actual caller identity. |
