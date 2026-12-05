@@ -62,16 +62,41 @@ test('ac3_no_role_button_without_a_declared_role', async () => {
   expect(root.querySelector('[role="status"]')?.textContent).not.toContain('Collect role answer');
 });
 
-test('ac4_each_mapped_refusal_has_its_own_sentence', () => {
-  const generic = readable('some_unknown_code');
-  const codes = ['not_granted', 'creator_only', 'title_required', 'entry_missing', 'dimension_missing', 'role_not_configured',
-    'session_refused', 'call exhausted its fuel', 'too many page calls'];
-  const sentences = codes.map(code => readable(code, 'team'));
-  for (const sentence of sentences) {
-    expect(sentence).not.toBe(generic); // F-PAG-1: a mapped refusal never falls back to generic advice
-    expect(sentence).not.toMatch(/Check approval/);
-  }
-  expect(new Set(sentences).size).toBe(codes.length);
+// Every code `readable` maps, each with a phrase only its own sentence holds (F-PAG-1).
+const mapped: [string, string][] = [
+  ['not_granted', 'Rating may not use “team” yet'],
+  ['role_disabled', 'The demo roles are not enabled in “team”'],
+  ['role_missing', 'The demo roles are not declared yet'],
+  ['live_attitudes_present', 'Space “team” already holds live attitudes'],
+  ['item_not_owned', 'A demo item was not made by rating'],
+  ['subject_missing', 'A demo item is missing in this space'],
+  ['not_declared', 'Rating has not declared the kinds the demo needs'],
+  ['caller_not_mod', 'Only rating itself can replay its cassettes'],
+  ['value_too_large', 'A recorded answer is too large to replay'],
+  ['demo_answers_missing', 'The recorded demo answers could not all be loaded'],
+  ['demo_idea_unknown', 'names an idea the demo does not seed'],
+  ['demo_role_unknown', 'names a role the demo does not declare'],
+  ['demo_answer_twice', 'holds two answers for one idea and role'],
+  ['demo_unfinished', 'The demo in “team” stopped before it finished'],
+  ['demo_past_limit', 'too much for one step of the demo'],
+  ['call exhausted its fuel', 'ran out of room before it finished'],
+  ['too many page calls', 'The page asked for too much at once'],
+  ['creator_only', 'Only the creator of this scale can change it'],
+  ['title_required', 'Give it a title first'],
+  ['entry_missing', 'That entry is no longer on this scale'],
+  ['dimension_missing', 'That dimension is no longer on this scale'],
+  ['role_not_configured', 'Declare that role on this scale first'],
+  ['session_refused', 'The role could not start'],
+];
+
+test.each(mapped)('ac4_mapped_refusal_%s_has_its_own_sentence', (code, phrase) => {
+  expect(readable(code, 'team')).toContain(phrase); // F-PAG-1: a mapped refusal never falls back to generic advice
+});
+
+test('ac4_each_mapped_refusal_has_a_distinct_sentence', () => {
+  const sentences = mapped.map(([code]) => readable(code, 'team'));
+  expect(sentences).not.toContain(readable('some_unknown_code'));
+  expect(new Set(sentences).size).toBe(mapped.length);
 });
 
 test('ac5_one_reads_singular', async () => {
