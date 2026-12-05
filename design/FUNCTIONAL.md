@@ -57,9 +57,9 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 - **F-AGT-1** The rater role rates in its own agent voice, as opinions. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
 - **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. For S248, an outside caller of C2 can submit assessments only as drafts the participant confirms on attitudes; those become the person's ratings. Its own agent voice awaits a caller signature that the capability developer propagates (human ruling, 2026-12-01). Triage tracks the interim bridge behavior separately.
-- **F-AGT-3** In S248 a person's own coding agent calls C2 with a draft; the person confirms it on attitudes and it shows as agent-assisted. Its own stated agent voice awaits the caller-signature rule in F-AGT-2.
+- **F-AGT-3** A person's own coding agent rates through the toolset only as drafts; the person confirms each on attitudes, and it then counts as their rating, shown as agent-assisted. A request to state in the agent's own voice is refused and writes nothing; that voice awaits the caller-signature rule in F-AGT-2.
 - **F-AGT-4** Two people's agents on one model are two authors.
-- **F-AGT-5** An agent outside the space's roles uses every call of the interface as a tool (`../attitudes` F-AGT-5): it lists scales, adds or creates entries, rates with a basis, reads scores and takes work, with the participant's consent.
+- **F-AGT-5** An agent outside the space's roles uses the interface's calls as tools (`../attitudes` F-AGT-5), within the participant's consent: it lists scales, adds or creates entries, drafts ratings with a basis, reads scores and takes work. A call outside that consent is refused, and so is a creator's call on a scale the agent did not open; neither writes anything.
 
 ### 2.5 Worklist and interface
 

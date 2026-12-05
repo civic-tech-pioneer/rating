@@ -48,9 +48,9 @@ Every attitude carries its basis (`../attitudes` TECHNICAL section 3). A
 person's assessment always counts; the judge rule above keeps an outside
 agent from claiming judge weight the creator did not give it. A value from
 elsewhere is a `rating.score` with its source in `prov` (F-RAT-7).
-Outside C2 callers submit drafts only in S248. Their draft source includes
-the actual `caller::identity()`, and the participant confirms it on the
-attitudes page. The caller's own stated agent voice needs an optional caller
+Outside C2 callers (mods, and agents through the toolset) submit drafts
+only. Their draft source includes the actual `caller::identity()`, and the
+participant confirms it on the attitudes page. The caller's own stated agent voice needs an optional caller
 signature propagated by the capability developer (human ruling,
 2026-12-01); C1 does not yet expose it to rating.
 
@@ -97,12 +97,22 @@ Items sort by priority, then subject id (the entry's C1 subject), then
 dimension id.
 
 A taker's view (F-WRK-2) keeps the taker's own unrated cells of live
-dimensions only (a pending page draft counts as rated for `self`), each
+dimensions only, each
 `rate` with reason "Your rating is missing" and priority 1000/(1+c),
 where c is the taker's own coverage of that entry: entries the taker
 covered least come first. Ties go by subject id, then dimension id:
 deterministic, and no score, mean or other author in it. An empty list
-means the taker is done. Not built: a hashed H(taker, cell) tie order, a
+means the taker is done. Who the taker is follows from the caller: the
+page takes as `self`, a mod as `agent:<identity>`, an agent through the
+toolset as its host identity `agent:<handle>` (section 6, The toolset);
+any other taker is `taker_mismatch`. A cell is the page's when the
+participant holds a current `self` rating in it or a pending page draft
+(source `rating page`). An outside caller drafts for the participant, so a
+cell is its own when the participant holds a current `self` rating in it
+(a confirmed draft is one) or this caller holds a pending draft there
+(source starting `caller:<identity>; `); another caller's draft does not
+count. A draft the participant declines puts the cell back on the list.
+Not built: a hashed H(taker, cell) tie order, a
 judge's view keeping only its dimensions, and an explicit `done` item.
 Claim-taking is outside S248.
 
@@ -116,7 +126,8 @@ Claim-taking is outside S248.
 - **`judge`** states `rating.score` in its own voice, basis `assessment`,
   for `rate` items on the dims the frame gives it, with the same blind ask.
   The creator enables it per scale in the frame (F-AGT-2).
-- **Outside agents and mods** call C2 under a grant. Under C1's current
+- **Outside agents and mods** call C2 under a grant (a mod) or through
+  the toolset (an agent, section 6). Under C1's current
   caller-voice rule, their calls through rating can submit drafts for the
   participant to confirm; C1 will not let rating state as the external
   caller. A requested stated rating returns `caller_requires_draft`; the
@@ -127,8 +138,10 @@ Claim-taking is outside S248.
 
 ## 6. The interface
 
-`wit/world.wit` is C2 as built. Watane serves it to rating's page and to
-granted mods. The MCP toolset is outside S248. The page calls C2 only;
+`wit/world.wit` is C2 as built. Watane serves it to rating's page, to
+granted mods, and to agents as an MCP toolset (The toolset, below). The
+caller rules below hold for every caller; the third column says "outside
+caller" for a mod or an agent alike. The page calls C2 only;
 its links hand the participant to attitudes for approval and confirmation.
 
 | C2 call | Return | Caller rule in S248 |
@@ -148,7 +161,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `override(scale, subject, milli?)` | unit | Creator only. |
 | `scores(scale, lens)` | `list<score-row>` | Any granted caller. |
 | `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
-| `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, or a caller for its derived `agent:<caller identity>` only; others get `taker_mismatch`. |
+| `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, a mod for its derived `agent:<caller identity>`, a toolset agent for its own identity `agent:<handle>`; others get `taker_mismatch` (section 4). |
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
@@ -169,6 +182,88 @@ retraction; the confirm link carries the space and the drafts view
 (`?space=<space>#drafts`, #17), which the attitudes page does not read yet
 (section 7, N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (`../attitudes` F-APP-5).
+
+### The toolset
+
+Watane serves C2 to agents (F-API-2, F-AGT-5); rating adds no code for it.
+The participant names toolset entries in the watane app: `rating:api`
+(every function) or `rating:api.<function>` (one); the host makes a tool
+of each function an entry names, at `/mcp/<toolset>`, and only for a
+token the app issued (watane W6, W12; host TECHNICAL 10). Rating's caller
+rules above hold whatever an entry names: they, not the toolset, keep an
+agent from stating, retracting or governing a scale it did not open.
+
+**Which functions are tools.** The toolset a participant gives a person's
+coding agent names these sixteen:
+
+| Tool | Why |
+|---|---|
+| `scales`, `get`, `scores`, `cells`, `inspect` | reading, as the page reads |
+| `worklist` | taking work, with taker `agent:<handle>` (section 4) |
+| `add`, `create` | adding entries, where the scale is open to entries |
+| `rate` | drafts only; `draft=false` is `caller_requires_draft` |
+| `open-scale` | an agent may open a scale for its own work (a backlog to triage); it becomes that scale's creator as `agent:<handle>` |
+| `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
+
+And leaves these six out:
+
+| Not a tool | Why |
+|---|---|
+| `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts on the attitudes page |
+| `configure-role`, `prepare-role-item`, `run-role` | role wiring: they declare C1 roles and start agent sessions on the participant's plan; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
+| `complete-role` | finishes a role session the page started; the answer is the role's verified voice, so an agent gains nothing by calling it |
+| `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
+
+An entry `rating:api` also serves these six; rating still refuses the
+first four to any caller that is not the scale's creator, and `retract`
+to every outside caller (tests/toolset_flow.py). A watane preview's
+implicit toolset `preview` holds every function of every enabled mod,
+attitudes' `owner` included: a development convenience, never a
+participant's toolset, which never names `attitudes:owner` (confirmation
+is the participant's, `../attitudes` F-APP-5).
+
+**Identity.** The host calls rating for a `tools/call` as
+`Caller::Agent(<handle>)`, so `watane:host/caller.identity()` is
+`agent:<handle>`: the handle the app bound to the token (`preview` in a
+preview). Rating treats it as any outside caller. A scale it opens records
+creator `agent:<handle>`; a draft's source is `caller:agent:<handle>;
+<source>` (`source` defaults to `rating`); its `worklist` taker is
+`agent:<handle>` itself, not `agent:agent:<handle>`. C1 sees rating:
+the draft is in voice `agent:local/rating`, and the participant's
+confirmation makes it their `self` rating with source
+`agent-assisted:<draft id>`. Two handles are two callers; rating cannot
+tell which person or model stands behind a handle. An agent's own voice
+waits on a caller signature C1 checks (section 5; PLAN, Waiting on the
+human).
+
+**Arguments and results.** One JSON encoding for `/call` and MCP (host
+TECHNICAL 6.9). Arguments are an object by parameter name; record fields
+keep their WIT names (`open-entries`); an enum is its case name
+(`"cost"`, `"both"`); `rating-value` is `{"milli": 7000}` or
+`"declined"`; an `option` is `null` or left out; a `list` is an array.
+Every C2 function returns `result<T, string>`, and the host turns it into
+one text item (host TECHNICAL 10.3): `ok` gives an id as plain text, a
+record or list as compact JSON, and unit as the empty text; `err` gives
+rating's error code (section 6, above) with `isError: true`; a host
+failure (`not_granted` of a withdrawn grant, a trap) gives `<code>:
+<message>` with `isError: true`. A tool's description is its WIT
+signature: rating's WIT has no doc comments, since adding them changes the
+WIT bytes other mods vendor (triage); they wait for a WIT change that
+needs one anyway.
+
+**Names.** A tool is `<local>_api_<function>`. The host gives no tool for a
+name over 64 bytes. Rating's longest function, `prepare-role-item`, gives
+`rating_api_prepare-role-item` (28 bytes); with the longest local name
+watane allows (24 bytes) it is 46, so every function fits under any local
+name.
+
+**Consent.** Two layers refuse a call outside it, and neither writes: the
+host (no token or an unknown one is 401; another toolset's route, or a
+request with an `Origin`, is 403; a tool the toolset does not name is
+JSON-RPC error `-32602`), and C1 (rating's kinds not approved in the
+space: `not_granted`). Tests: `tests/toolset_flow.py` drives both with a
+scripted MCP client on a real watane preview; a named toolset narrower
+than `preview` exists only in the app, and watane's own tests cover it.
 
 ### C2 records and role wiring
 
@@ -364,7 +459,7 @@ budget above, and neither creates a scale nor replays an answer.
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | `spec/TECHNICAL.md`, agent to host |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
 
