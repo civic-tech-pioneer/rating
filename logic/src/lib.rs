@@ -1913,6 +1913,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn s401_r1_f1_2_a_non_page_rate_in_a_shared_space_is_shared_page_only_for_both_draft_values() {
+        // S401-3: the shared-space check comes before the stated-rating check.
+        for draft in [true, false] {
+            assert_eq!(
+                rate_refusal(true, "local/rating-consumer", draft),
+                Some("shared_page_only")
+            );
+            assert_eq!(
+                rate_refusal(true, "agent:laptop", draft),
+                Some("shared_page_only")
+            );
+        }
+        assert_eq!(rate_refusal(true, "page", true), None);
+        assert_eq!(
+            rate_refusal(true, "page", false),
+            Some("caller_requires_draft")
+        );
+        assert_eq!(
+            rate_refusal(false, "agent:laptop", false),
+            Some("caller_requires_draft")
+        );
+        assert_eq!(rate_refusal(false, "agent:laptop", true), None);
+        assert_eq!(rate_refusal(false, "local/rating", false), None);
+    }
+
+    #[test]
     fn opening_rejects_zero_dimension_weight() {
         let frame = api::Frame {
             title: "Weights".into(),
