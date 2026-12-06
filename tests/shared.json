@@ -356,6 +356,40 @@
       }
     },
     {
+      "call": "api.rate",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subject": "not-an-entry",
+        "dimension": "d",
+        "value": {
+          "milli": 5000
+        },
+        "basis": "opinion",
+        "source": null,
+        "draft": false
+      },
+      "returns": {
+        "err": "caller_requires_draft"
+      }
+    },
+    {
+      "call": "api.rate",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subject": "not-an-entry",
+        "dimension": "d",
+        "value": {
+          "milli": 5000
+        },
+        "basis": "opinion",
+        "source": null,
+        "draft": true
+      },
+      "returns": {
+        "err": "entry_missing"
+      }
+    },
+    {
       "deliver": "changes.changed",
       "args": {},
       "emits": [
