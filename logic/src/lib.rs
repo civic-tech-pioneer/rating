@@ -259,6 +259,19 @@ fn create_shared(
     })
 }
 
+/// Why `rate` refuses this caller, before it reads the cell: in a shared space only the page rates,
+/// whatever `draft` says (an agent's draft there waits for attitudes Q2); elsewhere only rating's
+/// own voice states (TECHNICAL 5, and 6, Shared spaces).
+fn rate_refusal(shared: bool, identity: &str, draft: bool) -> Option<&'static str> {
+    if shared && identity != "page" {
+        return Some("shared_page_only");
+    }
+    if !draft && identity != "local/rating" {
+        return Some("caller_requires_draft");
+    }
+    None
+}
+
 fn frame_of(scale: &str) -> Result<(attitudes::SubjectRecord, Value, api::Frame), String> {
     let (subject, value) = model::scale_frame(scale)?;
     let frame = model::read_frame(&value)?;
@@ -1357,14 +1370,15 @@ impl api::Guest for Mod {
         draft: bool,
         source: Option<String>,
     ) -> Result<String, String> {
-        if !draft && caller::identity() != "local/rating" {
-            return Err("caller_requires_draft".into());
+        // The caller's refusal comes first, also for a scale it cannot read (S401-3).
+        let frame = frame_of(&scale);
+        let shared = frame
+            .as_ref()
+            .is_ok_and(|(record, _, _)| shared::is_shared(&record.space));
+        if let Some(code) = rate_refusal(shared, &caller::identity(), draft) {
+            return Err(code.into());
         }
-        let (record, _, _) = frame_of(&scale)?;
-        if shared::is_shared(&record.space) && caller::identity() != "page" {
-            // An agent's draft in a shared space waits for attitudes Q2 (TECHNICAL 6, Shared spaces).
-            return Err("shared_page_only".into());
-        }
+        let (record, _, _) = frame?;
         let entry = matching_entry(&scale, &subject, &record.space)?;
         let dim = model::ensure_kind(&dimension, model::DIMENSION)?;
         if dim.refs.first() != Some(&scale) {
