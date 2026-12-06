@@ -34,6 +34,7 @@ small { color: var(--kit-muted); }
 .dots { position: relative; height: 18px; margin: 8px 4px; border-top: 1px solid currentColor; }
 .dot { position: absolute; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--kit-accent); border: 1px solid var(--kit-surface); }
 .dot.agent { border-radius: 0; background: var(--kit-agent-paper); border: 2px dashed var(--kit-agent); }
+.dot.pending { background: transparent; border: 2px dotted var(--kit-accent); }
 .dot.assessment { outline: 2px solid var(--kit-ink); outline-offset: 1px; }
 .quadrants { display: block; width: min(100%, 480px); height: auto; }
 .quadrant-point { fill: var(--kit-accent); transition: transform 250ms ease; }
