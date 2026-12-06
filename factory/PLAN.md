@@ -6,30 +6,10 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S401: three members rate one shared backlog (Initiative part: collective-stack / P20)
-
-Ledger: `../initiatives/collective-stack.md` (watane-mods 5447452), story ST5, part P20. Builds on attitudes P18 (done, attitudes#112). Builder Claude, reviewer Codex. spec-check bd1bf9b.
-
-Rows copied verbatim from the ledger (part, need, contract):
-
-| ST5 | rating | P20: rating on an attitudes shared space, only as far as ST5 needs: the convener opens the backlog as one scale whose entries and frame reach every member through the space; each member rates the entries once as themselves and shares in one participant confirmation (rating asks for it; it does not sign); the page and interface show every member's current ratings, the aggregate and the split between people through the existing lenses, and a member who has not shared as missing (unrated is no rating). No server, relay, publishing or signing of rating's own; no own voice (b) needed | "absolute ratings of subjects on dimensions, by people and agents; aggregate, split, score, quadrants" | P18 | no | agreed (round 1, 2026-12-05), waits on P18 | |
-| D20 | P20 rating | attitudes | ST5: the members of a shared space with, per member, whether and when they shared, a missing or silent member marked; for the space, every sharing member's current ratings, one per author per subject and dimension, newest by author, with author, voice, basis, state and provenance, verified against that member's key before rating sees them (a failed check is never shown as the member's); the same aggregate and lens contract over the members, equal to the last digit on every install; a person states as themselves and shares in one participant confirmation, and rating hears when a member's new batch arrives; the scale and its entries reach every member, also one who joins later | C10 |
-| C10 | attitudes | rating (P20; was slots P19) | Need-level only, the attitudes deputy designs it as a C1 extension: shared space, membership, members' current attitudes with real authors, silent members, changed events | attitudes C1 contract tests extended to a shared space of three fixture homes | agreed (2026-12-05: rating's NEED lines D20, attitudes ACCEPT C10 as a C1 extension) |
-
-Story: Dana convenes a shared space and opens "What next" there; Ana and Bo, on their own homes, join, rate every entry once and share. Each home shows all three members' ratings, the same scores and splits, and who has not shared.
-
-1. A scale the convener opens in a shared space, with its frame and its own entries, appears on a second member's home, also on a member who joined after it was opened (F-SHA-1).
-2. A member rates and shares in one confirmation that rating asks attitudes for; before it, nothing of theirs leaves their home; a refusal shares nothing (F-SHA-2).
-3. With three members' batches held and the person's scores shown, every home that excludes the same members shows each member's current ratings per cell, names the batch used per member, and the same scores, splits and divergences under each lens, to the last digit (F-SHA-3).
-4. A member with no batch shows as missing with empty cells (no rating counted); a silent or excluded member shows with attitudes' reason; a new batch arriving updates the page and tells interface callers, while F-RAT-3 hides other members' ratings until the person has rated all (F-SHA-4, F-SHA-5).
-
-Touches: `logic/`, `wit/` (imports only; no change to C2's public records), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md` (Not designed yet: Shared spaces).
-Interfaces: consumes C10 (attitudes `sharing`, attitudes TECHNICAL 8.6) as on attitudes main; creates none. C2 records other mods import stay unchanged (triage imports them).
-Constraints: no server, relay, publishing or signing of rating's own. Batches may be handed in as files (`../attitudes` F-SHR-5) for the outcomes: fetching from a followed member's host waits on watane P21 (S400) and release 0.1.5, and is not this slice's outcome. Agent voices stay local. Two members' homes in tests are fixture homes as attitudes' C1 contract tests build them; the user-sim runs on real installs where watane 0.1.4 allows. deputy compares: the matrix and member list against attitudes' page conventions (no rating design file covers members yet).
-
 ## Done
 
 ## Deputy decisions
+- S401 merge (Paper, 2026-12-06): r2 user-sim line INCONCLUSIVE (outcomes 1 and 3 unreachable through fakes; 2 and 4 held where reachable) taken as accepted under the F2.1 ruling; merged rating#82. The ST5 demo on real installs checks them. Undo: a fix slice if the demo fails.
 - S401 r2 F2.1 (Rock, 2026-12-06): "live outcomes unverified (preview has no identity)" accepted as the recorded limit (attitudes TECHNICAL 8.8: a real three-home run is ST5's acceptance), as for attitudes S397; the user-sim reruns outcomes 1 to 4 through watane-dev fakes and handed-in golden batches. The three-home run on real installs moves to the ST5 demo (after watane P21 and 0.1.5). Undo: a later review round on real installs.
 - S401 (Rock, 2026-12-06): rating FUNCTIONAL 2.7 F-SHA-1 to F-SHA-5 written from the agreed ledger part P20 (spec-change, LOG.md); its VISION parent is the Why and A7, the Order-of-work step is proposed. Undo: retire the ids before S401 merges.
 - S377 (Rock, 2026-12-05): the toolset is built drafts-only; an outside agent's own voice and a judge service wait (spec-check found C1 cannot stamp an outside caller). FUNCTIONAL wording narrowed in the slice; VISION wording proposed to the human. undo: a later slice adds own voice once C1 checks delegation.
