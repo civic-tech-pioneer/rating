@@ -14,7 +14,7 @@ mod shared;
 
 use exports::mods::attitudes::changes;
 use exports::mods::rating::api;
-use mods::attitudes::api as attitudes;
+use mods::attitudes::{api as attitudes, sharing};
 use mods::rating::changes as rating_changes;
 use serde_json::{Value, json};
 use watane::host::{caller, state};
@@ -90,6 +90,173 @@ fn role_item(
         }
     }
     Ok(latest.map(|(_, id)| id))
+}
+
+/// The space a scale lives in.
+fn scale_space(scale: &str) -> Result<String, String> {
+    Ok(model::ensure_kind(scale, model::SCALE)?.space)
+}
+
+/// Refuses a call that states in an agent voice, which a shared space never carries (TECHNICAL 6,
+/// Shared spaces).
+fn local_only(space: &str) -> Result<(), String> {
+    if shared::is_shared(space) {
+        return Err("not_in_shared_space".into());
+    }
+    Ok(())
+}
+
+/// The ratings staged on this home in a shared space (TECHNICAL 6, Shared spaces).
+fn staged_ratings(space: &str) -> Vec<shared::Staged> {
+    state::get(&shared::staged_key(space))
+        .map(|bytes| shared::decode(&bytes))
+        .unwrap_or_default()
+}
+
+/// `rate` in a shared space: the rating stays in this home's host state until `share` (F-SHA-2).
+fn stage_rating(
+    scale: &str,
+    space: &str,
+    entry: &str,
+    dimension: &str,
+    bytes: &[u8],
+    basis: &str,
+) -> Result<String, String> {
+    if !model::dimensions(scale, space)?
+        .iter()
+        .any(|dim| dim.id == dimension && !dim.dropped)
+    {
+        return Err("dimension_missing".into());
+    }
+    let next = shared::Staged {
+        scale: scale.into(),
+        entry: entry.into(),
+        dimension: dimension.into(),
+        value: String::from_utf8_lossy(bytes).into_owned(),
+        basis: basis.into(),
+    };
+    let list = shared::stage(staged_ratings(space), next);
+    state::put(&shared::staged_key(space), &shared::encode(&list));
+    changed(scale);
+    Ok(format!("staged:{entry}:{dimension}"))
+}
+
+/// This home's own cell subject for a staged rating, made when it has none yet: each member rates
+/// on a cell of their own (TECHNICAL 6, Shared spaces).
+fn own_cell(
+    space: &str,
+    home: &str,
+    rating: &shared::Staged,
+    index: &mut CellIndex,
+) -> Result<String, String> {
+    let refs = (rating.entry.clone(), rating.dimension.clone());
+    if let Some(id) = index
+        .iter()
+        .find(|(id, cell)| **cell == refs && shared::maker(id) == Some(home))
+        .map(|(id, _)| id.clone())
+    {
+        return Ok(id);
+    }
+    let title = |id: &str| {
+        model::get(id)
+            .map(|record| record.title)
+            .unwrap_or_default()
+    };
+    let id = model::subject(
+        space,
+        model::CELL,
+        &format!("{} / {}", title(&rating.entry), title(&rating.dimension)),
+        "",
+        vec![rating.entry.clone(), rating.dimension.clone()],
+    )?;
+    index.insert(id.clone(), refs);
+    Ok(id)
+}
+
+/// The `self` statements of one share: every staged rating on this home's own cell for it.
+fn share_changes(
+    staged: &[shared::Staged],
+    mut cell: impl FnMut(&shared::Staged) -> Result<String, String>,
+) -> Result<Vec<sharing::ShareChange>, String> {
+    staged
+        .iter()
+        .map(|rating| {
+            Ok(sharing::ShareChange::State(sharing::ShareStatement {
+                subject: cell(rating)?,
+                kind: model::SCORE.into(),
+                value: rating.value.clone().into_bytes(),
+                basis: rating.basis.clone(),
+                source: "rating page".into(),
+            }))
+        })
+        .collect()
+}
+
+/// A staged rating as the person's own pending row, shown on this home only.
+fn staged_row(rating: &shared::Staged, home: &str) -> api::RatingHistory {
+    api::RatingHistory {
+        id: format!("staged:{}:{}", rating.entry, rating.dimension),
+        author: home.into(),
+        voice: "self".into(),
+        basis: rating.basis.clone(),
+        state: "pending".into(),
+        value: parse_rating(rating.value.as_bytes()),
+        source: "rating page".into(),
+        seq: 0,
+    }
+}
+
+/// Adds this home's staged ratings to their cells as pending rows: shown, never counted.
+fn add_staged(
+    rows: &mut [api::CellRow],
+    entries: &[api::Entry],
+    staged: &[shared::Staged],
+    home: &str,
+) {
+    for rating in staged {
+        let Some(entry) = entries.iter().find(|entry| entry.id == rating.entry) else {
+            continue;
+        };
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.subject == entry.subject && row.dimension == rating.dimension)
+        {
+            row.ratings.push(staged_row(rating, home));
+        }
+    }
+}
+
+/// `create` in a shared space: the item and its entry are new subjects of this home, so the
+/// inclusion is written without reading them back, and goes out in one share.
+fn create_shared(
+    scale: &str,
+    space: &str,
+    title: String,
+    body: String,
+    link: Option<String>,
+) -> Result<String, String> {
+    model::in_share(space, || {
+        model::ensure_creator(scale)?;
+        if title.trim().is_empty() {
+            return Err("title_required".into());
+        }
+        let mut text = body;
+        if let Some(link) = link {
+            text.push('\n');
+            text.push_str(&link);
+        }
+        let item = model::subject(space, model::ITEM, &title, &text, vec![scale.into()])?;
+        let entry = model::subject(
+            space,
+            model::ENTRY,
+            &title,
+            "",
+            vec![scale.into(), item.clone()],
+        )?;
+        model::write(space, &entry, model::INCLUDE, &json!({"in":true}))?;
+        changed(scale);
+        Ok(item)
+    })
 }
 
 fn frame_of(scale: &str) -> Result<(attitudes::SubjectRecord, Value, api::Frame), String> {
@@ -937,57 +1104,64 @@ impl api::Guest for Mod {
         mut frame: api::Frame,
         dimensions: Vec<api::Dimension>,
     ) -> Result<String, String> {
-        let handoff = frame.preset.as_deref() == Some(demo::HANDOFF_PRESET);
-        if handoff {
-            frame.preset = Some("eisenhower".into());
-        }
-        if frame.title.trim().is_empty() {
-            return Err("title_required".into());
-        }
-        if dimensions.is_empty() && frame.preset.as_deref() != Some("eisenhower") {
-            return Err("dimension_required".into());
-        }
-        if dimensions
-            .iter()
-            .any(|dim| dim.weight == 0 || dim.name.trim().is_empty())
-        {
-            return Err("invalid_dimension".into());
-        }
-        model::declare(&external_kinds())?;
-        let creator = model::creator();
-        let id = model::subject(
-            &space,
-            model::SCALE,
-            &frame.title,
-            &frame.purpose,
-            Vec::new(),
-        )?;
-        let mut stored_frame = model::frame_value(&frame, &creator);
-        if handoff {
-            stored_frame["demo"] = json!(true);
-        }
-        model::write(&space, &id, model::FRAME, &stored_frame)?;
-        track_scale(&id)?;
-        if frame.preset.as_deref() == Some("eisenhower") {
-            for name in ["importance", "urgency"] {
-                let dim = api::Dimension {
-                    id: String::new(),
-                    name: name.into(),
-                    description: String::new(),
-                    low: "low".into(),
-                    high: "high".into(),
-                    direction: api::Direction::Value,
-                    weight: 1000,
-                    dropped: false,
-                };
-                write_dimension(&id, &space, dim)?;
+        let sharing_space = space.clone();
+        model::in_share(&sharing_space, move || {
+            let handoff = frame.preset.as_deref() == Some(demo::HANDOFF_PRESET);
+            if handoff {
+                frame.preset = Some("eisenhower".into());
             }
-        }
-        for dimension in dimensions {
-            write_dimension(&id, &space, dimension)?;
-        }
-        changed(&id);
-        Ok(id)
+            if frame.title.trim().is_empty() {
+                return Err("title_required".into());
+            }
+            if dimensions.is_empty() && frame.preset.as_deref() != Some("eisenhower") {
+                return Err("dimension_required".into());
+            }
+            if dimensions
+                .iter()
+                .any(|dim| dim.weight == 0 || dim.name.trim().is_empty())
+            {
+                return Err("invalid_dimension".into());
+            }
+            model::declare(&external_kinds())?;
+            let creator = if shared::is_shared(&space) {
+                shared::home_key(&space)?
+            } else {
+                model::creator()
+            };
+            let id = model::subject(
+                &space,
+                model::SCALE,
+                &frame.title,
+                &frame.purpose,
+                Vec::new(),
+            )?;
+            let mut stored_frame = model::frame_value(&frame, &creator);
+            if handoff {
+                stored_frame["demo"] = json!(true);
+            }
+            model::write(&space, &id, model::FRAME, &stored_frame)?;
+            track_scale(&id)?;
+            if frame.preset.as_deref() == Some("eisenhower") {
+                for name in ["importance", "urgency"] {
+                    let dim = api::Dimension {
+                        id: String::new(),
+                        name: name.into(),
+                        description: String::new(),
+                        low: "low".into(),
+                        high: "high".into(),
+                        direction: api::Direction::Value,
+                        weight: 1000,
+                        dropped: false,
+                    };
+                    write_dimension(&id, &space, dim)?;
+                }
+            }
+            for dimension in dimensions {
+                write_dimension(&id, &space, dimension)?;
+            }
+            changed(&id);
+            Ok(id)
+        })
     }
     fn get(scale: String) -> Result<api::ScaleView, String> {
         let (subject, value, frame) = frame_of(&scale)?;
@@ -1020,76 +1194,92 @@ impl api::Guest for Mod {
         })
     }
     fn set_frame(scale: String, frame: api::Frame) -> Result<(), String> {
-        let (subject, value) = model::ensure_creator(&scale)?;
-        let mut next = model::frame_value(&frame, &model::text(&value, "creator")?);
-        next["roles"] = value["roles"].clone();
-        next["external_kinds"] = value["external_kinds"].clone();
-        if value["demo"] == true {
-            next["demo"] = json!(true);
-        }
-        model::write(&subject.space, &scale, model::FRAME, &next)?;
-        changed(&scale);
-        Ok(())
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (subject, value) = model::ensure_creator(&scale)?;
+            let mut next = model::frame_value(&frame, &model::text(&value, "creator")?);
+            next["roles"] = value["roles"].clone();
+            next["external_kinds"] = value["external_kinds"].clone();
+            if value["demo"] == true {
+                next["demo"] = json!(true);
+            }
+            model::write(&subject.space, &scale, model::FRAME, &next)?;
+            changed(&scale);
+            Ok(())
+        })
     }
     fn archive(scale: String, on: bool) -> Result<(), String> {
-        let (subject, mut frame) = model::ensure_creator(&scale)?;
-        if frame["archived"] == on {
-            return Ok(());
-        }
-        frame["archived"] = json!(on);
-        model::write(&subject.space, &scale, model::FRAME, &frame)?;
-        changed(&scale);
-        Ok(())
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (subject, mut frame) = model::ensure_creator(&scale)?;
+            if frame["archived"] == on {
+                return Ok(());
+            }
+            frame["archived"] = json!(on);
+            model::write(&subject.space, &scale, model::FRAME, &frame)?;
+            changed(&scale);
+            Ok(())
+        })
     }
     fn set_dim(scale: String, dimension: api::Dimension) -> Result<String, String> {
-        let (subject, _) = model::ensure_creator(&scale)?;
-        let id = write_dimension(&scale, &subject.space, dimension)?;
-        changed(&scale);
-        Ok(id)
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (subject, _) = model::ensure_creator(&scale)?;
+            let id = write_dimension(&scale, &subject.space, dimension)?;
+            changed(&scale);
+            Ok(id)
+        })
     }
     fn add(scale: String, subjects: Vec<String>) -> Result<(), String> {
-        let (scale_record, frame, _) = frame_of(&scale)?;
-        if frame["creator"] != model::creator() && frame["open_entries"] != true {
-            return Err("creator_only".into());
-        }
-        for subject in subjects {
-            let target = model::get(&subject)?;
-            if target.space != scale_record.space {
-                return Err("wrong_space".into());
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (scale_record, frame, _) = frame_of(&scale)?;
+            if shared::is_shared(&scale_record.space) {
+                // Entries in a shared space are the creator's (TECHNICAL 6, Shared spaces).
+                model::ensure_creator(&scale)?;
+            } else if frame["creator"] != model::creator() && frame["open_entries"] != true {
+                return Err("creator_only".into());
             }
-            if matching_entry(&scale, &subject, &scale_record.space).is_ok() {
-                continue;
-            }
-            let mut previous = None;
-            for inclusion in model::current(&scale_record.space, model::INCLUDE)? {
-                let entry = model::ensure_kind(&inclusion.subject, model::ENTRY)?;
-                if entry.refs == [scale.clone(), subject.clone()] {
-                    previous = Some(entry.id);
-                    break;
+            for subject in subjects {
+                let target = model::get(&subject)?;
+                if target.space != scale_record.space {
+                    return Err("wrong_space".into());
                 }
-            }
-            let entry = if let Some(id) = previous {
-                id
-            } else {
-                model::subject(
+                if matching_entry(&scale, &subject, &scale_record.space).is_ok() {
+                    continue;
+                }
+                let mut previous = None;
+                for inclusion in model::current(&scale_record.space, model::INCLUDE)? {
+                    let entry = model::ensure_kind(&inclusion.subject, model::ENTRY)?;
+                    if entry.refs == [scale.clone(), subject.clone()] {
+                        previous = Some(entry.id);
+                        break;
+                    }
+                }
+                let entry = if let Some(id) = previous {
+                    id
+                } else {
+                    model::subject(
+                        &scale_record.space,
+                        model::ENTRY,
+                        &target.title,
+                        "",
+                        vec![scale.clone(), subject],
+                    )?
+                };
+                model::write(
                     &scale_record.space,
-                    model::ENTRY,
-                    &target.title,
-                    "",
-                    vec![scale.clone(), subject],
-                )?
-            };
-            model::write(
-                &scale_record.space,
-                &entry,
-                model::INCLUDE,
-                &json!({"in":true}),
-            )?;
-        }
-        changed(&scale);
-        Ok(())
+                    &entry,
+                    model::INCLUDE,
+                    &json!({"in":true}),
+                )?;
+            }
+            changed(&scale);
+            Ok(())
+        })
     }
     fn allow_kind(scale: String, kind: String) -> Result<(), String> {
+        local_only(&scale_space(&scale)?)?;
         let (record, mut frame) = model::ensure_creator(&scale)?;
         if kind.is_empty() || kind.len() > 256 || !kind.contains('#') {
             return Err("invalid_kind".into());
@@ -1117,6 +1307,9 @@ impl api::Guest for Mod {
         link: Option<String>,
     ) -> Result<String, String> {
         let (record, frame, _) = frame_of(&scale)?;
+        if shared::is_shared(&record.space) {
+            return create_shared(&scale, &record.space, title, body, link);
+        }
         if frame["creator"] != model::creator() && frame["open_entries"] != true {
             return Err("creator_only".into());
         }
@@ -1139,18 +1332,21 @@ impl api::Guest for Mod {
         Ok(id)
     }
     fn remove(scale: String, subjects: Vec<String>) -> Result<(), String> {
-        let (record, _) = model::ensure_creator(&scale)?;
-        for subject in subjects {
-            let entry = matching_entry(&scale, &subject, &record.space)?;
-            model::write(
-                &record.space,
-                &entry.id,
-                model::INCLUDE,
-                &json!({"in":false}),
-            )?;
-        }
-        changed(&scale);
-        Ok(())
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (record, _) = model::ensure_creator(&scale)?;
+            for subject in subjects {
+                let entry = matching_entry(&scale, &subject, &record.space)?;
+                model::write(
+                    &record.space,
+                    &entry.id,
+                    model::INCLUDE,
+                    &json!({"in":false}),
+                )?;
+            }
+            changed(&scale);
+            Ok(())
+        })
     }
     fn rate(
         scale: String,
@@ -1165,6 +1361,10 @@ impl api::Guest for Mod {
             return Err("caller_requires_draft".into());
         }
         let (record, _, _) = frame_of(&scale)?;
+        if shared::is_shared(&record.space) && caller::identity() != "page" {
+            // An agent's draft in a shared space waits for attitudes Q2 (TECHNICAL 6, Shared spaces).
+            return Err("shared_page_only".into());
+        }
         let entry = matching_entry(&scale, &subject, &record.space)?;
         let dim = model::ensure_kind(&dimension, model::DIMENSION)?;
         if dim.refs.first() != Some(&scale) {
@@ -1180,6 +1380,9 @@ impl api::Guest for Mod {
             api::RatingValue::Declined => b"declined".to_vec(),
             _ => return Err("invalid_rating".into()),
         };
+        if shared::is_shared(&record.space) {
+            return stage_rating(&scale, &record.space, &entry.id, &dimension, &bytes, &basis);
+        }
         let cell = match cell_subject(&record.space, &entry.id, &dimension)? {
             Some(id) => id,
             None => {
@@ -1232,6 +1435,7 @@ impl api::Guest for Mod {
         Ok(result)
     }
     fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
+        local_only(&scale_space(&scale)?)?;
         if caller::identity() == "page" {
             return Err("use_attitudes_page".into());
         }
@@ -1246,19 +1450,22 @@ impl api::Guest for Mod {
         Ok(())
     }
     fn override_(scale: String, subject: String, milli: Option<u32>) -> Result<(), String> {
-        let (record, _) = model::ensure_creator(&scale)?;
-        if milli.is_some_and(|value| !(1..=9000).contains(&value)) {
-            return Err("invalid_override".into());
-        }
-        let entry = matching_entry(&scale, &subject, &record.space)?;
-        model::write(
-            &record.space,
-            &entry.id,
-            model::OVERRIDE,
-            &json!({"milli":milli}),
-        )?;
-        changed(&scale);
-        Ok(())
+        let space = scale_space(&scale)?;
+        model::in_share(&space, move || {
+            let (record, _) = model::ensure_creator(&scale)?;
+            if milli.is_some_and(|value| !(1..=9000).contains(&value)) {
+                return Err("invalid_override".into());
+            }
+            let entry = matching_entry(&scale, &subject, &record.space)?;
+            model::write(
+                &record.space,
+                &entry.id,
+                model::OVERRIDE,
+                &json!({"milli":milli}),
+            )?;
+            changed(&scale);
+            Ok(())
+        })
     }
     fn scores(scale: String, lens: api::Lens) -> Result<Vec<api::ScoreRow>, String> {
         let view = Self::get(scale.clone())?;
@@ -1276,14 +1483,29 @@ impl api::Guest for Mod {
         let view = Self::get(scale.clone())?;
         let (_, frame) = model::scale_frame(&scale)?;
         let all_records = all_cell_records(&view.space)?;
-        Ok(cells_from_records(
+        let mut rows = cells_from_records(
             &view.entries,
             &view.dimensions,
             &frame,
             &scale,
             &all_records,
             lens,
-        ))
+        );
+        if shared::is_shared(&view.space) {
+            let staged: Vec<_> = staged_ratings(&view.space)
+                .into_iter()
+                .filter(|rating| rating.scale == scale)
+                .collect();
+            if !staged.is_empty() {
+                add_staged(
+                    &mut rows,
+                    &view.entries,
+                    &staged,
+                    &shared::home_key(&view.space)?,
+                );
+            }
+        }
+        Ok(rows)
     }
     fn worklist(
         scale: String,
@@ -1297,6 +1519,15 @@ impl api::Guest for Mod {
             let mut subjects = cell_index(&view.space);
             let draft_cells =
                 own_draft_cells(&drafts, &view.space, &mut subjects, &taker, resolve_cell);
+            let mut draft_cells = draft_cells;
+            if shared::is_shared(&view.space) {
+                // A staged rating covers its cell for the person (F-RAT-3 progress).
+                draft_cells.extend(
+                    staged_ratings(&view.space)
+                        .into_iter()
+                        .map(|rating| (rating.entry, rating.dimension)),
+                );
+            }
             let all_records = all_cell_records(&view.space)?;
             // In a shared space every member's rating is a `self` voice: the person's own is the
             // one authored by this home's key (TECHNICAL 6, Shared spaces).
@@ -1401,7 +1632,15 @@ impl api::Guest for Mod {
                     .iter()
                     .map(rating_history),
             );
-            if let Some(cell) = cell_subject(&view.space, &entry.id, &dim.id)? {
+            if shared::is_shared(&view.space) {
+                let home = shared::home_key(&view.space)?;
+                result.extend(
+                    staged_ratings(&view.space)
+                        .iter()
+                        .filter(|rating| rating.entry == entry.id && rating.dimension == dim.id)
+                        .map(|rating| staged_row(rating, &home)),
+                );
+            } else if let Some(cell) = cell_subject(&view.space, &entry.id, &dim.id)? {
                 result.extend(
                     attitudes::drafts(&view.space)?
                         .iter()
@@ -1420,6 +1659,7 @@ impl api::Guest for Mod {
         dimension: String,
         judge: bool,
     ) -> Result<(), String> {
+        local_only(&scale_space(&scale)?)?;
         let (record, mut frame) = model::ensure_creator(&scale)?;
         let dim = model::ensure_kind(&dimension, model::DIMENSION)?;
         if dim.space != record.space || dim.refs.first() != Some(&scale) {
@@ -1467,6 +1707,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, String> {
+        local_only(&scale_space(&scale)?)?;
         let (_, _, item) = ensure_role_item(scale, name, subject, dimension)?;
         Ok(item)
     }
@@ -1476,6 +1717,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, String> {
+        local_only(&scale_space(&scale)?)?;
         let (space, internal, item) = ensure_role_item(scale, name, subject, dimension)?;
         attitudes::run_role(&space, &internal, &item, 3_600_000)
     }
@@ -1485,6 +1727,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, String> {
+        local_only(&scale_space(&scale)?)?;
         let view = Self::get(scale.clone())?;
         let entry = view
             .entries
@@ -1499,7 +1742,55 @@ impl api::Guest for Mod {
         Ok(id)
     }
     fn run_demo(space: String, answers: Vec<api::DemoAnswer>) -> Result<api::DemoRun, String> {
+        local_only(&space)?;
         demo::run(&space, &answers)
+    }
+    fn members(space: String) -> Result<Vec<api::MemberRow>, String> {
+        Ok(sharing::members(&space)?
+            .members
+            .into_iter()
+            .map(|member| api::MemberRow {
+                key: member.key,
+                convener: member.convener,
+                this_home: member.this_home,
+                state: shared::state_name(member.state).into(),
+                seq: member.seq,
+                seen: member.seen,
+                reason: member.reason,
+            })
+            .collect())
+    }
+    fn share(space: String) -> Result<api::ShareResult, String> {
+        if !shared::is_shared(&space) {
+            return Err("not_shared".into());
+        }
+        if caller::identity() != "page" {
+            return Err("shared_page_only".into());
+        }
+        let staged = staged_ratings(&space);
+        if staged.is_empty() {
+            return Err("nothing_to_share".into());
+        }
+        let home = shared::home_key(&space)?;
+        let mut index = cell_index(&space);
+        let changes = share_changes(&staged, |rating| {
+            own_cell(&space, &home, rating, &mut index)
+        })?;
+        save_subject_index(&space, "cell", &index);
+        // One confirmation for every staged rating; on any refusal they stay staged (F-SHA-2).
+        let batch = sharing::share(&space, &changes)?;
+        state::put(&shared::staged_key(&space), &shared::encode(&[]));
+        let mut scales: Vec<&str> = staged.iter().map(|rating| rating.scale.as_str()).collect();
+        scales.sort_unstable();
+        scales.dedup();
+        for scale in scales {
+            changed(scale);
+        }
+        Ok(api::ShareResult {
+            seq: batch.seq,
+            ratings: staged.len() as u32,
+            written: batch.written,
+        })
     }
 }
 impl changes::Guest for Mod {
@@ -1509,6 +1800,19 @@ impl changes::Guest for Mod {
         for id in tracked_scales() {
             if let Ok((subject, _)) = model::scale_frame(&id) {
                 by_space.entry(subject.space).or_default().push(id);
+            }
+        }
+        // A member's new batch concerns every scale of the shared space, also on a home that never
+        // opened one (F-SHA-5).
+        for space in sharing::spaces().unwrap_or_default() {
+            if by_space.contains_key(&space) {
+                continue;
+            }
+            if let Ok(frames) = model::current(&space, model::FRAME) {
+                let scales = shared_scales(&space, &frames);
+                if !scales.is_empty() {
+                    by_space.insert(space, scales);
+                }
             }
         }
         for (space, scales) in by_space {
@@ -1525,6 +1829,18 @@ impl changes::Guest for Mod {
             }
         }
     }
+}
+
+/// The scales a shared space holds: each frame its scale's maker wrote, once.
+fn shared_scales(space: &str, frames: &[attitudes::Attitude]) -> Vec<String> {
+    let mut scales: Vec<String> = frames
+        .iter()
+        .filter(|frame| shared::frames(space, &frame.subject, &frame.author))
+        .map(|frame| frame.subject.clone())
+        .collect();
+    scales.sort();
+    scales.dedup();
+    scales
 }
 
 /// Each entry's current override from one read of the space's override records: the newest by seq
@@ -2308,5 +2624,91 @@ mod tests {
             &attitude("self", "opinion", "stated", b"5"),
             None
         )); // a local space is unchanged
+    }
+
+    #[test]
+    fn s401_3_ac6_a_shared_space_lists_the_scales_its_makers_framed() {
+        use three_homes::*;
+        let frame = |subject: String, author: &str| attitudes::Attitude {
+            subject,
+            author: author.into(),
+            kind: model::FRAME.into(),
+            ..rating(author, 1, 0, b"{}")
+        };
+        let dana = id(model::SCALE, DANA, 1);
+        let records = [
+            frame(dana.clone(), DANA),
+            frame(dana.clone(), BO),
+            frame(id(model::SCALE, DANA, 9), ANA),
+        ];
+        assert_eq!(shared_scales(SPACE, &records), [dana]); // F-SHA-5: each scale of the space, framed by its maker, hears a new batch
+    }
+
+    #[test]
+    fn s401_3_ac4_a_staged_rating_shows_as_pending_and_counts_nowhere() {
+        use three_homes::*;
+        let view = view();
+        let cells = group_cells(records(), |id| Ok(refs(id))).expect("grouped");
+        let mut rows = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &json!({"muted":[],"roles":[]}),
+            &view.id,
+            &cells,
+            both(),
+        );
+        let before = (rows[3].count, rows[3].mean);
+        let staged = shared::Staged {
+            scale: view.id.clone(),
+            entry: view.entries[1].id.clone(),
+            dimension: view.dimensions[1].id.clone(),
+            value: "9000".into(),
+            basis: "opinion".into(),
+        };
+        add_staged(&mut rows, &view.entries, &[staged], ANA);
+        let pending = rows[3].ratings.last().expect("pending row");
+        assert_eq!(
+            (pending.state.as_str(), pending.author.as_str()),
+            ("pending", ANA)
+        ); // F-SHA-2: the person's own, on this home only
+        assert_eq!(pending.value, Some(9000));
+        assert_eq!((rows[3].count, rows[3].mean), before); // F-SHA-3: a staged rating is in no count or mean
+    }
+
+    #[test]
+    fn s401_3_ac3_one_share_carries_every_staged_rating_as_self_statements() {
+        use three_homes::*;
+        let view = view();
+        let staged: Vec<shared::Staged> = [(0, 0, "7000"), (1, 1, "declined")]
+            .iter()
+            .map(|(e, d, v)| shared::Staged {
+                scale: view.id.clone(),
+                entry: view.entries[*e].id.clone(),
+                dimension: view.dimensions[*d].id.clone(),
+                value: (*v).into(),
+                basis: "opinion".into(),
+            })
+            .collect();
+        let changes = share_changes(&staged, |rating| {
+            Ok(format!("{}:{ANA}.{}", model::CELL, rating.dimension.len()))
+        })
+        .expect("changes");
+        assert_eq!(changes.len(), 2); // F-SHA-2: one share, every staged rating
+        let sharing::ShareChange::State(first) = &changes[0] else {
+            panic!("a statement");
+        };
+        assert_eq!(
+            (
+                first.kind.as_str(),
+                first.value.as_slice(),
+                first.source.as_str()
+            ),
+            (model::SCORE, b"7000".as_slice(), "rating page")
+        ); // F-SHA-2: the person's rating as rating stores it
+        assert!(shared::maker(&first.subject) == Some(ANA)); // F-SHA-2: on this home's own cell
+        assert_eq!(
+            share_changes(&staged, |_| Err("refused".into())).err(),
+            Some("refused".into())
+        ); // F-SHA-2: a failure before the share sends nothing
     }
 }

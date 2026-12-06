@@ -1,0 +1,371 @@
+{
+  "fakes": {
+    "mods:attitudes/sharing": {
+      "members": {
+        "ok": {
+          "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
+          "title": "What next",
+          "convener": "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy",
+          "asker": "local/attitudes",
+          "joined": true,
+          "members": [
+            {
+              "key": "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy",
+              "convener": true,
+              "this-home": false,
+              "state": "shared",
+              "seq": 2,
+              "seen": 1765000000000,
+              "reason": null
+            },
+            {
+              "key": "47pjoycnsrfmxikm95jh13y88e8qnhzu5kungjpxyepgt7a8krpy",
+              "convener": false,
+              "this-home": true,
+              "state": "missing",
+              "seq": null,
+              "seen": null,
+              "reason": null
+            },
+            {
+              "key": "9teh5dundno48dprx5eyrc8omyrbp5euze3o8mn77qetk1rooy1o",
+              "convener": false,
+              "this-home": false,
+              "state": "silent",
+              "seq": 3,
+              "seen": 1765000100000,
+              "reason": "unreachable"
+            }
+          ]
+        }
+      },
+      "spaces": {
+        "ok": [
+          "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff"
+        ]
+      }
+    },
+    "mods:attitudes/api": {
+      "get": {
+        "ok": {
+          "id": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+          "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
+          "kind": "local/rating#rating.scale",
+          "title": "What next",
+          "body": "",
+          "refs": [],
+          "origin": {
+            "capability": "local/rating",
+            "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff"
+          }
+        }
+      },
+      "current": {
+        "ok": [
+          {
+            "id": "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy/2/0",
+            "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
+            "author": "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy",
+            "voice": "self",
+            "subject": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+            "kind": "local/rating#rating.frame",
+            "value": [
+              123,
+              34,
+              116,
+              105,
+              116,
+              108,
+              101,
+              34,
+              58,
+              32,
+              34,
+              87,
+              104,
+              97,
+              116,
+              32,
+              110,
+              101,
+              120,
+              116,
+              34,
+              44,
+              32,
+              34,
+              112,
+              117,
+              114,
+              112,
+              111,
+              115,
+              101,
+              34,
+              58,
+              32,
+              34,
+              34,
+              44,
+              32,
+              34,
+              111,
+              112,
+              101,
+              110,
+              95,
+              101,
+              110,
+              116,
+              114,
+              105,
+              101,
+              115,
+              34,
+              58,
+              32,
+              102,
+              97,
+              108,
+              115,
+              101,
+              44,
+              32,
+              34,
+              112,
+              114,
+              101,
+              115,
+              101,
+              116,
+              34,
+              58,
+              32,
+              110,
+              117,
+              108,
+              108,
+              44,
+              32,
+              34,
+              97,
+              114,
+              99,
+              104,
+              105,
+              118,
+              101,
+              100,
+              34,
+              58,
+              32,
+              102,
+              97,
+              108,
+              115,
+              101,
+              44,
+              32,
+              34,
+              99,
+              114,
+              101,
+              97,
+              116,
+              111,
+              114,
+              34,
+              58,
+              32,
+              34,
+              56,
+              105,
+              121,
+              98,
+              120,
+              111,
+              57,
+              101,
+              101,
+              113,
+              114,
+              105,
+              105,
+              114,
+              105,
+              122,
+              98,
+              107,
+              117,
+              119,
+              52,
+              103,
+              53,
+              54,
+              122,
+              49,
+              113,
+              106,
+              111,
+              109,
+              103,
+              120,
+              102,
+              53,
+              110,
+              106,
+              112,
+              100,
+              103,
+              121,
+              51,
+              105,
+              107,
+              57,
+              110,
+              107,
+              122,
+              119,
+              99,
+              97,
+              103,
+              121,
+              34,
+              44,
+              32,
+              34,
+              109,
+              117,
+              116,
+              101,
+              100,
+              34,
+              58,
+              32,
+              91,
+              93,
+              125
+            ],
+            "basis": "opinion",
+            "prov": {
+              "capability": "local/rating",
+              "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
+              "source": "rating"
+            },
+            "seq": 2,
+            "state": "stated"
+          }
+        ]
+      },
+      "drafts": {
+        "ok": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "call": "api.members",
+      "args": {
+        "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff"
+      },
+      "returns": {
+        "ok": [
+          {
+            "key": "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy",
+            "convener": true,
+            "this-home": false,
+            "state": "shared",
+            "seq": 2,
+            "seen": 1765000000000,
+            "reason": null
+          },
+          {
+            "key": "47pjoycnsrfmxikm95jh13y88e8qnhzu5kungjpxyepgt7a8krpy",
+            "convener": false,
+            "this-home": true,
+            "state": "missing",
+            "seq": null,
+            "seen": null,
+            "reason": null
+          },
+          {
+            "key": "9teh5dundno48dprx5eyrc8omyrbp5euze3o8mn77qetk1rooy1o",
+            "convener": false,
+            "this-home": false,
+            "state": "silent",
+            "seq": 3,
+            "seen": 1765000100000,
+            "reason": "unreachable"
+          }
+        ]
+      }
+    },
+    {
+      "call": "api.share",
+      "args": {
+        "space": "default"
+      },
+      "returns": {
+        "err": "not_shared"
+      }
+    },
+    {
+      "call": "api.share",
+      "args": {
+        "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff"
+      },
+      "returns": {
+        "err": "nothing_to_share"
+      }
+    },
+    {
+      "call": "api.run-demo",
+      "args": {
+        "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
+        "answers": []
+      },
+      "returns": {
+        "err": "not_in_shared_space"
+      }
+    },
+    {
+      "call": "api.allow-kind",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "kind": "local/x#y"
+      },
+      "returns": {
+        "err": "not_in_shared_space"
+      }
+    },
+    {
+      "call": "api.set-frame",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "frame": {
+          "title": "Renamed",
+          "purpose": "",
+          "open-entries": false,
+          "preset": null,
+          "archived": false,
+          "muted": []
+        }
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "deliver": "changes.changed",
+      "args": {},
+      "emits": [
+        {
+          "event": "changes.scores-changed",
+          "args": {
+            "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1"
+          }
+        }
+      ]
+    }
+  ]
+}
