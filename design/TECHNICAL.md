@@ -468,6 +468,7 @@ budget above, and neither creates a scale nor replays an answer.
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
+| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (P18); rating does not use it yet (Not designed yet) |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
@@ -480,3 +481,7 @@ The PLAN Deputy decisions of 2026-12-01 ruled Q1–Q3:
 - **Q1 Agent weight:** each agent voice weighs as one author.
 - **Q2 Weighted spread:** spread uses the included rating values, without lens weights.
 - **Q3 Reveal:** F-RAT-3 holds; the page reveals others after Dana rates every entry or deliberately opens scores.
+
+## Not designed yet
+
+- **Shared spaces (FUNCTIONAL 2.7: F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5).** How rating reads a shared space through C10 (N7), keys its cells by member, and asks for a share. Needed by the ST5 slice (`../initiatives/collective-stack.md`, part P20); its build team designs it here.

@@ -82,6 +82,16 @@ It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitud
 - **F-PAG-8** With a two-axis preset, a 2×2 plot places each entry, and entries glide as ratings change; the Eisenhower quadrants are labelled.
 - **F-PAG-9** Rating is one keystroke per cell (1 to 9) while walking the worklist, so a person rates a whole scale without the mouse.
 
+### 2.7 Shared spaces
+
+Stage 5 of `../attitudes/design/VISION.md`: several people, each on their own watane home, rate in one shared space (`../attitudes` F-SHR-1 to F-SHR-10). Rating runs no server or relay and publishes or signs nothing of its own; attitudes carries the batches.
+
+- **F-SHA-1** A scale its creator opens in a shared space reaches every member with its frame and the entries the scale created, also a member who joins later (`../attitudes` F-SHR-9). Only the creator frames it (F-SCL-1 to F-SCL-4, F-SCL-8).
+- **F-SHA-2** Each member rates the entries as themselves. Their ratings leave their home only when they share: rating asks attitudes for the share, and the member gives it in one confirmation in the watane app (`../attitudes` F-SHR-3, F-SHR-8). Agent voices are not shared until attitudes decides their place there (`../attitudes` F-SHR-3, its TECHNICAL Q2); an agent only drafts.
+- **F-SHA-3** Once F-RAT-3 lets a person's scores show, the page and the interface show them, for each scale in a shared space, every member's current ratings (their newest accepted batch, `../attitudes` F-SHR-6) and the scores, splits and divergences over them through the lenses of F-SCO-6. Every home that holds the same batches and excludes the same members shows the same numbers, to the last digit (A7), and names the batch it used for each member.
+- **F-SHA-4** Each member shows as shared (with when this home received their newest batch), missing, silent or excluded, with the reason attitudes gives (`../attitudes` F-SHR-7). A missing member's cells are empty, never a rating (F-RAT-2).
+- **F-SHA-5** When a member's new batch arrives, interface callers are told the scores changed (F-API-1), and the page updates once the person's scores show; while they are hidden, nothing on the page updates, animates or opens to show another member's rating (F-RAT-3).
+
 ## 3. Journeys
 
 **Dana opens a scale.** On the rating page Dana opens "What next" from the
