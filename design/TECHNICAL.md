@@ -526,7 +526,8 @@ source `rating page`. The person gives one confirmation in the watane app
 belong to emits `scores-changed`; on any error (`refused`, `no_identity`,
 `batch_too_large`, ...) the staged ratings stay as they were and nothing
 leaves the home. `share` with nothing staged is `nothing_to_share`. An
-outside caller's `rate` in a shared space is `shared_page_only`: an agent's
+outside caller's `rate` in a shared space is `shared_page_only`, with either
+`draft` value (this check comes before `caller_requires_draft`): an agent's
 draft there waits until attitudes decides agent voices in shared spaces.
 
 A staged rating is the person's own and is shown only on this home: in
