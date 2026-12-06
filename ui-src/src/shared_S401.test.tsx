@@ -21,21 +21,21 @@ const members = [
   { key: DAN, convener: false, 'this-home': false, state: 'silent', seq: null, seen: null, reason: 'no batch for 3 days' },
   { key: 'eeeeeeee77778888', convener: false, 'this-home': false, state: 'excluded', seq: null, seen: null, reason: 'left the space' },
 ];
-type Opts = { space?: string; creator?: string; ratings?: unknown[]; share?: () => unknown };
+type Opts = { space?: string; creator?: string; ratings?: unknown[]; share?: () => unknown; listed?: { ratings: number; splits: number }; work?: unknown[] };
 function mount(opts: Opts = {}) {
   const space = opts.space ?? 'shared:team';
   const calls: { name: string; args: any }[] = [];
   const ratings = opts.ratings ?? [row(ME, 7000), row(ME, 3000, 'pending', null), row(BOB, 9000)];
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 1, ratings: 3, splits: 0 }] };
+    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 1, ...(opts.listed ?? { ratings: 3, splits: 0 }) }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.members') return { ok: members };
     if (name === 'api.get') return { ok: { id: 'sc', space, creator: opts.creator ?? BOB, frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 's0', dimension: 'd1', count: 2, mean: 8, spread: 2, split: true, divergence: true, ratings }] };
     if (name === 'api.inspect') return { ok: ratings };
     if (name === 'api.scores') return { ok: [{ subject: 's0', score: 1, 'override-value': null, place: 1, value: 1, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: null }] };
-    if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 's0', dimension: 'd1', need: 'rate', reason: '', priority: 1 }] : [] };
+    if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 's0', dimension: 'd1', need: 'rate', reason: '', priority: 1 }] : opts.work ?? [] };
     if (name === 'api.share') return (opts.share ?? (() => ({ ok: { seq: 4, ratings: 1, written: 2 } })))();
     if (name === 'api.rate') return { ok: 'staged:s0:d1' };
     return { err: 'unexpected call' };
@@ -156,4 +156,32 @@ test('ac5_F-SHA-1_the_entry_form_shows_only_to_the_scales_creator', async () => 
   await open(mine.root);
   await vi.waitFor(() => expect(mine.root.textContent).toContain('Create entry'));
   expect(mine.root.textContent).not.toContain('Only the creator of this scale adds entries.');
+});
+
+test('r1_F1.1_F-RAT-3_the_shared_scale_list_shows_no_counts_of_other_members_while_scores_are_hidden', async () => {
+  // Bob and Dan rated: the list's counts are theirs, and this home has not shown scores.
+  const { root } = mount({ listed: { ratings: 5, splits: 2 }, ratings: [row(BOB, 9000), row(DAN, 1000)],
+    work: [{ subject: 's0', dimension: 'd1', need: 'split', reason: 'Bob and Dan disagree', priority: 9 }] });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  const listed = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))!.textContent!;
+  expect(listed()).not.toMatch(/\d+ ratings?\b/);
+  expect(listed()).not.toMatch(/\d+ splits?\b/);
+  expect(listed()).toContain('ratings hidden');
+  // Inside, the split worklist and the cell count stay hidden too.
+  await open(root);
+  expect(root.querySelector('.cell')!.textContent).toContain('0 ratings');
+  expect(root.textContent).not.toContain('Bob and Dan disagree');
+  expect(root.textContent).not.toContain('Splits and second looks');
+  // Back on the list, still nothing of theirs.
+  click(root, 'All scales');
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  expect(listed()).not.toMatch(/\d+ ratings?\b|\d+ splits?\b/);
+});
+
+test('r1_F1.1_a_local_scale_list_keeps_its_counts', async () => {
+  const { root } = mount({ space: 'default', listed: { ratings: 5, splits: 2 } });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  const listed = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))!.textContent!;
+  expect(listed).toContain('5 ratings');
+  expect(listed).toContain('2 splits');
 });
