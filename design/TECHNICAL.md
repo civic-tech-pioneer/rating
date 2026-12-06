@@ -458,6 +458,109 @@ none for an empty list. This single C1 frame read is inside the event
 budget above, and neither creates a scale nor replays an answer.
 
 
+### Shared spaces
+
+FUNCTIONAL 2.7 (F-SHA-1 to F-SHA-5) on attitudes' C10 (N7; attitudes
+TECHNICAL 8). A space is shared when its id starts with `shared:`; every
+other space keeps the rules above unchanged. Rating runs no server, relay,
+publishing or signing: attitudes builds, signs, checks and holds every batch.
+
+**What rating reads.** On a shared space C1 `current` returns only the
+attitudes of the members' accepted batches, each with `author` the member's
+key, voice `self` and `seq` its batch (attitudes 8.5); `get` resolves a
+subject from its maker's batch; subject ids are `<kind>:<maker key>.<n>`.
+Nothing pending enters (attitudes D6), so two homes that hold the same
+batches and exclude the same members read the same list, and rating's
+arithmetic (section 3) over it gives the same numbers to the last digit
+(A7). Rating adds nothing home-specific to a number.
+
+**Who frames.** The scale's creator is the key in its subject id (its
+maker). A `rating.frame`, `rating.dim`, `rating.include` or
+`rating.override` counts only when its author is that key, and a
+dimension or entry only when it refers to that scale; another member's
+record on the creator's scale is ignored, whatever it says (F-SHA-1). The
+frame value's `creator` field is not read there; `scale-view.creator` is
+the maker key. A member who joins later reads the scale, its dimensions and
+entries from the creator's newest batch, since subjects travel with their
+maker (attitudes F-SHR-9). Entries are the creator's in this slice: a
+member's own entry on an open scale waits for a later slice.
+
+**Ratings, keyed by member.** Each member rates on a `rating.cell`
+subject of their own (C1 mints it with their key), with refs (entry,
+dimension). Cells therefore group by refs, not by id: every `rating.score`
+on a cell subject whose refs name (entry, dimension) belongs to that cell,
+newest per (author, voice). A member has one current rating per cell, the
+one in their newest accepted batch; a member with no batch has none, so
+their cells are empty, never a middle value (F-SHA-4, F-RAT-2). Only `self`
+voices travel, so every rating in a shared space is a person's; the
+agents-only lens shows none there.
+
+**Creator calls share at once.** C1 refuses a capability's own voice in a
+shared space (`agent_voice_not_shared`), and only `sharing.share` states
+`self` for a capability. So in a shared space `open-scale`, `set-frame`,
+`archive`, `set-dim`, `add`, `create`, `remove` and `override` create their
+subjects with C1 `subject` (local until shared), then send their records
+as `self` statements in one `sharing.share`: one confirmation per call in
+the watane app. Only the page calls them there (`shared_page_only` for any
+other caller), because the share signs as the person, and only on the
+creator's home (`creator_only` when this home's key is not the maker key).
+A refused share returns its code and changes nothing that travels; the
+subjects it made stay local and unshared. `allow-kind`, `configure-role`,
+`prepare-role-item`, `run-role`, `complete-role` and `run-demo` return
+`not_in_shared_space`: roles state in agent voices, which do not travel
+(attitudes Q2).
+
+**Rating, then sharing.** In a shared space the page's `rate` stores the
+rating in rating's host state on this home (`rating-staged:<space>`, keyed
+by entry and dimension; the newest replaces the older, `declined` too) and
+returns `staged:<entry>:<dimension>`. Nothing reaches C1 or another home.
+`share(space)` (C2, page only) sends every staged rating of the space in
+one `sharing.share`: for each, this home's own cell subject (made now if
+it has none) and a `self` statement of `rating.score` with its basis and
+source `rating page`. The person gives one confirmation in the watane app
+(F-SHA-2). On success the staged ratings are cleared and each scale they
+belong to emits `scores-changed`; on any error (`refused`, `no_identity`,
+`batch_too_large`, ...) the staged ratings stay as they were and nothing
+leaves the home. `share` with nothing staged is `nothing_to_share`. An
+outside caller's `rate` in a shared space is `shared_page_only`: an agent's
+draft there waits until attitudes decides agent voices in shared spaces.
+
+A staged rating is the person's own and is shown only on this home: in
+`cells` and `inspect` as a row with state `pending`, author this home's
+key, voice `self`, source `rating page`, never in a count, mean, spread,
+split, divergence or score; and in the `self` taker worklist, as covering
+its cell. This home's key comes from `sharing.members` (the member with
+`this-home`).
+
+**Members.** `members(space)` (C2) returns attitudes' `sharing.members`
+list as `member-row`s: key, convener, this-home, state (`shared`,
+`silent`, `missing` or `excluded`), the batch `seq`, `seen` (when this home
+received that batch, attitudes' clock) and attitudes' reason. Each rating
+row of `cells` and `inspect` carries its batch `seq`, so a page names the
+batch it used per member (F-SHA-3). A local space returns `not_shared`.
+
+**Events.** Attitudes emits `changed()` when a share or a check stores a
+batch. Rating's callback reads one print per shared space it may read
+(`sharing.spaces()`), besides its tracked scales, and emits
+`scores-changed` for each scale whose frame that space holds, so a member
+who never opened a scale still hears of a new batch (F-SHA-5). The page
+re-reads on it; while the person's scores are hidden it shows only their
+own ratings, as F-RAT-3 says (section 6, above), so another member's batch
+changes nothing visible.
+
+**Tests.** C1's contract fakes give one answer per function, so the
+three-member reads are unit tests in `logic/src/shared.rs` over C1
+records shaped as attitudes' C10 contract tests return them (fixture homes
+of three keys); `tests/shared.json` covers the calls and refusals that one
+answer per function can show. A watane preview has no identity, so no
+shared space opens there; a run on three real installs is the user-sim's.
+
+Not protected: the person's yes covers a digest, not the values (attitudes
+S2); a static host can withhold a newer batch (attitudes S1); a refused
+share leaves the cell subjects it made in C1, where the next share of any
+of rating's kinds carries them (titles name an entry and a dimension, no
+value).
+
 ## 7. What rating needs
 
 | # | From | Need | Today |
@@ -465,10 +568,10 @@ budget above, and neither creates a scale nor replays an answer.
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins 0.1.4 since S401 (C10 needs it) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
-| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (P18); rating does not use it yet (Not designed yet) |
+| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main `0292365` (P18); rating reads it since S401 (section 6, Shared spaces) |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
@@ -484,4 +587,6 @@ The PLAN Deputy decisions of 2026-12-01 ruled Q1–Q3:
 
 ## Not designed yet
 
-- **Shared spaces (FUNCTIONAL 2.7: F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5).** How rating reads a shared space through C10 (N7), keys its cells by member, and asks for a share. Needed by the ST5 slice (`../initiatives/collective-stack.md`, part P20); its build team designs it here.
+- **Fetching from a followed member's host.** Batches reach a home today by
+  `owner.offer` on the attitudes page (attitudes F-SHR-5); a fetch waits on
+  watane P21 and its release.
