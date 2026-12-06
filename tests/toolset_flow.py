@@ -83,7 +83,7 @@ def main():
                                         'clientInfo': {'name': 'toolset-flow', 'version': '1'}})['result']
         tools = {tool['name']: tool for tool in agent.rpc('tools/list')['result']['tools']}
         functions = wit_functions()
-        assert len(functions) == 22, functions
+        assert len(functions) == 24, functions  # S401: members and share
         for function in functions:
             tool = tools[f'rating_api_{function}']  # F-API-2: each C2 function is a tool <local>_<interface>_<function>
             assert len(tool['name'].encode()) <= 64, tool['name']  # F-API-2: within the host's 64-byte tool-name limit
@@ -180,6 +180,8 @@ def main():
                           dimension=effort) == (True, 'creator_only')
         assert agent.call('retract', scale=scale, subject=created,
                           dimension=effort) == (True, 'caller_voice_not_supported')
+        # F-SHA-2: only the page shares the person's staged ratings; an agent is refused.
+        assert agent.call('share', space='shared:' + 'y' * 52 + '.' + '0' * 32) == (True, 'shared_page_only')
         assert agent.ok('get', scale=scale) == frame_before
         assert agent.ok('inspect', scale=scale, subject=created, dimension=effort) == stated
 
