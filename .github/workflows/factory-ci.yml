@@ -73,7 +73,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: d7263c3d4468405569d589b0993b2598b64ae369 # attitudes' own mock pin (tests/role_mock.py): its watane-host WIT equals attitudes'
+          ref: d7263c3d4468405569d589b0993b2598b64ae369 # attitudes' own mock pin (tests/role_mock.py): its world.wit is copied to attitudes, attitudes' host.wit to it below
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's Linux release (a mod's gate needs it)
@@ -101,6 +101,10 @@ jobs:
           # watane-dev compares vendored provider WIT byte for byte. Attitudes'
           # copy adds comments to the same C5 interface, so align CI.
           cp ../agentic-harness/mock/wit/world.wit wit/deps/agent/world.wit
+          # The same for the host WIT: attitudes vendors watane 0.1.4's host.wit
+          # (followed-keys, identity-sign, picked-folder), the mock pin the
+          # older copy, and add refuses a provider whose watane-host differs.
+          cp wit/deps/watane-host/host.wit ../agentic-harness/mock/wit/deps/watane-host/host.wit
           watane-dev add ../agentic-harness/mock --json
           cd ../rating
           watane-dev add ../attitudes --json
