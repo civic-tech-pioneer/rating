@@ -10,6 +10,7 @@ mod attitudes_agg;
 mod demo;
 mod math;
 mod model;
+mod shared;
 
 use exports::mods::attitudes::changes;
 use exports::mods::rating::api;
@@ -127,7 +128,9 @@ fn entries(scale: &str, space: &str) -> Result<Vec<api::Entry>, String> {
             continue;
         }
         let entry = model::ensure_kind(&inclusion.subject, model::ENTRY)?;
-        if entry.refs.first().is_none_or(|id| id != scale) {
+        if entry.refs.first().is_none_or(|id| id != scale)
+            || !shared::frames(space, scale, &inclusion.author)
+        {
             continue;
         }
         let subject_id = entry.refs.get(1).ok_or("invalid_entry")?;
@@ -169,6 +172,9 @@ fn all_entries(space: &str) -> Result<std::collections::BTreeMap<String, Vec<api
         let [scale, subject_id] = entry.refs.as_slice() else {
             return Err("invalid_entry".into());
         };
+        if !shared::frames(space, scale, &inclusion.author) {
+            continue;
+        }
         by_scale.entry(scale.clone()).or_default().push(api::Entry {
             id: entry.id,
             subject: subject_id.clone(),
@@ -193,6 +199,9 @@ fn all_dimensions(
         let Some(scale) = subject.refs.first() else {
             return Err("invalid_dimension".into());
         };
+        if !shared::frames(space, scale, &record.author) {
+            continue;
+        }
         by_scale
             .entry(scale.clone())
             .or_default()
@@ -454,6 +463,12 @@ fn own_draft_cells(
         .collect()
 }
 
+/// Whether a current rating is the participant's own: its `self` voice, and in a shared space
+/// authored by this home's key `home`.
+fn own_rating(item: &attitudes::Attitude, home: Option<&str>) -> bool {
+    item.voice == "self" && home.is_none_or(|key| item.author == key)
+}
+
 fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
     let author_voice = (attitude.author.clone(), attitude.voice.clone());
     if by_voice
@@ -467,9 +482,21 @@ fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
 fn all_cell_records(space: &str) -> Result<CellRecords, String> {
     let mut subjects = cell_index(space);
     subjects.extend(subject_index(space, "role"));
+    group_cells(model::current(space, model::SCORE)?, |id| {
+        resolve_cell(space, id, &mut subjects)
+    })
+}
+
+/// Ratings by cell, keyed by the cell subject's refs (entry, dimension), newest per author and
+/// voice: in a shared space each member rates on a cell subject of their own (TECHNICAL 6, Shared
+/// spaces).
+fn group_cells(
+    records: Vec<attitudes::Attitude>,
+    mut resolve: impl FnMut(&str) -> Result<Option<(String, String)>, String>,
+) -> Result<CellRecords, String> {
     let mut cells = std::collections::BTreeMap::<(String, String), VoiceRecords>::new();
-    for attitude in model::current(space, model::SCORE)? {
-        if let Some((entry, dimension)) = resolve_cell(space, &attitude.subject, &mut subjects)? {
+    for attitude in records {
+        if let Some((entry, dimension)) = resolve(&attitude.subject)? {
             let by_voice = cells.entry((entry, dimension)).or_default();
             insert_latest(by_voice, attitude);
         }
@@ -672,6 +699,198 @@ fn ensure_role_item(
     Ok((view.space, internal, item))
 }
 
+/// The score rows of one scale from its ratings by cell and its creator's overrides: pure, so
+/// every home that reads the same records computes the same rows (A7; TECHNICAL 3).
+fn score_rows(
+    view: &api::ScaleView,
+    frame: &Value,
+    all_records: &CellRecords,
+    overrides: &std::collections::BTreeMap<String, u32>,
+    lens: api::Lens,
+) -> Vec<api::ScoreRow> {
+    let scale = &view.id;
+    let cells = cells_from_records(
+        &view.entries,
+        &view.dimensions,
+        frame,
+        scale,
+        all_records,
+        lens,
+    );
+    let mut rows = Vec::new();
+    for entry in &view.entries {
+        let mut dims = Vec::new();
+        let mut splits = Vec::new();
+        let mut divergences = Vec::new();
+        let mut importance = None;
+        let mut urgency = None;
+        for dimension in view.dimensions.iter().filter(|dim| !dim.dropped) {
+            let cell = cells
+                .iter()
+                .find(|row| row.subject == entry.subject && row.dimension == dimension.id);
+            let ratings = cell
+                .map(|row| row.ratings.iter().filter_map(|r| r.value).collect())
+                .unwrap_or_default();
+            let direction = match dimension.direction {
+                api::Direction::Value => math::Direction::Value,
+                api::Direction::Factor => math::Direction::Factor,
+                api::Direction::Cost => math::Direction::Cost,
+            };
+            dims.push(math::DimensionScore {
+                id: dimension.id.clone(),
+                direction,
+                weight: dimension.weight,
+                ratings,
+            });
+            if let Some(cell) = cell {
+                if cell.split {
+                    splits.push(dimension.name.clone());
+                }
+                if cell.divergence {
+                    divergences.push(dimension.name.clone());
+                }
+                if dimension.name.eq_ignore_ascii_case("importance") {
+                    importance = cell.mean;
+                }
+                if dimension.name.eq_ignore_ascii_case("urgency") {
+                    urgency = cell.mean;
+                }
+            }
+        }
+        let computed = math::score(&dims);
+        let weight_sum = |direction: api::Direction| -> f64 {
+            view.dimensions
+                .iter()
+                .filter(|dim| dim.direction == direction && !dim.dropped)
+                .filter(|dim| {
+                    cells.iter().any(|cell| {
+                        cell.subject == entry.subject
+                            && cell.dimension == dim.id
+                            && cell.mean.is_some()
+                    })
+                })
+                .map(|dim| f64::from(dim.weight))
+                .sum()
+        };
+        let value_weight = weight_sum(api::Direction::Value);
+        let factor_weight = weight_sum(api::Direction::Factor);
+        let cost_weight = weight_sum(api::Direction::Cost);
+        let parts = view
+            .dimensions
+            .iter()
+            .filter(|dim| !dim.dropped)
+            .map(|dim| {
+                let cell = cells
+                    .iter()
+                    .find(|row| row.subject == entry.subject && row.dimension == dim.id);
+                let mean = cell.and_then(|row| row.mean);
+                let weight = f64::from(dim.weight);
+                let part = mean.and_then(|value| match dim.direction {
+                    api::Direction::Value if value_weight > 0.0 => Some(
+                        weight * value / value_weight * computed.factor.unwrap_or(1.0)
+                            / computed.cost.unwrap_or(1.0),
+                    ),
+                    api::Direction::Factor if factor_weight > 0.0 => {
+                        Some(((value - 1.0) / 8.0).powf(weight / factor_weight))
+                    }
+                    api::Direction::Cost if cost_weight > 0.0 => Some(weight * value / cost_weight),
+                    _ => None,
+                });
+                api::DimensionPart {
+                    dimension: dim.id.clone(),
+                    count: cell.map_or(0, |row| row.count),
+                    mean,
+                    spread: cell.map_or(0.0, |row| row.spread),
+                    part,
+                }
+            })
+            .collect();
+        let override_value = overrides.get(&entry.id).copied();
+        let quadrant = importance.zip(urgency).map(|(i, u)| {
+            match (i >= 5.0, u >= 5.0) {
+                (true, true) => "do",
+                (true, false) => "schedule",
+                (false, true) => "delegate",
+                (false, false) => "drop",
+            }
+            .to_string()
+        });
+        rows.push(api::ScoreRow {
+            subject: entry.subject.clone(),
+            score: computed.score,
+            override_value,
+            place: None,
+            value: computed.value,
+            factor: computed.factor,
+            cost: computed.cost,
+            parts,
+            missing: computed.missing,
+            splits,
+            divergences,
+            quadrant,
+        });
+    }
+    let hidden_agent_scores = if lens.population == api::Population::People {
+        let agent_cells = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            frame,
+            scale,
+            all_records,
+            api::Lens {
+                population: api::Population::Agents,
+                basis: lens.basis,
+            },
+        );
+        view.entries
+            .iter()
+            .map(|entry| {
+                let dims = view
+                    .dimensions
+                    .iter()
+                    .filter(|dim| !dim.dropped)
+                    .map(|dim| math::DimensionScore {
+                        id: dim.id.clone(),
+                        direction: match dim.direction {
+                            api::Direction::Value => math::Direction::Value,
+                            api::Direction::Factor => math::Direction::Factor,
+                            api::Direction::Cost => math::Direction::Cost,
+                        },
+                        weight: dim.weight,
+                        ratings: agent_cells
+                            .iter()
+                            .find(|row| row.subject == entry.subject && row.dimension == dim.id)
+                            .map(|row| {
+                                row.ratings
+                                    .iter()
+                                    .filter_map(|rating| rating.value)
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                    })
+                    .collect::<Vec<_>>();
+                (entry.subject.clone(), math::score(&dims).score)
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    } else {
+        std::collections::BTreeMap::new()
+    };
+    let counts = cells.iter().fold(
+        std::collections::BTreeMap::<String, u32>::new(),
+        |mut acc, cell| {
+            *acc.entry(cell.subject.clone()).or_default() += cell.count;
+            acc
+        },
+    );
+    rows.sort_by(|a, b| compare_score_rows(a, b, &counts, &hidden_agent_scores));
+    for (index, row) in rows.iter_mut().enumerate() {
+        if row.score.is_some() || row.override_value.is_some() {
+            row.place = Some((index + 1) as u32);
+        }
+    }
+    rows
+}
+
 impl api::Guest for Mod {
     fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         let mut rows = Vec::new();
@@ -679,6 +898,9 @@ impl api::Guest for Mod {
         let by_scale = all_entries(&space)?;
         let by_dimension = all_dimensions(&space)?;
         for item in model::current(&space, model::FRAME)? {
+            if !shared::frames(&space, &item.subject, &item.author) {
+                continue;
+            }
             let value = model::decode(&item.value)?;
             let frame = model::read_frame(&value)?;
             if frame.archived != archived {
@@ -772,7 +994,10 @@ impl api::Guest for Mod {
         Ok(api::ScaleView {
             id: scale.clone(),
             space: subject.space.clone(),
-            creator: model::text(&value, "creator")?,
+            creator: match shared::maker(&scale).filter(|_| shared::is_shared(&subject.space)) {
+                Some(key) => key.to_string(),
+                None => model::text(&value, "creator")?,
+            },
             frame,
             dimensions: model::dimensions(&scale, &subject.space)?,
             entries: entries(&scale, &subject.space)?,
@@ -1039,189 +1264,13 @@ impl api::Guest for Mod {
         let view = Self::get(scale.clone())?;
         let (_, frame) = model::scale_frame(&scale)?;
         let all_records = all_cell_records(&view.space)?;
-        let cells = cells_from_records(
-            &view.entries,
-            &view.dimensions,
-            &frame,
-            &scale,
-            &all_records,
-            lens,
+        let overrides = newest_overrides(
+            model::current(&view.space, model::OVERRIDE)?
+                .into_iter()
+                .filter(|record| shared::frames(&view.space, &scale, &record.author))
+                .collect(),
         );
-        let overrides = newest_overrides(model::current(&view.space, model::OVERRIDE)?);
-        let mut rows = Vec::new();
-        for entry in &view.entries {
-            let mut dims = Vec::new();
-            let mut splits = Vec::new();
-            let mut divergences = Vec::new();
-            let mut importance = None;
-            let mut urgency = None;
-            for dimension in view.dimensions.iter().filter(|dim| !dim.dropped) {
-                let cell = cells
-                    .iter()
-                    .find(|row| row.subject == entry.subject && row.dimension == dimension.id);
-                let ratings = cell
-                    .map(|row| row.ratings.iter().filter_map(|r| r.value).collect())
-                    .unwrap_or_default();
-                let direction = match dimension.direction {
-                    api::Direction::Value => math::Direction::Value,
-                    api::Direction::Factor => math::Direction::Factor,
-                    api::Direction::Cost => math::Direction::Cost,
-                };
-                dims.push(math::DimensionScore {
-                    id: dimension.id.clone(),
-                    direction,
-                    weight: dimension.weight,
-                    ratings,
-                });
-                if let Some(cell) = cell {
-                    if cell.split {
-                        splits.push(dimension.name.clone());
-                    }
-                    if cell.divergence {
-                        divergences.push(dimension.name.clone());
-                    }
-                    if dimension.name.eq_ignore_ascii_case("importance") {
-                        importance = cell.mean;
-                    }
-                    if dimension.name.eq_ignore_ascii_case("urgency") {
-                        urgency = cell.mean;
-                    }
-                }
-            }
-            let computed = math::score(&dims);
-            let weight_sum = |direction: api::Direction| -> f64 {
-                view.dimensions
-                    .iter()
-                    .filter(|dim| dim.direction == direction && !dim.dropped)
-                    .filter(|dim| {
-                        cells.iter().any(|cell| {
-                            cell.subject == entry.subject
-                                && cell.dimension == dim.id
-                                && cell.mean.is_some()
-                        })
-                    })
-                    .map(|dim| f64::from(dim.weight))
-                    .sum()
-            };
-            let value_weight = weight_sum(api::Direction::Value);
-            let factor_weight = weight_sum(api::Direction::Factor);
-            let cost_weight = weight_sum(api::Direction::Cost);
-            let parts = view
-                .dimensions
-                .iter()
-                .filter(|dim| !dim.dropped)
-                .map(|dim| {
-                    let cell = cells
-                        .iter()
-                        .find(|row| row.subject == entry.subject && row.dimension == dim.id);
-                    let mean = cell.and_then(|row| row.mean);
-                    let weight = f64::from(dim.weight);
-                    let part = mean.and_then(|value| match dim.direction {
-                        api::Direction::Value if value_weight > 0.0 => Some(
-                            weight * value / value_weight * computed.factor.unwrap_or(1.0)
-                                / computed.cost.unwrap_or(1.0),
-                        ),
-                        api::Direction::Factor if factor_weight > 0.0 => {
-                            Some(((value - 1.0) / 8.0).powf(weight / factor_weight))
-                        }
-                        api::Direction::Cost if cost_weight > 0.0 => {
-                            Some(weight * value / cost_weight)
-                        }
-                        _ => None,
-                    });
-                    api::DimensionPart {
-                        dimension: dim.id.clone(),
-                        count: cell.map_or(0, |row| row.count),
-                        mean,
-                        spread: cell.map_or(0.0, |row| row.spread),
-                        part,
-                    }
-                })
-                .collect();
-            let override_value = overrides.get(&entry.id).copied();
-            let quadrant = importance.zip(urgency).map(|(i, u)| {
-                match (i >= 5.0, u >= 5.0) {
-                    (true, true) => "do",
-                    (true, false) => "schedule",
-                    (false, true) => "delegate",
-                    (false, false) => "drop",
-                }
-                .to_string()
-            });
-            rows.push(api::ScoreRow {
-                subject: entry.subject.clone(),
-                score: computed.score,
-                override_value,
-                place: None,
-                value: computed.value,
-                factor: computed.factor,
-                cost: computed.cost,
-                parts,
-                missing: computed.missing,
-                splits,
-                divergences,
-                quadrant,
-            });
-        }
-        let hidden_agent_scores = if lens.population == api::Population::People {
-            let agent_cells = cells_from_records(
-                &view.entries,
-                &view.dimensions,
-                &frame,
-                &scale,
-                &all_records,
-                api::Lens {
-                    population: api::Population::Agents,
-                    basis: lens.basis,
-                },
-            );
-            view.entries
-                .iter()
-                .map(|entry| {
-                    let dims = view
-                        .dimensions
-                        .iter()
-                        .filter(|dim| !dim.dropped)
-                        .map(|dim| math::DimensionScore {
-                            id: dim.id.clone(),
-                            direction: match dim.direction {
-                                api::Direction::Value => math::Direction::Value,
-                                api::Direction::Factor => math::Direction::Factor,
-                                api::Direction::Cost => math::Direction::Cost,
-                            },
-                            weight: dim.weight,
-                            ratings: agent_cells
-                                .iter()
-                                .find(|row| row.subject == entry.subject && row.dimension == dim.id)
-                                .map(|row| {
-                                    row.ratings
-                                        .iter()
-                                        .filter_map(|rating| rating.value)
-                                        .collect()
-                                })
-                                .unwrap_or_default(),
-                        })
-                        .collect::<Vec<_>>();
-                    (entry.subject.clone(), math::score(&dims).score)
-                })
-                .collect::<std::collections::BTreeMap<_, _>>()
-        } else {
-            std::collections::BTreeMap::new()
-        };
-        let counts = cells.iter().fold(
-            std::collections::BTreeMap::<String, u32>::new(),
-            |mut acc, cell| {
-                *acc.entry(cell.subject.clone()).or_default() += cell.count;
-                acc
-            },
-        );
-        rows.sort_by(|a, b| compare_score_rows(a, b, &counts, &hidden_agent_scores));
-        for (index, row) in rows.iter_mut().enumerate() {
-            if row.score.is_some() || row.override_value.is_some() {
-                row.place = Some((index + 1) as u32);
-            }
-        }
-        Ok(rows)
+        Ok(score_rows(&view, &frame, &all_records, &overrides, lens))
     }
     fn cells(scale: String, lens: api::Lens) -> Result<Vec<api::CellRow>, String> {
         let view = Self::get(scale.clone())?;
@@ -1249,13 +1298,20 @@ impl api::Guest for Mod {
             let draft_cells =
                 own_draft_cells(&drafts, &view.space, &mut subjects, &taker, resolve_cell);
             let all_records = all_cell_records(&view.space)?;
+            // In a shared space every member's rating is a `self` voice: the person's own is the
+            // one authored by this home's key (TECHNICAL 6, Shared spaces).
+            let home = if shared::is_shared(&view.space) {
+                Some(shared::home_key(&view.space)?)
+            } else {
+                None
+            };
             let mut rows = Vec::new();
             for entry in &view.entries {
                 let mut coverage = 0u32;
                 let mut missing = Vec::new();
                 for dim in view.dimensions.iter().filter(|dim| !dim.dropped) {
                     let current = cell_records(&all_records, &entry.id, &dim.id);
-                    let has_own = current.iter().any(|item| item.voice == "self")
+                    let has_own = current.iter().any(|item| own_rating(item, home.as_deref()))
                         || draft_cells.contains(&(entry.id.clone(), dim.id.clone()));
                     if has_own {
                         coverage += 1;
@@ -2016,5 +2072,241 @@ mod tests {
         assert_eq!(records.len(), 2);
         assert_eq!(records[&("alice".into(), "self".into())].value, b"5000");
         assert_eq!(records[&("bob".into(), "self".into())].value, b"7000");
+    }
+
+    /// Three fixture homes of one shared space, as attitudes' C10 contract tests read them: Dana
+    /// (the creator), Ana and Bo; keys are RFC 8032 test keys (attitudes design/sharing/DESIGN.md).
+    mod three_homes {
+        use super::*;
+
+        pub const DANA: &str = "8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy";
+        pub const ANA: &str = "47pjoycnsrfmxikm95jh13y88e8qnhzu5kungjpxyepgt7a8krpy";
+        pub const BO: &str = "9teh5dundno48dprx5eyrc8omyrbp5euze3o8mn77qetk1rooy1o";
+        pub const SPACE: &str = "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff";
+
+        pub fn id(kind: &str, key: &str, n: u32) -> String {
+            format!("{kind}:{key}.{n}")
+        }
+
+        /// One member's current rating from their batch `seq`, on their own cell subject `n`.
+        pub fn rating(author: &str, seq: u64, n: u32, value: &[u8]) -> attitudes::Attitude {
+            attitudes::Attitude {
+                id: format!("{author}/{seq}/{n}"),
+                space: SPACE.into(),
+                author: author.into(),
+                voice: "self".into(),
+                subject: id(model::CELL, author, n),
+                kind: model::SCORE.into(),
+                value: value.to_vec(),
+                basis: "opinion".into(),
+                prov: attitudes::Provenance {
+                    capability: "local/rating".into(),
+                    space: SPACE.into(),
+                    source: "rating page".into(),
+                },
+                seq,
+                state: "stated".into(),
+            }
+        }
+
+        /// Dana's scale: two entries, importance (VALUE) and effort (COST).
+        pub fn view() -> api::ScaleView {
+            let dim = |n: u32, name: &str, direction: api::Direction| api::Dimension {
+                id: id(model::DIMENSION, DANA, n),
+                name: name.into(),
+                description: String::new(),
+                low: "low".into(),
+                high: "high".into(),
+                direction,
+                weight: 1000,
+                dropped: false,
+            };
+            let entry = |n: u32, title: &str| api::Entry {
+                id: id(model::ENTRY, DANA, n),
+                subject: id(model::ITEM, DANA, n),
+                title: title.into(),
+                body: String::new(),
+                link: None,
+                origin: "local/rating".into(),
+            };
+            api::ScaleView {
+                id: id(model::SCALE, DANA, 1),
+                space: SPACE.into(),
+                creator: DANA.into(),
+                frame: api::Frame {
+                    title: "What next".into(),
+                    purpose: String::new(),
+                    open_entries: false,
+                    preset: None,
+                    archived: false,
+                    muted: Vec::new(),
+                },
+                dimensions: vec![
+                    dim(2, "importance", api::Direction::Value),
+                    dim(3, "effort", api::Direction::Cost),
+                ],
+                entries: vec![entry(4, "Ship weekly"), entry(5, "Fix search")],
+                roles: Vec::new(),
+            }
+        }
+
+        /// The cell refs of each member's own cell subjects: (member, n) -> (entry, dimension).
+        pub fn refs(subject: &str) -> Option<(String, String)> {
+            let view = view();
+            let n: usize = subject.rsplit_once('.')?.1.parse().ok()?;
+            let (entry, dim) = (n / 10, n % 10);
+            Some((
+                view.entries.get(entry)?.id.clone(),
+                view.dimensions.get(dim)?.id.clone(),
+            ))
+        }
+
+        /// Every member's batch: cell n = 10 × entry + dimension.
+        pub fn records() -> Vec<attitudes::Attitude> {
+            vec![
+                rating(DANA, 2, 0, b"7000"),
+                rating(DANA, 2, 1, b"2000"),
+                rating(DANA, 2, 10, b"3000"),
+                rating(DANA, 2, 11, b"5000"),
+                rating(ANA, 1, 0, b"9000"),
+                rating(ANA, 1, 1, b"4000"),
+                rating(ANA, 1, 10, b"1000"),
+                rating(BO, 3, 0, b"2000"),
+                rating(BO, 3, 1, b"3000"),
+                rating(BO, 3, 10, b"8000"),
+                rating(BO, 3, 11, b"declined"),
+            ]
+        }
+
+        pub fn both() -> api::Lens {
+            api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            }
+        }
+    }
+
+    #[test]
+    fn s401_2_ac2_three_members_own_cell_subjects_form_one_cell() {
+        use three_homes::*;
+        let cells = group_cells(records(), |id| Ok(refs(id))).expect("grouped");
+        let view = view();
+        let key = (view.entries[0].id.clone(), view.dimensions[0].id.clone());
+        let authors: Vec<&str> = cells[&key].iter().map(|r| r.author.as_str()).collect();
+        assert_eq!(authors, [ANA, DANA, BO]); // F-SHA-3: every member's current rating, one per author
+        let rows = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &json!({"muted":[],"roles":[]}),
+            &view.id,
+            &cells,
+            both(),
+        );
+        assert_eq!(rows[0].count, 3); // F-SHA-3: three members, three ratings in the cell
+        assert_eq!(
+            rows[0].ratings.iter().map(|r| r.seq).collect::<Vec<_>>(),
+            [1, 2, 3]
+        ); // F-SHA-3: each rating names the batch it came from
+        assert!(rows[0].split); // F-SHA-3: {7, 9, 2} splits across people
+    }
+
+    #[test]
+    fn s401_2_ac3_every_home_with_the_same_batches_computes_the_same_numbers() {
+        use three_homes::*;
+        let view = view();
+        let frame = json!({"muted":[],"roles":[]});
+        let overrides = std::collections::BTreeMap::new();
+        // Each home reads the same accepted batches; only the order C1 lists them in could differ.
+        let mut reversed = records();
+        reversed.reverse();
+        let homes = [records(), reversed];
+        let outputs: Vec<(Vec<api::CellRow>, Vec<api::ScoreRow>)> = homes
+            .into_iter()
+            .map(|batch| {
+                let cells = group_cells(batch, |id| Ok(refs(id))).expect("grouped");
+                (
+                    cells_from_records(
+                        &view.entries,
+                        &view.dimensions,
+                        &frame,
+                        &view.id,
+                        &cells,
+                        both(),
+                    ),
+                    score_rows(&view, &frame, &cells, &overrides, both()),
+                )
+            })
+            .collect();
+        let bits = |rows: &[api::ScoreRow]| {
+            rows.iter()
+                .map(|row| (row.subject.clone(), row.score.map(f64::to_bits), row.place))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(bits(&outputs[0].1), bits(&outputs[1].1)); // F-SHA-3: same scores to the last digit (A7)
+        assert_eq!(
+            outputs[0]
+                .0
+                .iter()
+                .map(|c| (
+                    c.count,
+                    c.mean.map(f64::to_bits),
+                    c.spread.to_bits(),
+                    c.split
+                ))
+                .collect::<Vec<_>>(),
+            outputs[1]
+                .0
+                .iter()
+                .map(|c| (
+                    c.count,
+                    c.mean.map(f64::to_bits),
+                    c.spread.to_bits(),
+                    c.split
+                ))
+                .collect::<Vec<_>>()
+        ); // F-SHA-3: same cells and splits on every home
+        // Ship weekly: value mean(7, 9, 2) = 6, cost mean(2, 4, 3) = 3, score 2.
+        assert_eq!(outputs[0].1[0].score, Some(2.0)); // F-SHA-3: the score over all three members
+    }
+
+    #[test]
+    fn s401_2_ac4_a_member_without_a_batch_leaves_their_cells_empty() {
+        use three_homes::*;
+        let view = view();
+        let only_dana_and_bo: Vec<_> = records().into_iter().filter(|r| r.author != ANA).collect();
+        let cells = group_cells(only_dana_and_bo, |id| Ok(refs(id))).expect("grouped");
+        let rows = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &json!({"muted":[],"roles":[]}),
+            &view.id,
+            &cells,
+            both(),
+        );
+        assert_eq!(rows[0].count, 2); // F-SHA-4: a missing member adds no rating
+        assert!(rows[0].ratings.iter().all(|r| r.author != ANA)); // F-SHA-4: nothing stands in for them
+        assert_eq!(rows[3].count, 1); // F-SHA-4: Bo declined, Ana is missing: only Dana's number counts
+        assert_eq!(rows[3].mean, Some(5.0)); // F-RAT-2: a missing rating is no rating, never a middle value
+    }
+
+    #[test]
+    fn s401_2_ac1_ac5_the_creator_of_a_shared_scale_is_its_maker_key() {
+        use three_homes::*;
+        let scale = id(model::SCALE, DANA, 1);
+        assert_eq!(shared::maker(&scale), Some(DANA)); // F-SHA-1: get gives the maker key as creator
+        assert!(!shared::frames(SPACE, &scale, ANA)); // F-SHA-1: Ana's frame, dim or entry on Dana's scale is ignored
+        assert!(shared::frames(SPACE, &scale, DANA)); // F-SHA-1: Dana's counts
+    }
+
+    #[test]
+    fn s401_2_own_rating_in_a_shared_space_is_this_homes_key() {
+        use three_homes::*;
+        let bo = rating(BO, 3, 0, b"2000");
+        assert!(own_rating(&bo, Some(BO))); // F-RAT-3: Bo's home counts Bo's rating as his own
+        assert!(!own_rating(&bo, Some(ANA))); // F-RAT-3: on Ana's home it is another member's
+        assert!(own_rating(
+            &attitude("self", "opinion", "stated", b"5"),
+            None
+        )); // a local space is unchanged
     }
 }

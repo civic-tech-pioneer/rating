@@ -1,7 +1,7 @@
 //! C1 storage mapping for rating scales, owned by design/TECHNICAL.md sections 1–2.
-use crate::api;
 use crate::mods::attitudes::api as attitudes;
 use crate::watane::host::caller;
+use crate::{api, shared};
 use serde_json::{Value, json};
 
 pub const SCALE: &str = "local/rating#rating.scale";
@@ -63,18 +63,6 @@ pub fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>, Stri
     attitudes::current(space, &[kind.into()], None)
 }
 
-pub fn current_one(
-    space: &str,
-    kind: &str,
-    id: &str,
-) -> Result<Option<attitudes::Attitude>, String> {
-    Ok(
-        attitudes::current(space, &[kind.into()], Some(&[id.into()]))?
-            .into_iter()
-            .last(),
-    )
-}
-
 pub fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String, String> {
     let bytes = serde_json::to_vec(value).map_err(|_| "encode_error".to_string())?;
     attitudes::state(
@@ -131,7 +119,11 @@ pub fn text(value: &Value, key: &str) -> Result<String, String> {
 
 pub fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
     let subject = ensure_kind(scale, SCALE)?;
-    let frame = current_one(&subject.space, FRAME, scale)?.ok_or("frame_missing")?;
+    // In a shared space only the scale's maker frames it (TECHNICAL 6, Shared spaces).
+    let frame = attitudes::current(&subject.space, &[FRAME.into()], Some(&[scale.into()]))?
+        .into_iter()
+        .rfind(|record| shared::frames(&subject.space, scale, &record.author))
+        .ok_or("frame_missing")?;
     Ok((subject, decode(&frame.value)?))
 }
 
@@ -187,7 +179,9 @@ pub fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>, Strin
     let mut result = Vec::new();
     for record in current(space, DIM)? {
         let subject = ensure_kind(&record.subject, DIMENSION)?;
-        if subject.refs.first().is_some_and(|id| id == scale) {
+        if subject.refs.first().is_some_and(|id| id == scale)
+            && shared::frames(space, scale, &record.author)
+        {
             result.push(read_dimension(record.subject, &decode(&record.value)?)?);
         }
     }
