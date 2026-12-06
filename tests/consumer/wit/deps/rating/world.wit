@@ -47,6 +47,7 @@ world rating {
   import watane:host/state@0.1.0;
   import watane:host/caller@0.1.0;
   import mods:attitudes/api@0.1.0;
+  import mods:attitudes/sharing@0.1.0;
   export mods:attitudes/changes@0.1.0;
   import changes;
   export api;
