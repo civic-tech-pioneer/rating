@@ -1,0 +1,20 @@
+{
+  "fakes": {
+    "mods:attitudes/sharing": {
+      "members": {
+        "err": "not_shared"
+      }
+    }
+  },
+  "steps": [
+    {
+      "call": "api.members",
+      "args": {
+        "space": "default"
+      },
+      "returns": {
+        "err": "not_shared"
+      }
+    }
+  ]
+}

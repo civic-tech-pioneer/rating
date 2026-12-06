@@ -146,7 +146,7 @@ Claim-taking is outside S248.
 
 `wit/world.wit` is C2 as built. Watane serves it to rating's page, to
 granted mods, and to agents as an MCP toolset (The toolset, below). The
-caller rules below hold for every caller; the third column says "outside
+caller rules below hold for every caller (narrowed in a shared space: Shared spaces, below); the third column says "outside
 caller" for a mod or an agent alike. The page calls C2 only;
 its links hand the participant to attitudes for approval and confirmation.
 
@@ -174,11 +174,14 @@ its links hand the participant to attitudes for approval and confirmation.
 | `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
 | `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
 | `run-demo(space, answers)` | `demo-run` (scale ID, steps done, steps in all) | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); runs the next steps of seeding the demo scale in `space` and replaying all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay`; the caller calls again until done equals the total (Demo, below). |
+| `members(space)` | `list<member-row>` (key, convener, this-home, state, seq, seen, reason) | Any granted caller; attitudes' `sharing.members`, which needs a read of one of rating's kinds in the space; a local space gives `not_shared` (Shared spaces, below). |
+| `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
 
 `changes.scores-changed(scale)` is the C2 event. All calls return
 `result<_, string>`; string error codes include `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
-`use_attitudes_page`, `caller_voice_not_supported` and `taker_mismatch`,
+`use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
+`not_shared`, `shared_page_only`, `nothing_to_share` and `not_in_shared_space`,
 plus dependency-specific C1 errors. These preserve more detail than the
 five error classes proposed before the WIT was built.
 

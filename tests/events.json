@@ -170,6 +170,11 @@
       "drafts": {
         "ok": []
       }
+    },
+    "mods:attitudes/sharing": {
+      "spaces": {
+        "ok": []
+      }
     }
   },
   "steps": [

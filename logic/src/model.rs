@@ -1,5 +1,5 @@
 //! C1 storage mapping for rating scales, owned by design/TECHNICAL.md sections 1–2.
-use crate::mods::attitudes::api as attitudes;
+use crate::mods::attitudes::{api as attitudes, sharing};
 use crate::watane::host::caller;
 use crate::{api, shared};
 use serde_json::{Value, json};
@@ -63,8 +63,53 @@ pub fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>, Stri
     attitudes::current(space, &[kind.into()], None)
 }
 
+thread_local! {
+    /// The records one creator call writes in a shared space, sent in one share (TECHNICAL 6,
+    /// Shared spaces); none outside `in_share`.
+    static SHARE: std::cell::RefCell<Option<Vec<sharing::ShareChange>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs a creator call: in a shared space its records collect and go out in one
+/// `sharing.share`, one confirmation, and only the page may call it there; elsewhere `call` runs
+/// as before.
+pub fn in_share<T>(space: &str, call: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    if !shared::is_shared(space) {
+        return call();
+    }
+    if caller::identity() != "page" {
+        return Err("shared_page_only".into());
+    }
+    SHARE.with(|cell| *cell.borrow_mut() = Some(Vec::new()));
+    let result = call();
+    let changes = SHARE
+        .with(|cell| cell.borrow_mut().take())
+        .unwrap_or_default();
+    let value = result?;
+    if !changes.is_empty() {
+        sharing::share(space, &changes)?;
+    }
+    Ok(value)
+}
+
 pub fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String, String> {
     let bytes = serde_json::to_vec(value).map_err(|_| "encode_error".to_string())?;
+    if shared::is_shared(space) {
+        let change = sharing::ShareChange::State(sharing::ShareStatement {
+            subject: id.into(),
+            kind: kind.into(),
+            value: bytes,
+            basis: "opinion".into(),
+            source: "rating".into(),
+        });
+        return SHARE.with(|cell| match cell.borrow_mut().as_mut() {
+            Some(changes) => {
+                changes.push(change);
+                Ok(format!("shared:{id}"))
+            }
+            None => Err("not_in_shared_space".into()),
+        });
+    }
     attitudes::state(
         space,
         id,
@@ -129,6 +174,16 @@ pub fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), Str
 
 pub fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
     let (subject, frame) = scale_frame(scale)?;
+    if shared::is_shared(&subject.space) {
+        // Only the scale's maker, from its own home's page (TECHNICAL 6, Shared spaces).
+        if creator() != "page" {
+            return Err("shared_page_only".into());
+        }
+        if shared::maker(scale) != Some(shared::home_key(&subject.space)?.as_str()) {
+            return Err("creator_only".into());
+        }
+        return Ok((subject, frame));
+    }
     if !may_edit(&frame, &creator()) {
         return Err("creator_only".into());
     }

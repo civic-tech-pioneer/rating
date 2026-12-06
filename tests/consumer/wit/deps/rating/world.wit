@@ -19,6 +19,8 @@ interface api {
   record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32 }
   record demo-answer { idea: string, role: string, value: list<u8> }
   record demo-run { scale: string, done: u32, total: u32 }
+  record member-row { key: string, convener: bool, this-home: bool, state: string, seq: option<u64>, seen: option<u64>, reason: option<string> }
+  record share-result { seq: u64, ratings: u32, written: bool }
   scales: func(space: string, archived: bool) -> result<list<scale-row>, string>;
   open-scale: func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
   get: func(scale: string) -> result<scale-view, string>;
@@ -41,6 +43,8 @@ interface api {
   run-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
   complete-role: func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
   run-demo: func(space: string, answers: list<demo-answer>) -> result<demo-run, string>;
+  members: func(space: string) -> result<list<member-row>, string>;
+  share: func(space: string) -> result<share-result, string>;
 }
 interface changes { scores-changed: func(scale: string); }
 world rating {
