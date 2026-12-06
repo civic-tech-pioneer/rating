@@ -203,29 +203,30 @@ rules above hold whatever an entry names: they, not the toolset, keep an
 agent from stating, retracting or governing a scale it did not open.
 
 **Which functions are tools.** The toolset a participant gives a person's
-coding agent names these sixteen:
+coding agent names these seventeen:
 
 | Tool | Why |
 |---|---|
-| `scales`, `get`, `scores`, `cells`, `inspect` | reading, as the page reads |
+| `scales`, `get`, `scores`, `cells`, `inspect`, `members` | reading, as the page reads |
 | `worklist` | taking work, with taker `agent:<handle>` (section 4) |
 | `add`, `create` | adding entries, where the scale is open to entries |
 | `rate` | drafts only; `draft=false` is `caller_requires_draft` |
 | `open-scale` | an agent may open a scale for its own work (a backlog to triage); it becomes that scale's creator as `agent:<handle>` |
 | `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
 
-And leaves these six out:
+And leaves these seven out:
 
 | Not a tool | Why |
 |---|---|
 | `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts on the attitudes page |
 | `configure-role`, `prepare-role-item`, `run-role` | role wiring: they declare C1 roles and start agent sessions on the participant's plan; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
 | `complete-role` | finishes a role session the page started; the answer is the role's verified voice, so an agent gains nothing by calling it |
+| `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
 | `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
 
-An entry `rating:api` also serves these six; rating still refuses the
+An entry `rating:api` also serves these seven; rating still refuses the
 first four to any caller that is not the scale's creator, and `retract`
-to every outside caller (tests/toolset_flow.py). A watane preview's
+and `share` to every outside caller (tests/toolset_flow.py). A watane preview's
 implicit toolset `preview` holds every function of every enabled mod,
 attitudes' `owner` included: a development convenience, never a
 participant's toolset, which never names `attitudes:owner` (confirmation

@@ -74,7 +74,7 @@ export const readable = (code: string, space = '') => {
     'too many page calls': 'The page asked for too much at once. Wait a moment, then try again.',
     creator_only: 'Only the creator of this scale can change it, so nothing left this home.',
     refused: 'The share was refused, so nothing left this home. Your ratings are still here; try sharing again.',
-    no_identity: 'This home has no identity in this shared space yet, so nothing left this home. Join the space on the attitudes page, then share again.',
+    no_identity: 'Sharing needs your watane identity, so nothing left this home. Open this page in the watane app with your identity, then share again.',
     nothing_to_share: 'You have no ratings waiting, so nothing left this home. Rate an entry first.',
     shared_page_only: 'Only the rating page can share ratings, so nothing left this home. Use the Share my ratings button on this page.',
     not_in_shared_space: 'That is not available in a shared space, so nothing left this home.',
