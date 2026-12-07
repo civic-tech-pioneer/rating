@@ -41,6 +41,23 @@ fn track_scale(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Runs a read, declaring rating's kinds first when C1 answers `not_declared` in a shared space: a
+/// member who only joined has made no call that declares (S422; TECHNICAL 6, Shared spaces). The
+/// declaration grants nothing; the person approves it on the attitudes page (attitudes D001).
+fn declared_on_need<T>(
+    shared: bool,
+    declare: impl FnOnce() -> Result<(), String>,
+    read: impl Fn() -> Result<T, String>,
+) -> Result<T, String> {
+    match read() {
+        Err(code) if shared && code == "not_declared" => {
+            declare()?;
+            read()
+        }
+        other => other,
+    }
+}
+
 fn external_kinds() -> Vec<String> {
     let mut kinds = Vec::new();
     for id in tracked_scales() {
@@ -1071,46 +1088,55 @@ fn score_rows(
     rows
 }
 
+/// The scale rows of a space (`scales`), read as C1 allows.
+fn scale_rows(space: &str, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
+    let mut rows = Vec::new();
+    let all_records = all_cell_records(space)?;
+    let by_scale = all_entries(space)?;
+    let by_dimension = all_dimensions(space)?;
+    for item in model::current(space, model::FRAME)? {
+        if !shared::frames(space, &item.subject, &item.author) {
+            continue;
+        }
+        let value = model::decode(&item.value)?;
+        let frame = model::read_frame(&value)?;
+        if frame.archived != archived {
+            continue;
+        }
+        let entries = by_scale.get(&item.subject).map_or(&[][..], Vec::as_slice);
+        let dimensions = by_dimension
+            .get(&item.subject)
+            .map_or(&[][..], Vec::as_slice);
+        let cells = cells_from_records(
+            entries,
+            dimensions,
+            &value,
+            &item.subject,
+            &all_records,
+            api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            },
+        );
+        rows.push(api::ScaleRow {
+            id: item.subject,
+            frame,
+            entries: entries.len() as u32,
+            ratings: cells.iter().map(|cell| cell.count).sum(),
+            splits: cells.iter().filter(|cell| cell.split).count() as u32,
+        });
+    }
+    rows.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(rows)
+}
+
 impl api::Guest for Mod {
     fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
-        let mut rows = Vec::new();
-        let all_records = all_cell_records(&space)?;
-        let by_scale = all_entries(&space)?;
-        let by_dimension = all_dimensions(&space)?;
-        for item in model::current(&space, model::FRAME)? {
-            if !shared::frames(&space, &item.subject, &item.author) {
-                continue;
-            }
-            let value = model::decode(&item.value)?;
-            let frame = model::read_frame(&value)?;
-            if frame.archived != archived {
-                continue;
-            }
-            let entries = by_scale.get(&item.subject).map_or(&[][..], Vec::as_slice);
-            let dimensions = by_dimension
-                .get(&item.subject)
-                .map_or(&[][..], Vec::as_slice);
-            let cells = cells_from_records(
-                entries,
-                dimensions,
-                &value,
-                &item.subject,
-                &all_records,
-                api::Lens {
-                    population: api::Population::Both,
-                    basis: api::BasisFilter::Both,
-                },
-            );
-            rows.push(api::ScaleRow {
-                id: item.subject,
-                frame,
-                entries: entries.len() as u32,
-                ratings: cells.iter().map(|cell| cell.count).sum(),
-                splits: cells.iter().filter(|cell| cell.split).count() as u32,
-            });
-        }
-        rows.sort_by(|a, b| a.id.cmp(&b.id));
-        Ok(rows)
+        declared_on_need(
+            shared::is_shared(&space),
+            || model::declare(&external_kinds()),
+            || scale_rows(&space, archived),
+        )
     }
     fn open_scale(
         space: String,
@@ -1177,7 +1203,12 @@ impl api::Guest for Mod {
         })
     }
     fn get(scale: String) -> Result<api::ScaleView, String> {
-        let (subject, value, frame) = frame_of(&scale)?;
+        // A shared scale's id carries its maker's key; C1 resolves it from the maker's batch.
+        let (subject, value, frame) = declared_on_need(
+            shared::maker(&scale).is_some(),
+            || model::declare(&external_kinds()),
+            || frame_of(&scale),
+        )?;
         Ok(api::ScaleView {
             id: scale.clone(),
             space: subject.space.clone(),
@@ -1950,6 +1981,56 @@ mod tests {
         );
         assert_eq!(rate_refusal(false, "agent:laptop", true), None);
         assert_eq!(rate_refusal(false, "local/rating", false), None);
+    }
+
+    #[test]
+    fn s422_2_ac4_declares_once_on_not_declared_in_a_shared_space() {
+        let declared = std::cell::Cell::new(0);
+        let reads = std::cell::Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            if declared.get() == 0 {
+                Err::<u8, String>("not_declared".into())
+            } else {
+                Err("not_granted".into())
+            }
+        };
+        let declare = || {
+            declared.set(declared.get() + 1);
+            Ok(())
+        };
+        // F-SHA-1: a joined member's first read declares, then reads again once.
+        assert_eq!(
+            declared_on_need(true, declare, read),
+            Err("not_granted".into())
+        );
+        assert_eq!((declared.get(), reads.get()), (1, 2));
+    }
+
+    #[test]
+    fn s422_2_ac4_a_local_space_or_another_refusal_declares_nothing() {
+        let never = || -> Result<(), String> { panic!("declared") };
+        assert_eq!(
+            declared_on_need(false, never, || Err::<u8, String>("not_declared".into())),
+            Err("not_declared".into())
+        );
+        assert_eq!(
+            declared_on_need(true, never, || Err::<u8, String>("not_granted".into())),
+            Err("not_granted".into())
+        );
+        assert_eq!(declared_on_need(true, never, || Ok(7)), Ok(7));
+    }
+
+    #[test]
+    fn s422_2_ac4_a_failed_declare_is_returned() {
+        assert_eq!(
+            declared_on_need(
+                true,
+                || Err("declaration_too_large".into()),
+                || Err::<u8, String>("not_declared".into())
+            ),
+            Err("declaration_too_large".into())
+        );
     }
 
     #[test]

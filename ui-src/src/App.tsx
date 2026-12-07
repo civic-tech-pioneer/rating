@@ -55,7 +55,10 @@ export const memberState = (member: Member) => {
 export const readable = (code: string, space = '') => {
   const where = space ? ` “${space}”` : ' this space';
   const messages: Record<string, string> = {
-    not_granted: `Rating may not use${where} yet. On the attitudes page, approve rating’s kinds for${where}, then try again.`,
+    // A member who only joined: rating declared its kinds on the first read; nothing is granted until the person approves (S422).
+    not_granted: isShared(space)
+      ? `Rating may not read or write in${where} yet. On the attitudes page, find local/rating for${where} and choose Approve all requested: rating may then read the scales, entries and ratings shared there and keep your own ratings, which leave this home only when you share. Then try again.`
+      : `Rating may not use${where} yet. On the attitudes page, approve rating’s kinds for${where}, then try again.`,
     role_disabled: `The demo roles are not enabled in${where}. On the attitudes page, enable demo-rater-one, demo-rater-two and demo-effort-judge for${where}, then run the demo again.`,
     role_missing: `The demo roles are not declared yet. Run the demo once more; then enable them for${where} on the attitudes page.`,
     live_attitudes_present: `${space ? `Space “${space}”` : 'This space'} already holds live attitudes, so rating cannot replay the recorded demo there. Choose an empty demo space, or use the attitudes page: mark this space as a demo and replay the cassettes listed below.`,
@@ -219,7 +222,7 @@ export default function App() {
     return left - right;
   }) : scale()?.entries ?? [];
   const message = (reason: unknown, where = '') => readable(reason instanceof Error ? reason.message : String(reason), where);
-  const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { setError(message(reason)); } finally { setBusy(false); } };
+  const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { const target = scale()?.space ?? space(); setError(message(reason, isShared(target) ? target : '')); } finally { setBusy(false); } };
   /** The members of a shared space; a local space has none and makes no call (F-SHA-4). */
   const loadMembers = async (target: string) => {
     if (!isShared(target)) { setMembers([]); return; }
