@@ -41,12 +41,13 @@ def main():
         assert not card['approved-reads'] and not card['approved-writes'], card
 
         # F-SHA-1, F-SHA-2: once approved ("Approve all requested"), C1's declare and approval
-        # checks pass; what remains is the preview's own limit (it cannot join).
+        # checks pass; what remains is the preview's own limit: it did not create or join the
+        # space, so attitudes answers `not_shared` (attitudes TECHNICAL 8.1; review S422 P1.1).
         ok(preview, 'attitudes', 'owner.approve', {'space': SHARED, 'identity': 'local/rating',
             'reads': card['declared-reads'], 'writes': card['declared-writes']})
         after = page(preview, 'rating', 'api.scales', {'space': SHARED, 'archived': False})
-        assert after.get('err') not in ('not_declared', 'not_granted'), after
-        print(f'joined_flow: ok (after approval the preview answers {after})')
+        assert after == {'err': 'not_shared'}, after
+        print('joined_flow: ok')
 
 
 if __name__ == '__main__':
