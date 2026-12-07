@@ -20,8 +20,12 @@ if [ -f wit/world.wit ]; then
   # The consumer fixture builds against copies of the WIT; they must match the real ones.
   step cmp wit/world.wit tests/consumer/wit/deps/rating/world.wit
   step diff -r wit/deps/attitudes/attitudes.wit tests/consumer/wit/deps/attitudes/attitudes.wit
+  step cmp wit/deps/watane-host/host.wit tests/consumer/wit/deps/watane-host/host.wit
   if [ -f ../attitudes/wit/attitudes.wit ]; then
     step cmp ../attitudes/wit/attitudes.wit wit/deps/attitudes/attitudes.wit
+    # The host WIT must equal attitudes' byte for byte: watane-dev add refuses (or rewrites) a
+    # provider whose watane-host differs, and agentic-harness's mock CI compares these copies.
+    step cmp ../attitudes/wit/deps/watane-host/host.wit wit/deps/watane-host/host.wit
   fi
   rm -rf ui-src/node_modules  # watane-dev rejects npm executable symlinks.
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
