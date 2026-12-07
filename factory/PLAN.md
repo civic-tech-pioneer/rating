@@ -4,6 +4,16 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S422 rating: ready for the ST5 demo on watane v0.1.5-rc.1 (kit and WIT in sync; a joined member can rate)
+Sketched 2026-12-07 ~06:25 UTC by Deputy Rock. Main line: it unblocks ST5's demo by hand (rating#84 (a), Human answers 2026-12-07), part of collective-stack P20 on its real provider. Size under the rule: reason: it removes what would stop the human's demo run (a step list check found both gaps; [ledger](https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/collective-stack.md)). No spec-check: no requirement changes, it makes existing ones hold on the real stack. Builder Claude, reviewer Codex.
+1. rating pins watane v0.1.5-rc.1 in CI (as attitudes does, f75ccc70) and its vendored `wit/deps/watane-host/host.wit` is byte-equal to attitudes' on `main` (v0.1.5-rc.1's, with `followed-read`); `watane-dev add` of attitudes and of the agentic-harness mock into rating neither fails nor rewrites it. Guard (agentic-harness#274's check compares exactly this).
+2. The shared UI kit copy equals attitudes' on `main` (#80): the kit check passes.
+3. A member who only joined Alice's shared space (Bob, Carol: they never open a scale or run the demo) sees Alice's scale with its frame and entries and rates it as themselves; their ratings are written and shared in one app confirmation, with no prior open-scale, allow-kind or demo call on their home. F-SHA-1, F-SHA-2. If attitudes refuses rating's writes for a home that never declared rating's kinds, rating declares them (through the participant's per-space approval as D001 has it) on the first need, and the page says what the person approves.
+4. design/TECHNICAL.md no longer says the fetch "waits on watane P21": it names followed-read on v0.1.5-rc.1 as attitudes uses it (rating reads only what attitudes holds).
+- Touches: `.github/workflows/`, `wit/deps/`, `ui-src/src/kit/` and rebuilt `ui/`, `logic/src/` (declare path), tests, `design/TECHNICAL.md`. Interfaces: none change (C10 as is).
+- Constraints: `Fixes #80`. Outcome 3 checked on watane's preview fakes with the declare/approval check attitudes really enforces (not a fake that skips it); the human's ST5 run checks it on real installs.
+- After it merges: agentic-harness S421 (mock WIT) can go green; the deputy sends the human the ST5 step list.
+
 ## Sketched
 
 ## Done
