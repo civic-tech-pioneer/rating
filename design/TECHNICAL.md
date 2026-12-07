@@ -532,6 +532,28 @@ outside caller's `rate` in a shared space is `shared_page_only`, with either
 `draft` value (this check comes before `caller_requires_draft`): an agent's
 draft there waits until attitudes decides agent voices in shared spaces.
 
+**Where batches come from.** Rating fetches nothing and reads only what
+attitudes holds. Attitudes fetches each member's batch from the host the
+person explicitly followed for that member's key, with watane's
+`followed-read` on v0.1.5-rc.1 (attitudes TECHNICAL 8.4), or takes it from
+`owner.offer` on the attitudes page (attitudes F-SHR-5); either way it
+checks the batch before rating's reads see it.
+
+**A member who only joined.** A home that joined a shared space may have
+made no call that declares rating's kinds (`open-scale`, `allow-kind`,
+`run-demo`), and C1 refuses an undeclared capability (`not_declared`). So
+in a shared space `scales`, and `get` of a shared scale id, declare
+rating's kinds on that answer and read once more (S422). The declaration
+grants nothing (attitudes D001): the read then answers `not_granted` until
+the person approves `local/rating` for that space on the attitudes page
+(Approve all requested), and the page says so, with what the approval lets
+rating read and keep, and a link there. A local space keeps its answer: a
+fresh home there lists no scales (#39.2). After that one approval the
+person rates and shares as above, in one confirmation per share.
+`tests/joined_flow.py` checks the declaration and approval on a preview with
+attitudes' real logic; a preview cannot join a space, so seeing the
+creator's scale is checked by `tests/shared.json` and on real installs.
+
 A staged rating is the person's own and is shown only on this home: in
 `cells` and `inspect` as a row with state `pending`, author this home's
 key, voice `self`, source `rating page`, never in a count, mean, spread,
@@ -575,10 +597,10 @@ value).
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins 0.1.4 since S401 (C10 needs it) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.1 since S422, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
-| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main `0292365` (P18); rating reads it since S401 (section 6, Shared spaces) |
+| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (`f75ccc70` since S422); rating reads it since S401 (section 6, Shared spaces) |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
@@ -594,6 +616,4 @@ The PLAN Deputy decisions of 2026-12-01 ruled Q1–Q3:
 
 ## Not designed yet
 
-- **Fetching from a followed member's host.** Batches reach a home today by
-  `owner.offer` on the attitudes page (attitudes F-SHR-5); a fetch waits on
-  watane P21 and its release.
+- Nothing in this section yet.
