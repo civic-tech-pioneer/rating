@@ -43,6 +43,8 @@ const FUEL = 'call exhausted its fuel';
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 /** A shared space's id starts with `shared:` (TECHNICAL 6, Shared spaces). */
 const isShared = (space: string) => space.startsWith('shared:');
+/** A refusal of a read in a space other than the open scale's: the space travels with it (review S422 F1.1). */
+class SpaceRefusal extends Error { constructor(code: string, readonly space: string) { super(code); } }
 /** The short form of a member's key; the full key goes in a title. */
 export const shortKey = (key: string) => key.length > 8 ? `${key.slice(0, 8)}…` : key;
 /** A member's state in words, never by colour alone (F-SHA-4). */
@@ -168,6 +170,9 @@ export default function App() {
   const [busy, setBusy] = createSignal(false);
   const [pendingSaves, setPendingSaves] = createSignal(0);
   const [error, setError] = createSignal('');
+  /** The space a shown failure concerns; its attitudes link opens there (review S422 F1.1). */
+  const [errorSpace, setErrorSpace] = createSignal('');
+  const fail = (text: string, where = scale()?.space ?? space()) => { setErrorSpace(where); setError(text); };
   const selectedScore = (subject: string) => scores().find(row => row.subject === subject);
   const selectedCell = (subject: string, dimension: string) => cells().find(row => row.subject === subject && row.dimension === dimension);
   const visibleCell = (subject: string, dimension: string) => {
@@ -222,7 +227,9 @@ export default function App() {
     return left - right;
   }) : scale()?.entries ?? [];
   const message = (reason: unknown, where = '') => readable(reason instanceof Error ? reason.message : String(reason), where);
-  const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { const target = scale()?.space ?? space(); setError(message(reason, isShared(target) ? target : '')); } finally { setBusy(false); } };
+  /** Show a failure, in the space it concerns: a refused list read carries its own (review S422 F1.1). */
+  const failWith = (reason: unknown) => { const target = reason instanceof SpaceRefusal ? reason.space : scale()?.space ?? space(); fail(message(reason, isShared(target) ? target : ''), target); };
+  const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { failWith(reason); } finally { setBusy(false); } };
   /** The members of a shared space; a local space has none and makes no call (F-SHA-4). */
   const loadMembers = async (target: string) => {
     if (!isShared(target)) { setMembers([]); return; }
@@ -244,7 +251,7 @@ export default function App() {
     if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; setActive(null); setOwnWork([]); setOwnRead(''); setInspection(null); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     // A fresh app has not declared rating's kinds yet: no scales, not a refusal (#39.2).
     const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() })
-      .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw reason; });
+      .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw new SpaceRefusal(reason instanceof Error ? reason.message : String(reason), space()); });
     // C1's persisted frame mark is authoritative; an empty demo request only reads its id.
     const marked = listed.length ? await call<DemoRun>('run-demo', { space: space(), answers: [] })
       .then(result => result.scale).catch(() => null) : null;
@@ -339,7 +346,7 @@ export default function App() {
           }
           await refresh();
         } catch (reason) {
-          setError(message(reason));
+          fail(message(reason));
           if (!submitted) {
             locallyRated.delete(cellKey(next.item));
             setOwnWork(rows => [...rows, next.item]);
@@ -391,15 +398,15 @@ export default function App() {
       } catch (reason) {
         const code = reason instanceof Error ? reason.message : String(reason);
         setDemoNote('');
-        setError(demoReadable(code, target));
+        fail(demoReadable(code, target), target);
         // The handoff is not the demo run: its refusals, a fuel stop too, read as ordinary ones (#37).
         if (code === 'live_attitudes_present' && found.length && !known) {
-          setError(`Space “${target}” already holds live attitudes. Choose an empty demo space; the scales in “${target}” have not changed.`);
+          fail(`Space “${target}” already holds live attitudes. Choose an empty demo space; the scales in “${target}” have not changed.`, target);
         } else if (code === 'live_attitudes_present') {
-          await prepareHandoff(target, known?.id).catch((failed: unknown) => { setDemoNote(''); setError(message(failed)); });
+          await prepareHandoff(target, known?.id).catch((failed: unknown) => { setDemoNote(''); fail(message(failed), target); });
         }
       }
-    } catch (reason) { setDemoNote(''); setError(demoReadable(reason instanceof Error ? reason.message : String(reason), target)); } finally { setBusy(false); }
+    } catch (reason) { setDemoNote(''); fail(demoReadable(reason instanceof Error ? reason.message : String(reason), target), target); } finally { setBusy(false); }
   };
   const loadDemoAnswers = async () => {
     const answers: DemoAnswer[] = [];
@@ -517,7 +524,7 @@ export default function App() {
     window.watane.on(event => { if (!disposed && event.type === 'event' && event.function === 'scores-changed' && (!event.args?.scale || !scale() || event.args.scale === scale()?.id)) {
       // With no scale open, any scale's change re-reads the list, so its counts stay live (#7 P2.10).
       if (eventTimer) clearTimeout(eventTimer);
-      eventTimer = setTimeout(() => void refresh().catch(reason => setError(message(reason))), 120);
+      eventTimer = setTimeout(() => void refresh().catch(failWith), 120);
     } });
     const warnUnsaved = (event: BeforeUnloadEvent) => { if (pendingSaves() > 0) { event.preventDefault(); event.returnValue = ''; } };
     const keyRate = (event: KeyboardEvent) => { const target = event.target as HTMLElement; if (active() && /^[1-9]$/.test(event.key) && !(target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || (target?.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)))) { event.preventDefault(); if ((target as HTMLInputElement).type === 'range') sliderKeyed = true; rateVisible(Number(event.key)); } };
@@ -546,7 +553,7 @@ export default function App() {
     <Show when={phone()}><RatePanel /></Show>
     <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => void run(() => refresh())} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void demo()} disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
     <Show when={demoNote()}><p role="status">{demoNote()}</p></Show>
-    <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(space())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
+    <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(errorSpace())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''} · {memberState(member)}</li>}</For></ul></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
