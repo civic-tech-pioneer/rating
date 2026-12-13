@@ -183,7 +183,8 @@ its links hand the participant to attitudes for approval and confirmation.
 `role-turn` return `result<_, string>`; string error codes include `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
-`not_shared`, `shared_page_only`, `nothing_to_share` and `not_in_shared_space`,
+`not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
+`caller_unavailable` and `state_unavailable`,
 plus dependency-specific C1 errors. These preserve more detail than the
 five error classes proposed before the WIT was built.
 
@@ -600,7 +601,9 @@ Not protected: the person's yes covers a digest, not the values (attitudes
 S2); a static host can withhold a newer batch (attitudes S1); a refused
 share leaves the cell subjects it made in C1, where the next share of any
 of rating's kinds carries them (titles name an entry and a dimension, no
-value).
+value). If sharing succeeds but loading or saving the staged-state update
+fails, the ratings remain staged and the next share sends them again; the
+repeated `self` statement supersedes itself (#102 R2.1).
 
 ## 7. What rating needs
 
