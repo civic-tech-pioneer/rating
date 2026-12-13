@@ -8,6 +8,169 @@
       "returns": {
         "err": "not_found"
       }
+    },
+    {
+      "call": "api.archive",
+      "args": {
+        "scale": "missing",
+        "on": true
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.set-dim",
+      "args": {
+        "scale": "missing",
+        "dimension": {
+          "id": "",
+          "name": "importance",
+          "description": "",
+          "low": "low",
+          "high": "high",
+          "direction": "value",
+          "weight": 1,
+          "dropped": false
+        }
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.add",
+      "args": {
+        "scale": "missing",
+        "subjects": [
+          "item"
+        ]
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.create",
+      "args": {
+        "scale": "missing",
+        "title": "Idea",
+        "body": "",
+        "link": null
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.remove",
+      "args": {
+        "scale": "missing",
+        "subjects": [
+          "item"
+        ]
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.retract",
+      "args": {
+        "scale": "missing",
+        "subject": "item",
+        "dimension": "d"
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.override",
+      "args": {
+        "scale": "missing",
+        "subject": "item",
+        "milli": null
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.scores",
+      "args": {
+        "scale": "missing",
+        "lens": {
+          "population": "both",
+          "basis": "both"
+        }
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.cells",
+      "args": {
+        "scale": "missing",
+        "lens": {
+          "population": "both",
+          "basis": "both"
+        }
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.worklist",
+      "args": {
+        "scale": "missing",
+        "lens": {
+          "population": "both",
+          "basis": "both"
+        },
+        "taker": null
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.inspect",
+      "args": {
+        "scale": "missing",
+        "subject": "item",
+        "dimension": null
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.configure-role",
+      "args": {
+        "scale": "missing",
+        "name": "rater",
+        "profile": "p",
+        "dimension": "d",
+        "judge": false
+      },
+      "returns": {
+        "err": "not_found"
+      }
+    },
+    {
+      "call": "api.prepare-role-item",
+      "args": {
+        "scale": "missing",
+        "name": "rater",
+        "subject": "item",
+        "dimension": "d"
+      },
+      "returns": {
+        "err": "not_found"
+      }
     }
   ],
   "fakes": {
