@@ -537,6 +537,7 @@ mod tests {
         kept: Option<usize>,
         writes: usize,
         fail_at: Option<usize>,
+        keep_fails: bool,
         finished: bool,
     }
 
@@ -596,6 +597,9 @@ mod tests {
             Ok(())
         }
         fn keep(&mut self, progress: &Progress) -> Result<(), String> {
+            if self.keep_fails {
+                return Err("state_unavailable".into());
+            }
             self.kept = Some(progress.next);
             Ok(())
         }
@@ -676,6 +680,20 @@ mod tests {
             assert!(c1.finished, "{fail_at}");
             assert_eq!(c1.replays.len(), 36, "{fail_at}");
         }
+    }
+
+    #[test]
+    fn ac1_s506_progress_save_failure_is_returned_after_one_write() {
+        let mut c1 = StrictC1 {
+            keep_fails: true,
+            ..StrictC1::default()
+        };
+        let mut progress = Progress::default();
+        assert_eq!(
+            drive(&mut c1, &mut progress, 1),
+            Err("state_unavailable".into())
+        ); // F-PAG-2: a failed progress save cannot report success.
+        assert_eq!(c1.writes, 1);
     }
 
     #[test]
