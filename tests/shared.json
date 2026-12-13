@@ -329,6 +329,18 @@
       }
     },
     {
+      "call": "api.role-turn",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "name": "rater",
+        "subject": "entry",
+        "dimension": "dimension"
+      },
+      "returns": {
+        "err": "refused"
+      }
+    },
+    {
       "call": "api.allow-kind",
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",

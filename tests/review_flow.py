@@ -112,7 +112,7 @@ def main():
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
         golden_row = ok(preview, 'rating', 'api.scores',
             {'scale': golden, 'lens': LENS})[0]
-        assert abs(golden_row['score'] - 1.75) < 1e-10, golden_row
+        assert golden_row['score'] == 1.75, golden_row  # A7: exact golden score from main, before the async move.
         extra_factor = ok(preview, 'rating', 'api.set-dim', {'scale': golden,
             'dimension': {'id': '', 'name': 'factor two', 'description': '',
                 'low': 'low', 'high': 'high', 'direction': 'factor',

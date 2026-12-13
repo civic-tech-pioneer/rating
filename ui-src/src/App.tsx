@@ -88,7 +88,6 @@ export const readable = (code: string, space = '') => {
     entry_missing: 'That entry is no longer on this scale.',
     dimension_missing: 'That dimension is no longer on this scale.',
     role_not_configured: 'Declare that role on this scale first.',
-    session_refused: 'The role could not start. Check its profile and that it is enabled on the attitudes page.',
   };
   return messages[code] ?? (/^[a-z_]+$/.test(code) ? 'Rating could not do that. Reload the page and try again; if it is refused again, check this space on the attitudes page.' : code);
 };
@@ -481,13 +480,18 @@ export default function App() {
     await call('configure-role', { scale: current.id, name: roleName(), profile: roleProfile(), dimension: roleDimension(), judge: judge() });
     await refresh();
   });
-  const startRole = async (item: Work) => run(async () => {
+  const roleTurnMessage = (reason: unknown) => {
+    const code = reason instanceof Error ? reason.message : String(reason);
+    if (code === 'refused') return 'Role turn refused. Check that the role is enabled and approved on the attitudes page.';
+    if (code === 'unavailable') return 'Role turn unavailable. The agent service is unavailable; try again later.';
+    if (code === 'failed') return 'Role turn failed. The agent answer could not be saved; try again.';
+    return `Role turn failed: ${readable(code)}`;
+  };
+  const turnRole = async (item: Work) => run(async () => {
     const current = scale(); if (!current) return;
-    await call('run-role', { scale: current.id, name: roleName(), subject: item.subject, dimension: item.dimension });
-  });
-  const completeRole = async (item: Work) => run(async () => {
-    const current = scale(); if (!current) return;
-    await call('complete-role', { scale: current.id, name: roleName(), subject: item.subject, dimension: item.dimension });
+    try {
+      await call('role-turn', { scale: current.id, name: roleName(), subject: item.subject, dimension: item.dimension });
+    } catch (reason) { throw new Error(roleTurnMessage(reason)); }
     await refresh();
   });
   const allRoleJobs = () => {
@@ -495,27 +499,22 @@ export default function App() {
     return current ? current.entries.flatMap(entry => current.roles.map(role => ({ scale: current.id,
       name: role.name, subject: entry.subject, dimension: role.dimension }))) : [];
   };
-  const runRoleJobs = async (name: 'run-role' | 'complete-role') => {
+  const runRoleJobs = async () => {
     const jobs = allRoleJobs();
     let cursor = 0;
-    let failures = 0;
+    const failures: string[] = [];
     await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, async () => {
       while (cursor < jobs.length) {
         const args = jobs[cursor++];
-        try { await call(name, args); } catch { failures += 1; }
+        try { await call('role-turn', args); } catch (reason) { failures.push(roleTurnMessage(reason)); }
       }
     }));
     return failures;
   };
   const runAllRoles = async () => run(async () => {
-    const failures = await runRoleJobs('run-role');
-    if (failures) throw new Error(`${failures} role asks could not start. Check profiles and role approval on the attitudes page.`);
+    const failures = await runRoleJobs();
     await refresh();
-  });
-  const collectAllRoles = async () => run(async () => {
-    const failures = await runRoleJobs('complete-role');
-    await refresh();
-    if (failures) throw new Error(`${failures} role answers are still pending or unavailable.`);
+    if (failures.length) throw new Error(`${failures.length} role turns did not finish: ${Array.from(new Set(failures)).join(' ')}`);
   });
   onMount(() => {
     void run(() => refresh());
@@ -536,7 +535,7 @@ export default function App() {
   });
   let ratePanelEl: HTMLElement | undefined;
   /** The active rating: beside the worklist, or first under the header on a phone (F-PAG-5). */
-  const RatePanel = () => <Show when={scale()}>{current => <Show when={active()}>{item => <div role="status" class="panel rate-panel" tabIndex={-1} ref={el => { ratePanelEl = el; }}><strong>Rate {label(item().subject)}</strong><p>{current().dimensions.find(dim => dim.id === item().dimension)?.name} · press 1–9</p><p>1: {current().dimensions.find(dim => dim.id === item().dimension)?.low} · 9: {current().dimensions.find(dim => dim.id === item().dimension)?.high}</p><Show when={active()} keyed><RatingSlider onRate={rateVisible} /></Show><label><input type="checkbox" checked={assessment()} onChange={event => setAssessment(event.currentTarget.checked)} /> Assessment</label><div class="actions"><For each={[1,2,3,4,5,6,7,8,9]}>{digit => <button onClick={() => rateVisible(digit)}>{digit}</button>}</For></div><Show when={sharedNow()} fallback={<p>Ratings are drafts. <a href={attitudesUrl(space(), 'drafts')} target="_blank" rel="noopener">Confirm them on the attitudes page</a>.</p>}><ShareBox /></Show><Show when={current().roles.some(role => role.name === roleName() && role.dimension === item().dimension)}><div class="actions"><button class="secondary" onClick={() => void startRole(item())}>Start {roleName()} role</button><button class="secondary" onClick={() => void completeRole(item())}>Collect role answer</button></div></Show></div>}</Show>}</Show>;
+  const RatePanel = () => <Show when={scale()}>{current => <Show when={active()}>{item => <div role="status" class="panel rate-panel" tabIndex={-1} ref={el => { ratePanelEl = el; }}><strong>Rate {label(item().subject)}</strong><p>{current().dimensions.find(dim => dim.id === item().dimension)?.name} · press 1–9</p><p>1: {current().dimensions.find(dim => dim.id === item().dimension)?.low} · 9: {current().dimensions.find(dim => dim.id === item().dimension)?.high}</p><Show when={active()} keyed><RatingSlider onRate={rateVisible} /></Show><label><input type="checkbox" checked={assessment()} onChange={event => setAssessment(event.currentTarget.checked)} /> Assessment</label><div class="actions"><For each={[1,2,3,4,5,6,7,8,9]}>{digit => <button onClick={() => rateVisible(digit)}>{digit}</button>}</For></div><Show when={sharedNow()} fallback={<p>Ratings are drafts. <a href={attitudesUrl(space(), 'drafts')} target="_blank" rel="noopener">Confirm them on the attitudes page</a>.</p>}><ShareBox /></Show><Show when={current().roles.some(role => role.name === roleName() && role.dimension === item().dimension)}><div class="actions"><button class="secondary" onClick={() => void turnRole(item())} disabled={busy()}>Run {roleName()} role turn</button></div></Show></div>}</Show>}</Show>;
   /** The shared space's rating note and share button (F-SHA-2). */
   const ShareBox = () => <div class="share-box"><p>Your ratings stay on this home until you share them.</p><p>{plural(pendingOwn(), 'rating')} waiting to be shared.</p><button onClick={() => void shareMine()} disabled={busy() || pendingSaves() > 0}>Share my ratings</button><Show when={shareNote()}><p role="status">{shareNote()}</p></Show></div>;
   /** Pick a worklist item; on a phone the panel above takes focus, which brings it into view. */
@@ -571,7 +570,7 @@ export default function App() {
       <section class="panel"><h3>Frame and roles</h3>
         <div class="form-row"><label>Scale title<input value={current().frame.title} onInput={event => updateFrame({ title: event.currentTarget.value })} /></label><label>Purpose<input value={current().frame.purpose} onInput={event => updateFrame({ purpose: event.currentTarget.value })} /></label><label><input type="checkbox" checked={current().frame['open-entries']} onChange={event => updateFrame({ 'open-entries': event.currentTarget.checked })} /> Anyone may add entries</label><label>Muted agent voices, comma separated<input value={current().frame.muted.join(', ')} onInput={event => updateFrame({ muted: event.currentTarget.value.split(',').map(text => text.trim()).filter(Boolean) })} /></label><button onClick={() => void saveFrame()}>Save frame</button></div>
         <h4>Dimensions</h4><For each={current().dimensions}>{dim => <div class="form-row"><label>Name<input value={dim.name} onInput={event => updateDimension(dim.id, { name: event.currentTarget.value })} /></label><label>Description<input value={dim.description} onInput={event => updateDimension(dim.id, { description: event.currentTarget.value })} /></label><label>1 means<input value={dim.low} onInput={event => updateDimension(dim.id, { low: event.currentTarget.value })} /></label><label>9 means<input value={dim.high} onInput={event => updateDimension(dim.id, { high: event.currentTarget.value })} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dim.weight / 1000} onInput={event => updateDimension(dim.id, { weight: Math.round(Number(event.currentTarget.value) * 1000) })} /></label><label>Direction<select value={dim.direction} onChange={event => updateDimension(dim.id, { direction: event.currentTarget.value as Dimension['direction'] })}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button class="secondary" onClick={() => void saveDimension(current().dimensions.find(item => item.id === dim.id) ?? dim)}>Save dimension</button><button class="secondary" onClick={() => void saveDimension({ ...dim, dropped: !dim.dropped })}>{dim.dropped ? 'Restore' : 'Drop'}</button></div>}</For>
-        <h4>Add dimension</h4><div class="form-row"><label>Dimension<input value={dimensionName()} onInput={event => setDimensionName(event.currentTarget.value)} /></label><label>Description<input value={dimensionDescription()} onInput={event => setDimensionDescription(event.currentTarget.value)} /></label><label>1 means<input value={dimensionLow()} onInput={event => setDimensionLow(event.currentTarget.value)} /></label><label>9 means<input value={dimensionHigh()} onInput={event => setDimensionHigh(event.currentTarget.value)} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dimensionWeight() / 1000} onInput={event => setDimensionWeight(Math.round(Number(event.currentTarget.value) * 1000))} /></label><label>Direction<select value={dimensionDirection()} onChange={event => setDimensionDirection(event.currentTarget.value as Dimension['direction'])}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button onClick={() => void addDimension()}>Add dimension</button></div><div class="form-row"><label>Role name<input value={roleName()} onInput={event => setRoleName(event.currentTarget.value)} /></label><label>Approved profile<input value={roleProfile()} onInput={event => setRoleProfile(event.currentTarget.value)} /></label><label>Dimension<select value={roleDimension()} onChange={event => setRoleDimension(event.currentTarget.value)}><option value="">Choose</option><For each={current().dimensions}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><label><input type="checkbox" checked={judge()} onChange={event => setJudge(event.currentTarget.checked)} /> Judge / assessment</label><button onClick={() => void configureRole()}>Declare role</button></div><p>Enable declared roles for this space on the <a href={attitudesUrl(space())} target="_blank" rel="noopener">attitudes page</a>.</p><For each={current().roles}>{role => <p>{role.name} · {role.profile} · {role.judge ? 'assessment' : 'opinion'} · {current().dimensions.find(dim => dim.id === role.dimension)?.name}</p>}</For><div class="actions"><button onClick={() => void runAllRoles()} disabled={busy() || current().roles.length === 0}>Start all role ratings</button><button class="secondary" onClick={() => void collectAllRoles()} disabled={busy() || current().roles.length === 0}>Collect completed answers</button></div></section>
+        <h4>Add dimension</h4><div class="form-row"><label>Dimension<input value={dimensionName()} onInput={event => setDimensionName(event.currentTarget.value)} /></label><label>Description<input value={dimensionDescription()} onInput={event => setDimensionDescription(event.currentTarget.value)} /></label><label>1 means<input value={dimensionLow()} onInput={event => setDimensionLow(event.currentTarget.value)} /></label><label>9 means<input value={dimensionHigh()} onInput={event => setDimensionHigh(event.currentTarget.value)} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dimensionWeight() / 1000} onInput={event => setDimensionWeight(Math.round(Number(event.currentTarget.value) * 1000))} /></label><label>Direction<select value={dimensionDirection()} onChange={event => setDimensionDirection(event.currentTarget.value as Dimension['direction'])}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button onClick={() => void addDimension()}>Add dimension</button></div><div class="form-row"><label>Role name<input value={roleName()} onInput={event => setRoleName(event.currentTarget.value)} /></label><label>Approved profile<input value={roleProfile()} onInput={event => setRoleProfile(event.currentTarget.value)} /></label><label>Dimension<select value={roleDimension()} onChange={event => setRoleDimension(event.currentTarget.value)}><option value="">Choose</option><For each={current().dimensions}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><label><input type="checkbox" checked={judge()} onChange={event => setJudge(event.currentTarget.checked)} /> Judge / assessment</label><button onClick={() => void configureRole()}>Declare role</button></div><p>Enable declared roles for this space on the <a href={attitudesUrl(space())} target="_blank" rel="noopener">attitudes page</a>.</p><For each={current().roles}>{role => <p>{role.name} · {role.profile} · {role.judge ? 'assessment' : 'opinion'} · {current().dimensions.find(dim => dim.id === role.dimension)?.name}</p>}</For><div class="actions"><button onClick={() => void runAllRoles()} disabled={busy() || current().roles.length === 0}>Run all role ratings</button></div></section>
       <Show when={inspection()}>{detail => <section class="panel"><h3>Ratings behind {label(detail().subject)} · {current().dimensions.find(dim => dim.id === detail().dimension)?.name}</h3><button class="secondary" onClick={() => setInspection(null)}>Close</button><Show when={showScores() && selectedCell(detail().subject, detail().dimension)?.split}><div class="camps"><p>Lower camp: {detail().records.filter(row => row.value !== null && row.value / 1000 < (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => `${row.author} (${row.voice})`).join(', ')}</p><p>Upper camp: {detail().records.filter(row => row.value !== null && row.value / 1000 >= (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => `${row.author} (${row.voice})`).join(', ')}</p></div></Show><For each={visibleInspectionRecords()}>{row => <article class="inspect-row"><div class="inspect-author">{row.voice === 'agent:local/rating' && row.state === 'draft' && row.source === 'rating page' ? <>Your draft, pending confirmation<br /></> : null}{row.state === 'pending' ? <>Your rating, pending: on this home until you share it<br /></> : null}<AuthorVoice author={row.author} voice={row.voice} /></div><span class="inspect-facts">{row.basis} · {row.state} · {row.value === null ? 'declined' : row.value / 1000}</span><Show when={sharedNow() && showScores() && row.state !== 'pending' && row.seq !== null}><small class="inspect-batch"> · batch {row.seq}</small></Show><small class="inspect-source">{row.source}</small></article>}</For><Show when={!visibleInspectionRecords().length}><p>{showScores() ? 'No current ratings or pending drafts.' : 'No ratings of yours here yet. Other ratings are hidden until you rate every entry or show scores.'}</p></Show><p>Superseded and retracted ratings are not shown here yet. <a href={attitudesUrl(space(), 'drafts')} target="_blank" rel="noopener">Confirm drafts and retract your confirmed ratings on the attitudes page</a>.</p></section>}</Show>
     </>}</Show>
   </main>;

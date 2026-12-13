@@ -88,7 +88,6 @@ const mapped: [string, string][] = [
   ['entry_missing', 'That entry is no longer on this scale'],
   ['dimension_missing', 'That dimension is no longer on this scale'],
   ['role_not_configured', 'Declare that role on this scale first'],
-  ['session_refused', 'The role could not start'],
 ];
 
 test.each(mapped)('ac4_mapped_refusal_%s_has_its_own_sentence', (code, phrase) => {

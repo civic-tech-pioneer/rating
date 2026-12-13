@@ -18,8 +18,8 @@ def role(preview, scale, item, dim, name, profile, answer, judge=False):
     ok(preview, 'attitudes', 'owner.enable-role', {'space': SPACE,
         'identity': 'local/rating', 'name': declared['name'], 'enabled': True})
     args = {'scale': scale, 'name': name, 'subject': item, 'dimension': dim}
-    first = page(preview, 'rating', 'api.run-role', args)
-    assert first == {'err': 'session_refused'}, first
+    first = page(preview, 'rating', 'api.role-turn', args)
+    assert first == {'err': 'refused'}, first  # F-AGT-1: C1's typed refusal passes through C2.
     todos = ok(preview, 'attitudes', 'api.current', {'space': SPACE,
         'kinds': [PREFIX + 'todo'], 'subjects': None})
     marker = next(row for row in todos if json.loads(bytes(row['value']))['role'] == declared['name'])
@@ -31,13 +31,22 @@ def role(preview, scale, item, dim, name, profile, answer, judge=False):
         'type': subject['kind'], 'refs': [{'title': ref['title'], 'type': ref['kind']} for ref in refs]},
         sort_keys=True, separators=(',', ':'))
     assert 'What next' in ask and 'Fix buses' in ask and marker['subject'] != ask, ask
-    scripted_input = json.dumps([{'type': 'text', 'text': ask}], sort_keys=True, separators=(',', ':'))
+    scripted_input = ask
     scripted_answer = json.dumps([{'type': 'text', 'text': json.dumps(list(answer.encode()))}], separators=(',', ':'))
     ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
                                            'answer': scripted_answer, 'failed': False})
-    session = ok(preview, 'rating', 'api.run-role', args)
-    assert session.startswith('mock-'), session
-    ok(preview, 'rating', 'api.complete-role', args)
+    ok(preview, 'agent', 'script.allow', {'client': 'local/attitudes', 'profile': profile})
+    attitude_id = ok(preview, 'rating', 'api.role-turn', args)
+    assert attitude_id.startswith('a:'), attitude_id
+    ratings = ok(preview, 'attitudes', 'api.current', {'space': SPACE,
+        'kinds': [PREFIX + 'score'], 'subjects': [marker['subject']]})
+    assert [row['id'] for row in ratings] == [attitude_id], ratings
+    assert all(claim['item'] != marker['subject'] for claim in ok(preview, 'attitudes', 'api.claims', {'space': SPACE}))
+    ok(preview, 'agent', 'script.outage', {'profile': profile, 'subject': scripted_input})
+    assert page(preview, 'rating', 'api.role-turn', args) == {'err': 'unavailable'}
+    ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
+                                           'answer': scripted_answer, 'failed': True})
+    assert page(preview, 'rating', 'api.role-turn', args) == {'err': 'failed'}
 
 
 def main():

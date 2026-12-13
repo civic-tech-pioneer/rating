@@ -1,7 +1,6 @@
 //! C1 storage mapping for rating scales, owned by design/TECHNICAL.md sections 1–2.
-use crate::mods::attitudes::{api as attitudes, sharing};
-use crate::watane::host::caller;
-use crate::{api, shared};
+use crate::c1::{api as attitudes, sharing};
+use crate::{api, caller, shared};
 use serde_json::{Value, json};
 
 pub const SCALE: &str = "local/rating#rating.scale";
@@ -18,7 +17,7 @@ pub const TODO: &str = "local/rating#rating.todo";
 pub const WORKLIST: &str = "local/rating#rating.worklist";
 const VOICE: &str = "agent:local/rating";
 
-pub fn declare(external: &[String]) -> Result<(), String> {
+pub async fn declare(external: &[String]) -> Result<(), String> {
     let mut reads: Vec<String> = [
         SCALE, FRAME, DIMENSION, DIM, ITEM, ENTRY, INCLUDE, CELL, SCORE, OVERRIDE, TODO, WORKLIST,
     ]
@@ -34,33 +33,33 @@ pub fn declare(external: &[String]) -> Result<(), String> {
     .iter()
     .map(|kind| (*kind).into())
     .collect();
-    attitudes::declare(&reads, &writes)
+    attitudes::declare(&reads, &writes).await
 }
 
-pub fn subject(
+pub async fn subject(
     space: &str,
     kind: &str,
     title: &str,
     body: &str,
     refs: Vec<String>,
 ) -> Result<String, String> {
-    attitudes::subject(space, kind, title, body, &refs)
+    attitudes::subject(space, kind, title, body, &refs).await
 }
 
-pub fn get(id: &str) -> Result<attitudes::SubjectRecord, String> {
-    attitudes::get(id)?.ok_or_else(|| "not_found".into())
+pub async fn get(id: &str) -> Result<attitudes::SubjectRecord, String> {
+    attitudes::get(id).await?.ok_or_else(|| "not_found".into())
 }
 
-pub fn ensure_kind(id: &str, kind: &str) -> Result<attitudes::SubjectRecord, String> {
-    let found = get(id)?;
+pub async fn ensure_kind(id: &str, kind: &str) -> Result<attitudes::SubjectRecord, String> {
+    let found = get(id).await?;
     if found.kind != kind {
         return Err("wrong_kind".into());
     }
     Ok(found)
 }
 
-pub fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>, String> {
-    attitudes::current(space, &[kind.into()], None)
+pub async fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>, String> {
+    attitudes::current(space, &[kind.into()], None).await
 }
 
 thread_local! {
@@ -73,26 +72,29 @@ thread_local! {
 /// Runs a creator call: in a shared space its records collect and go out in one
 /// `sharing.share`, one confirmation, and only the page may call it there; elsewhere `call` runs
 /// as before.
-pub fn in_share<T>(space: &str, call: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+pub async fn in_share<T>(
+    space: &str,
+    call: impl AsyncFnOnce() -> Result<T, String>,
+) -> Result<T, String> {
     if !shared::is_shared(space) {
-        return call();
+        return call().await;
     }
     if caller::identity() != "page" {
         return Err("shared_page_only".into());
     }
     SHARE.with(|cell| *cell.borrow_mut() = Some(Vec::new()));
-    let result = call();
+    let result = call().await;
     let changes = SHARE
         .with(|cell| cell.borrow_mut().take())
         .unwrap_or_default();
     let value = result?;
     if !changes.is_empty() {
-        sharing::share(space, &changes)?;
+        sharing::share(space, &changes).await?;
     }
     Ok(value)
 }
 
-pub fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String, String> {
+pub async fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String, String> {
     let bytes = serde_json::to_vec(value).map_err(|_| "encode_error".to_string())?;
     if shared::is_shared(space) {
         let change = sharing::ShareChange::State(sharing::ShareStatement {
@@ -121,6 +123,7 @@ pub fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String,
         },
         VOICE,
     )
+    .await
 }
 
 pub fn decode(value: &[u8]) -> Result<Value, String> {
@@ -162,24 +165,25 @@ pub fn text(value: &Value, key: &str) -> Result<String, String> {
         .ok_or_else(|| "invalid_value".into())
 }
 
-pub fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
-    let subject = ensure_kind(scale, SCALE)?;
+pub async fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
+    let subject = ensure_kind(scale, SCALE).await?;
     // In a shared space only the scale's maker frames it (TECHNICAL 6, Shared spaces).
-    let frame = attitudes::current(&subject.space, &[FRAME.into()], Some(&[scale.into()]))?
+    let frame = attitudes::current(&subject.space, &[FRAME.into()], Some(&[scale.into()]))
+        .await?
         .into_iter()
         .rfind(|record| shared::frames(&subject.space, scale, &record.author))
         .ok_or("frame_missing")?;
     Ok((subject, decode(&frame.value)?))
 }
 
-pub fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
-    let (subject, frame) = scale_frame(scale)?;
+pub async fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
+    let (subject, frame) = scale_frame(scale).await?;
     if shared::is_shared(&subject.space) {
         // Only the scale's maker, from its own home's page (TECHNICAL 6, Shared spaces).
         if creator() != "page" {
             return Err("shared_page_only".into());
         }
-        if shared::maker(scale) != Some(shared::home_key(&subject.space)?.as_str()) {
+        if shared::maker(scale) != Some(shared::home_key(&subject.space).await?.as_str()) {
             return Err("creator_only".into());
         }
         return Ok((subject, frame));
@@ -230,10 +234,10 @@ pub fn read_dimension(id: String, value: &Value) -> Result<api::Dimension, Strin
     })
 }
 
-pub fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>, String> {
+pub async fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>, String> {
     let mut result = Vec::new();
-    for record in current(space, DIM)? {
-        let subject = ensure_kind(&record.subject, DIMENSION)?;
+    for record in current(space, DIM).await? {
+        let subject = ensure_kind(&record.subject, DIMENSION).await?;
         if subject.refs.first().is_some_and(|id| id == scale)
             && shared::frames(space, scale, &record.author)
         {
