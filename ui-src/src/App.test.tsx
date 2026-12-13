@@ -174,7 +174,7 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
       starts += 1; inFlight += 1; highWater = Math.max(highWater, inFlight);
       if (inFlight > 32) { inFlight -= 1; return { err: 'too many page calls' }; }
       await new Promise(resolve => setTimeout(resolve, 2));
-      inFlight -= 1; return { ok: 'session' };
+      inFlight -= 1; return { ok: 'a:role-rating' };
     }
     return { err: 'unexpected call' };
   } };
@@ -184,7 +184,7 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('12 entries'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Run all role ratings'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Run all role ratings'))?.click();
-  await vi.waitFor(() => expect(starts).toBe(36));
+  await vi.waitFor(() => expect(starts).toBe(36)); // F-PAG-2: one awaited turn per role and entry.
   await vi.waitFor(() => expect(inFlight).toBe(0));
   expect(highWater).toBeLessThanOrEqual(8);
   expect(root.querySelector('[role="alert"]')).toBeNull();
