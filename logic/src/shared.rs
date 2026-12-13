@@ -1,5 +1,5 @@
 //! Rating on an attitudes shared space: who frames, whose rating is whose, owned by design/TECHNICAL.md section 6, Shared spaces.
-use crate::mods::attitudes::sharing;
+use crate::c1::sharing;
 use serde_json::{Value, json};
 
 /// The prefix of a shared space's id (attitudes TECHNICAL 8.1).
@@ -33,8 +33,8 @@ pub fn own_key(members: &[sharing::Member]) -> Option<String> {
 }
 
 /// This home's key in `space`, from attitudes' member list.
-pub fn home_key(space: &str) -> Result<String, String> {
-    own_key(&sharing::members(space)?.members).ok_or_else(|| "not_member".into())
+pub async fn home_key(space: &str) -> Result<String, String> {
+    own_key(&sharing::members(space).await?.members).ok_or_else(|| "not_member".into())
 }
 
 /// One rating the person gave on this home and has not shared yet (TECHNICAL 6, Shared spaces).

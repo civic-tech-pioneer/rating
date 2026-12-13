@@ -6,9 +6,8 @@
 //! (which lists the scale) at the very end. Each C1 write costs more as the app holds more, so
 //! one `run-demo` call does at most [`STEP`] of the [`TOTAL`] steps and keeps its place in host
 //! state; the page calls again until the run is done.
-use crate::mods::attitudes::api as attitudes;
-use crate::watane::host::state;
-use crate::{api, model};
+use crate::c1::api as attitudes;
+use crate::{api, model, state_get, state_put};
 use serde_json::{Value, json};
 
 /// The demo scale's title, also shown to the person.
@@ -214,7 +213,7 @@ impl Progress {
 /// What the demo asks of C1 and of rating's host state. A unit test fakes it.
 pub trait Seeder {
     /// Creates one subject (C1 `subject`) and returns its id.
-    fn subject(
+    async fn subject(
         &mut self,
         kind: &str,
         title: &str,
@@ -222,13 +221,13 @@ pub trait Seeder {
         refs: Vec<String>,
     ) -> Result<String, String>;
     /// Replays one cassette value for `role` on the role item `item` (C1 `api.replay`).
-    fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String>;
+    async fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String>;
     /// Writes one of rating's own records (C1 `state`).
-    fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String>;
+    async fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String>;
     /// Remembers a role item in rating's role index.
     fn remember(&mut self, todo: &str, entry: &str, dim: &str);
     /// Tracks the finished scale and tells its subscribers.
-    fn finish(&mut self, scale: &str) -> Result<(), String>;
+    async fn finish(&mut self, scale: &str) -> Result<(), String>;
     /// Keeps the run's place, so the next call continues there.
     fn keep(&mut self, progress: &Progress);
 }
@@ -237,34 +236,36 @@ pub trait Seeder {
 struct C1<'a>(&'a str);
 
 impl Seeder for C1<'_> {
-    fn subject(
+    async fn subject(
         &mut self,
         kind: &str,
         title: &str,
         body: &str,
         refs: Vec<String>,
     ) -> Result<String, String> {
-        model::subject(self.0, kind, title, body, refs)
+        model::subject(self.0, kind, title, body, refs).await
     }
-    fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String> {
-        attitudes::replay(self.0, role, item, value).map(|_| ())
+    async fn replay(&mut self, role: &str, item: &str, value: &[u8]) -> Result<(), String> {
+        attitudes::replay(self.0, role, item, value)
+            .await
+            .map(|_| ())
     }
-    fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String> {
-        model::write(self.0, id, kind, value).map(|_| ())
+    async fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String> {
+        model::write(self.0, id, kind, value).await.map(|_| ())
     }
     fn remember(&mut self, todo: &str, entry: &str, dim: &str) {
         let mut index = super::subject_index(self.0, "role");
         index.insert(todo.into(), (entry.into(), dim.into()));
         super::save_subject_index(self.0, "role", &index);
     }
-    fn finish(&mut self, scale: &str) -> Result<(), String> {
+    async fn finish(&mut self, scale: &str) -> Result<(), String> {
         super::track_scale(scale)?;
-        super::changed(scale);
+        super::changed(scale).await;
         Ok(())
     }
     fn keep(&mut self, progress: &Progress) {
         if let Ok(bytes) = serde_json::to_vec(&progress.to_value()) {
-            state::put(&progress_key(self.0), &bytes);
+            let _ = state_put(&progress_key(self.0), &bytes);
         }
     }
 }
@@ -305,28 +306,37 @@ fn frame_record(progress: &Progress) -> Result<Value, String> {
 }
 
 /// Runs one step. `values` holds each pair's answer, by `idea * 3 + role`.
-fn apply(op: Op, values: &[&[u8]], p: &mut Progress, c1: &mut impl Seeder) -> Result<(), String> {
+async fn apply(
+    op: Op,
+    values: &[&[u8]],
+    p: &mut Progress,
+    c1: &mut impl Seeder,
+) -> Result<(), String> {
     let dims = dimensions();
     match op {
-        Op::Scale => p.scale = c1.subject(model::SCALE, TITLE, "", Vec::new())?,
+        Op::Scale => p.scale = c1.subject(model::SCALE, TITLE, "", Vec::new()).await?,
         Op::Dimension(index) => {
             let dim = &dims[index];
-            let id = c1.subject(
-                model::DIMENSION,
-                &dim.name,
-                &dim.description,
-                vec![p.scale.clone()],
-            )?;
+            let id = c1
+                .subject(
+                    model::DIMENSION,
+                    &dim.name,
+                    &dim.description,
+                    vec![p.scale.clone()],
+                )
+                .await?;
             p.dims.push(id);
         }
         Op::Item(idea) => {
-            let id = c1.subject(model::ITEM, IDEAS[idea], "", vec![p.scale.clone()])?;
+            let id = c1
+                .subject(model::ITEM, IDEAS[idea], "", vec![p.scale.clone()])
+                .await?;
             p.items.push(id);
         }
         Op::Entry(idea) => {
             let refs = vec![p.scale.clone(), at(&p.items, idea)?];
             p.entries
-                .push(c1.subject(model::ENTRY, IDEAS[idea], "", refs)?);
+                .push(c1.subject(model::ENTRY, IDEAS[idea], "", refs).await?);
         }
         Op::Todo(index) => {
             let (idea, role) = pair(index);
@@ -334,37 +344,42 @@ fn apply(op: Op, values: &[&[u8]], p: &mut Progress, c1: &mut impl Seeder) -> Re
             dim.id = at(&p.dims, ROLES[role].dimension)?;
             let (title, body) = super::role_ask(TITLE, IDEAS[idea], "", &dim);
             let refs = vec![at(&p.entries, idea)?, dim.id];
-            p.todos.push(c1.subject(model::TODO, &title, &body, refs)?);
+            p.todos
+                .push(c1.subject(model::TODO, &title, &body, refs).await?);
         }
         Op::Replay(index) => {
             let value = values.get(index).ok_or("demo_answers_missing")?;
-            c1.replay(ROLES[pair(index).1].name, &at(&p.todos, index)?, value)?;
+            c1.replay(ROLES[pair(index).1].name, &at(&p.todos, index)?, value)
+                .await?;
         }
         Op::Dim(index) => {
             let mut dim = dims[index].clone();
             dim.id = at(&p.dims, index)?;
-            c1.record(&dim.id, model::DIM, &model::dimension_value(&dim))?;
+            c1.record(&dim.id, model::DIM, &model::dimension_value(&dim))
+                .await?;
         }
         Op::Include(idea) => {
-            c1.record(&at(&p.entries, idea)?, model::INCLUDE, &json!({"in":true}))?
+            c1.record(&at(&p.entries, idea)?, model::INCLUDE, &json!({"in":true}))
+                .await?
         }
         Op::Marker(index) => {
             let (idea, role) = pair(index);
             let todo = at(&p.todos, index)?;
-            c1.record(&todo, model::TODO, &json!({"role":ROLES[role].name}))?;
+            c1.record(&todo, model::TODO, &json!({"role":ROLES[role].name}))
+                .await?;
             let dim = at(&p.dims, ROLES[role].dimension)?;
             c1.remember(&todo, &at(&p.entries, idea)?, &dim);
         }
         Op::Frame => {
-            c1.record(&p.scale, model::FRAME, &frame_record(p)?)?;
-            c1.finish(&p.scale)?;
+            c1.record(&p.scale, model::FRAME, &frame_record(p)?).await?;
+            c1.finish(&p.scale).await?;
         }
     }
     Ok(())
 }
 
 /// Runs up to `step` steps from `progress.next`, keeping the place after each one.
-pub fn advance(
+pub async fn advance(
     planned: &[Planned],
     answers: &[api::DemoAnswer],
     progress: &mut Progress,
@@ -378,7 +393,7 @@ pub fn advance(
     let all = ops();
     let end = all.len().min(progress.next + step);
     for op in &all[progress.next.min(end)..end] {
-        apply(*op, &values, progress, c1)?;
+        apply(*op, &values, progress, c1).await?;
         progress.next += 1;
         c1.keep(progress);
     }
@@ -389,10 +404,11 @@ pub fn advance(
 ///
 /// A fresh run first declares rating's kinds and the demo roles, and refuses a space where a rating frame is already
 /// live; a run whose earlier call stopped (out of fuel, or refused) continues where it stopped.
-pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, String> {
+pub async fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, String> {
     if answers.is_empty() {
         // A read through C1 keeps the grant check and finds the internal mark across browsers.
-        let marked = model::current(space, model::FRAME)?
+        let marked = model::current(space, model::FRAME)
+            .await?
             .into_iter()
             .find_map(|item| {
                 model::decode(&item.value)
@@ -408,14 +424,14 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, Str
         });
     }
     let planned = plan(answers)?;
-    let kept = state::get(&progress_key(space))
+    let kept = state_get(&progress_key(space))
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|value| Progress::from_value(&value))
         .filter(|progress| progress.next < TOTAL);
     let mut progress = match kept {
         Some(progress) => progress,
         None => {
-            model::declare(&super::external_kinds())?;
+            model::declare(&super::external_kinds().await).await?;
             // Declared before any grant check, so the owner can enable them on attitudes.
             for role in &ROLES {
                 attitudes::declare_role(
@@ -426,9 +442,10 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, Str
                     model::SCORE,
                     if role.judge { "assessment" } else { "opinion" },
                     "stated",
-                )?;
+                )
+                .await?;
             }
-            if !model::current(space, model::FRAME)?.is_empty() {
+            if !model::current(space, model::FRAME).await?.is_empty() {
                 return Err("live_attitudes_present".into());
             }
             Progress {
@@ -438,7 +455,7 @@ pub fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, Str
         }
     };
     let mut c1 = C1(space);
-    advance(&planned, answers, &mut progress, STEP, &mut c1)?;
+    advance(&planned, answers, &mut progress, STEP, &mut c1).await?;
     Ok(api::DemoRun {
         scale: progress.scale,
         done: u32::try_from(progress.next).map_err(|_| "demo_state_corrupt")?,
@@ -532,7 +549,7 @@ mod tests {
     }
 
     impl Seeder for StrictC1 {
-        fn subject(
+        async fn subject(
             &mut self,
             kind: &str,
             title: &str,
@@ -548,7 +565,7 @@ mod tests {
             }
             Ok(format!("{kind}:{title}"))
         }
-        fn replay(&mut self, role: &str, item: &str, _value: &[u8]) -> Result<(), String> {
+        async fn replay(&mut self, role: &str, item: &str, _value: &[u8]) -> Result<(), String> {
             self.write()?;
             if self.todos < PAIRS {
                 return Err("role_items_incomplete".into());
@@ -556,7 +573,7 @@ mod tests {
             self.replays.push((role.into(), item.into()));
             Ok(())
         }
-        fn record(&mut self, id: &str, kind: &str, _value: &Value) -> Result<(), String> {
+        async fn record(&mut self, id: &str, kind: &str, _value: &Value) -> Result<(), String> {
             self.write()?;
             if self.replays.len() < PAIRS {
                 return Err("live_attitudes_present".into());
@@ -572,7 +589,7 @@ mod tests {
             Ok(())
         }
         fn remember(&mut self, _todo: &str, _entry: &str, _dim: &str) {}
-        fn finish(&mut self, _scale: &str) -> Result<(), String> {
+        async fn finish(&mut self, _scale: &str) -> Result<(), String> {
             self.finished = true;
             Ok(())
         }
@@ -595,7 +612,7 @@ mod tests {
         let mut calls = 0;
         while progress.next < TOTAL && calls < limit {
             calls += 1;
-            advance(&planned, &all, progress, STEP, c1)?;
+            crate::tests::ready(advance(&planned, &all, progress, STEP, c1))?;
         }
         Ok(calls)
     }

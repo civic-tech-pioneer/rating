@@ -170,7 +170,7 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 12, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
-    if (name === 'api.run-role') {
+    if (name === 'api.role-turn') {
       starts += 1; inFlight += 1; highWater = Math.max(highWater, inFlight);
       if (inFlight > 32) { inFlight -= 1; return { err: 'too many page calls' }; }
       await new Promise(resolve => setTimeout(resolve, 2));
@@ -182,15 +182,19 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   dispose = render(() => <App />, root);
   await vi.waitFor(() => expect(root.textContent).toContain('12 entries'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('12 entries'))?.click();
-  await vi.waitFor(() => expect(root.textContent).toContain('Start all role ratings'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Start all role ratings'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Run all role ratings'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Run all role ratings'))?.click();
   await vi.waitFor(() => expect(starts).toBe(36));
   await vi.waitFor(() => expect(inFlight).toBe(0));
   expect(highWater).toBeLessThanOrEqual(8);
   expect(root.querySelector('[role="alert"]')).toBeNull();
 });
 
-test('regress_S272_role_refresh_keeps_busy_and_error', async () => {
+test.each([
+  ['refused', 'Role turn refused'],
+  ['unavailable', 'Role turn unavailable'],
+  ['failed', 'Role turn failed'],
+])('s498_%s_turn_refresh_keeps_busy_and_named_error', async (code, phrase) => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   let release: ((value: { err: string }) => void) | undefined;
@@ -201,25 +205,25 @@ test('regress_S272_role_refresh_keeps_busy_and_error', async () => {
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       roles: [{ name: 'rater', profile: 'p', dimension: 'd', judge: false }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
-    if (name === 'api.run-role') return new Promise(resolve => { release = resolve; });
+    if (name === 'api.role-turn') return new Promise(resolve => { release = resolve; });
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
-  const start = () => Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Start all role ratings') as HTMLButtonElement;
+  const start = () => Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Run all role ratings') as HTMLButtonElement;
   await vi.waitFor(() => expect(start()).toBeTruthy());
   start().click();
   await vi.waitFor(() => expect(release).toBeTruthy());
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
   expect(start().disabled).toBe(true);
-  release?.({ err: 'profile denied' });
-  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not start'));
+  release?.({ err: code });
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase));
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
-  expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not start');
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase);
 });
 
 test('r5_second_looks_stay_hidden_until_scores_open', async () => {

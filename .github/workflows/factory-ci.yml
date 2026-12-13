@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: f75ccc70f7c4d3737786ad52d854f57b232f6df0 # attitudes main (S420): its WIT and host.wit (watane 0.1.5-rc.1, followed-read) equal rating's copies; shared kit
+          ref: acf98f0d0627de4a8dcae9f8727250c8cf8a12f0 # S493 C1-async; its C1 and host WIT equal rating's copies
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
@@ -73,15 +73,15 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: d7263c3d4468405569d589b0993b2598b64ae369 # attitudes' own mock pin (tests/role_mock.py): its world.wit is copied to attitudes, attitudes' host.wit to it below
+          ref: 919932212bdc303db56ef6267b1615b942960e38 # attitudes' scripted role_mock.py provider pin
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's Linux release (a mod's gate needs it)
         if: needs.scope.outputs.code != 'false' && hashFiles('rating/wit/world.wit') != ''
         env:
-          WATANE_VERSION: 0.1.5-rc.1
+          WATANE_VERSION: 0.1.5-rc.9
           # The archive's digest, pinned here: release assets can be replaced, a commit here cannot (S281 F1.1).
-          WATANE_SHA256: 1259369776a83141cc18b686af1c6f5e5117b11a8db34747877872b58cc508c2
+          WATANE_SHA256: 64089172eeff702b953c7acab41a9416649db631eba37400c793a764ce53aa03
         run: |
           set -euo pipefail
           a=watane-$WATANE_VERSION-x86_64-unknown-linux-gnu
@@ -91,24 +91,18 @@ jobs:
           tar xzf "$RUNNER_TEMP/$a.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
-          # check.sh uses nightly rustfmt; doctor checks stable's wasm target.
           rustup target add wasm32-wasip2 --toolchain stable
+          rustup target add wasm32-wasip3 --toolchain stable
           rustup component add rustfmt --toolchain nightly
       - name: Connect local providers
         if: needs.scope.outputs.code != 'false'
         run: |
-          cd attitudes
-          # watane-dev compares vendored provider WIT byte for byte. Attitudes'
-          # copy adds comments to the same C5 interface, so align CI.
-          cp ../agentic-harness/mock/wit/world.wit wit/deps/agent/world.wit
-          # The same for the host WIT: attitudes vendors watane 0.1.5-rc.1's host.wit
-          # (followed-read), the mock pin an older copy, and add refuses a
-          # provider whose watane-host differs. Rating's copy equals attitudes'
-          # (check.sh compares them), so the add below rewrites neither.
-          cp wit/deps/watane-host/host.wit ../agentic-harness/mock/wit/deps/watane-host/host.wit
-          watane-dev add ../agentic-harness/mock --json
-          cd ../rating
-          watane-dev add ../attitudes --json
+          # Use S493's own scripted path. Its vendored C5 WIT is a subset of the mock's
+          # world, so keep that WIT as built and link local providers by folder.
+          cp attitudes/wit/deps/watane-host/host.wit agentic-harness/mock/wit/deps/watane-host/host.wit
+          printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes"}}' > rating/tests/consumer/.watane-dev.json
       - name: gate
         if: needs.scope.outputs.code != 'false'
         working-directory: rating

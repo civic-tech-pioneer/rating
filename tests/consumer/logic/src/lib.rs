@@ -1,4 +1,5 @@
 //! C2 consumer contract fixture, owned by rating design/TECHNICAL.md section 6.
+#![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
 wit_bindgen::generate!({ path: "../wit", world: "rating-consumer", generate_all });
 
 use exports::mods::rating::changes;
@@ -9,35 +10,36 @@ use watane::host::state;
 struct Mod;
 
 impl api::Guest for Mod {
-    fn try_retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
-        rating::retract(&scale, &subject, &dimension)
+    async fn try_retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
+        rating::retract(scale, subject, dimension).await
     }
-    fn count_scales(space: String) -> Result<u32, String> {
-        Ok(rating::scales(&space, false)?.len() as u32)
+    async fn count_scales(space: String) -> Result<u32, String> {
+        Ok(rating::scales(space, false).await?.len() as u32)
     }
 
-    fn try_state() -> Result<String, String> {
+    async fn try_state() -> Result<String, String> {
         rating::rate(
-            "unreadable", "item", "dimension", rating::RatingValue::Milli(7000),
-            "opinion", false, Some("consumer"),
-        )
+            "unreadable".into(), "item".into(), "dimension".into(), rating::RatingValue::Milli(7000),
+            "opinion".into(), false, Some("consumer".into()),
+        ).await
     }
 
-    fn try_draft(scale: String, subject: String, dimension: String) -> Result<String, String> {
-        rating::rate(&scale, &subject, &dimension, rating::RatingValue::Milli(7000),
-            "opinion", true, Some("rating page"))
+    async fn try_draft(scale: String, subject: String, dimension: String) -> Result<String, String> {
+        rating::rate(scale, subject, dimension, rating::RatingValue::Milli(7000),
+            "opinion".into(), true, Some("rating page".into())).await
     }
 
-    fn try_prepare(scale: String) -> Result<String, String> {
-        rating::prepare_role_item(&scale, "rater-one", "item", "dimension")
+    async fn try_prepare(scale: String) -> Result<String, String> {
+        rating::prepare_role_item(scale, "rater-one".into(), "item".into(), "dimension".into()).await
     }
 
-    fn try_run_role(scale: String) -> Result<String, String> {
-        rating::run_role(&scale, "rater-one", "item", "dimension")
+    async fn try_role_turn(scale: String) -> Result<String, api::RoleFailure> {
+        rating::role_turn(scale, "rater-one".into(), "item".into(), "dimension".into()).await
     }
 
-    fn received() -> u32 {
+    async fn received() -> u32 {
         state::get("score-events")
+            .ok().flatten()
             .as_deref()
             .and_then(|bytes| serde_json::from_slice(bytes).ok())
             .unwrap_or(0)
@@ -45,11 +47,14 @@ impl api::Guest for Mod {
 }
 
 impl changes::Guest for Mod {
-    fn scores_changed(_scale: String) {
-        let count = <Mod as api::Guest>::received().saturating_add(1);
+    async fn scores_changed(_scale: String) -> Result<(), changes::Code> {
+        let count = <Mod as api::Guest>::received().await.saturating_add(1);
         if let Ok(bytes) = serde_json::to_vec(&count) {
-            state::put("score-events", &bytes);
+            if state::put("score-events", &bytes).is_ok() {
+                let _ = state::commit();
+            }
         }
+        Ok(())
     }
 }
 

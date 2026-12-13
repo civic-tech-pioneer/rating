@@ -176,8 +176,8 @@ def main():
         assert agent.call('set-frame', scale=scale, frame=renamed) == (True, 'creator_only')
         assert agent.call('configure-role', scale=scale, name='rater', profile='p', dimension=effort,
                           judge=True) == (True, 'creator_only')
-        assert agent.call('run-role', scale=scale, name='rater', subject=created,
-                          dimension=effort) == (True, 'creator_only')
+        assert agent.call('role-turn', scale=scale, name='rater', subject=created,
+                          dimension=effort) == (True, 'refused')
         assert agent.call('retract', scale=scale, subject=created,
                           dimension=effort) == (True, 'caller_voice_not_supported')
         # F-SHA-2: only the page shares the person's staged ratings; an agent is refused.

@@ -20,7 +20,7 @@ def main():
         assert ok(preview, 'rating-consumer', 'api.count-scales', {'space': SPACE}) == 1  # F-API-2: a granted peer mod can call C2
         assert page(preview, 'rating-consumer', 'api.try-state', {}) == {'err': 'caller_requires_draft'}
         assert page(preview, 'rating-consumer', 'api.try-prepare', {'scale': scale}) == {'err': 'creator_only'}
-        assert page(preview, 'rating-consumer', 'api.try-run-role', {'scale': scale}) == {'err': 'creator_only'}
+        assert page(preview, 'rating-consumer', 'api.try-role-turn', {'scale': scale}) == {'err': 'refused'}
         item = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Peer note',
             'body': '', 'link': None})
         dim = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions'][0]['id']

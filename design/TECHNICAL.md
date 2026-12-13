@@ -144,9 +144,10 @@ Claim-taking is outside S248.
 
 ## 6. The interface
 
-S498 proposal, pending the public role-call decision: `wit/world.wit` becomes C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. Calls retain their values and errors except the role call below. It consumes attitudes C1-async exactly as shipped in S493; `role-turn` maps C1 `refused`, `unavailable`, `failed` to `role_refused`, `role_unavailable`, `role_failed` and returns the attitude ID on success.
+`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async exactly as shipped in S493. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure` type unchanged, so added failure payloads pass through C2 without a rating change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
+Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` remains a separate creator call, and `run-demo` still advances in bounded steps.
 
-Until that decision, `wit/world.wit` remains the built 0.1.0 C2. Watane serves it to rating's page, to
+Watane serves C2 to rating's page, to
 granted mods, and to agents as an MCP toolset (The toolset, below). The
 caller rules below hold for every caller (narrowed in a shared space: Shared spaces, below); the third column says "outside
 caller" for a mod or an agent alike. The page calls C2 only;
@@ -173,7 +174,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
-| `role-turn(scale, name, subject, dimension)` | attitude ID or `role_refused`, `role_unavailable`, `role_failed` | Creator only; awaits C1's one-call role turn for the approved role. |
+| `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure` (`refused`, `unavailable`, `failed`) | Creator only; awaits C1's one-call role turn for the approved role. In a shared space, returns `refused`. |
 | `run-demo(space, answers)` | `demo-run` (scale ID, steps done, steps in all) | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); runs the next steps of seeding the demo scale in `space` and replaying all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay`; the caller calls again until done equals the total (Demo, below). |
 | `members(space)` | `list<member-row>` (key, convener, this-home, state, seq, seen, reason) | Any granted caller; attitudes' `sharing.members`, which needs a read of one of rating's kinds in the space; a local space gives `not_shared` (Shared spaces, below). |
 | `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
@@ -512,8 +513,8 @@ other caller), because the share signs as the person, and only on the
 creator's home (`creator_only` when this home's key is not the maker key).
 A refused share returns its code and changes nothing that travels; the
 subjects it made stay local and unshared. `allow-kind`, `configure-role`,
-`prepare-role-item`, `role-turn` and `run-demo` return
-`not_in_shared_space`: roles state in agent voices, which do not travel
+`prepare-role-item` and `run-demo` return `not_in_shared_space`; `role-turn`
+returns `role-failure.refused`: roles state in agent voices, which do not travel
 (attitudes Q2).
 
 **Rating, then sharing.** In a shared space the page's `rate` stores the
