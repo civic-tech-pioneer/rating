@@ -2058,6 +2058,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn s498_r1_f1_1_a_rating_staged_during_share_survives_confirmation() {
+        let sent = shared::Staged {
+            scale: "scale".into(),
+            entry: "first".into(),
+            dimension: "importance".into(),
+            value: "7000".into(),
+            basis: "opinion".into(),
+        };
+        let later = shared::Staged {
+            entry: "second".into(),
+            value: "9000".into(),
+            ..sent.clone()
+        };
+        let state = std::cell::RefCell::new(vec![sent.clone()]);
+        let result = ready(send_staged_then_keep_new(
+            &[sent],
+            || async {
+                let current = state.borrow().clone();
+                *state.borrow_mut() = shared::stage(current, later.clone());
+                Ok(())
+            },
+            || state.borrow().clone(),
+            |kept| {
+                *state.borrow_mut() = kept;
+                Ok(())
+            },
+        ));
+        assert_eq!(result, Ok(()));
+        assert_eq!(*state.borrow(), [later]); // F-SHA-2: a concurrent new rating stays staged.
+    }
+
+    #[test]
     fn s498_f_agt_1_local_role_refusal_and_failure_keep_distinct_types() {
         assert!(matches!(
             local_role_failure("creator_only"),
