@@ -195,12 +195,13 @@ test('s498_role_turns_refresh_scores_after_the_last_turn', async () => {
   const entries = [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }];
   const roles = [{ name: 'rater', profile: 'p', dimension: 'd', judge: false }];
   const log: string[] = [];
-  window.watane = { on: () => undefined, call: async name => {
+  const sent: unknown[] = [];
+  window.watane = { on: () => undefined, call: async (name, args) => {
     log.push(name);
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
-    if (name === 'api.role-turn') return { ok: 'a:role-rating' };
+    if (name === 'api.role-turn') { sent.push(args); return { ok: 'a:role-rating' }; }
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -211,6 +212,41 @@ test('s498_role_turns_refresh_scores_after_the_last_turn', async () => {
   Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Run all role ratings'))?.click();
   await vi.waitFor(() => expect(log).toContain('api.role-turn'));
   await vi.waitFor(() => expect(log.slice(log.lastIndexOf('api.role-turn'))).toContain('api.scores')); // F-PAG-2: refresh after the awaited role result.
+  expect(sent).toEqual([{ scale: 's', name: 'rater', subject: 'item', dimension: 'd' }]); // F-PAG-2: bulk jobs send the selected cell.
+});
+
+test('ac1_s506_per_entry_role_turn_waits_sends_cell_and_names_refusal', async () => {
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  const log: string[] = [];
+  let sent: unknown;
+  let release: ((value: { err: string }) => void) | undefined;
+  window.watane = { on: () => undefined, call: async (name, args) => {
+    log.push(name);
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
+      entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }],
+      roles: [{ name: 'rater-one', profile: 'p', dimension: 'd', judge: false }],
+      dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
+    if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1 }] };
+    if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
+    if (name === 'api.role-turn') { sent = args; return new Promise(resolve => { release = resolve; }); }
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
+  const turn = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Run rater-one role turn') as HTMLButtonElement;
+  await vi.waitFor(() => expect(turn()).toBeTruthy());
+  turn().click();
+  await vi.waitFor(() => expect(release).toBeTruthy());
+  expect(sent).toEqual({ scale: 's', name: 'rater-one', subject: 'item', dimension: 'd' }); // F-PAG-2
+  const at = log.lastIndexOf('api.role-turn');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(log.slice(at)).not.toContain('api.scores');
+  expect(turn().disabled).toBe(true);
+  release?.({ err: 'refused' });
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn refused. Check creator access, the role, entry and dimension, and approval'));
 });
 
 test('s498_per_entry_role_turn_refreshes_scores', async () => {
@@ -268,6 +304,7 @@ test.each([
   expect(start().disabled).toBe(true);
   release?.({ err: code });
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase));
+  if (code === 'failed') expect(root.querySelector('[role="alert"]')?.textContent).toContain('The role turn could not finish; try again.'); // F-PAG-2: neutral failure text.
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('1 role turn did not finish');
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
