@@ -482,7 +482,7 @@ export default function App() {
   });
   const roleTurnMessage = (reason: unknown) => {
     const code = reason instanceof Error ? reason.message : String(reason);
-    if (code === 'refused') return 'Role turn refused. Check that the role is enabled and approved on the attitudes page.';
+    if (code === 'refused') return 'Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.';
     if (code === 'unavailable') return 'Role turn unavailable. The agent service is unavailable; try again later.';
     if (code === 'failed') return 'Role turn failed. The agent answer could not be saved; try again.';
     return `Role turn failed: ${readable(code)}`;
@@ -514,7 +514,7 @@ export default function App() {
   const runAllRoles = async () => run(async () => {
     const failures = await runRoleJobs();
     await refresh();
-    if (failures.length) throw new Error(`${failures.length} role turns did not finish: ${Array.from(new Set(failures)).join(' ')}`);
+    if (failures.length) throw new Error(`${failures.length} role ${failures.length === 1 ? 'turn' : 'turns'} did not finish: ${Array.from(new Set(failures)).join(' ')}`);
   });
   onMount(() => {
     void run(() => refresh());

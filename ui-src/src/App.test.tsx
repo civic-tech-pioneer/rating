@@ -190,6 +190,53 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   expect(root.querySelector('[role="alert"]')).toBeNull();
 });
 
+test('s498_role_turns_refresh_scores_after_the_last_turn', async () => {
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  const entries = [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }];
+  const roles = [{ name: 'rater', profile: 'p', dimension: 'd', judge: false }];
+  const log: string[] = [];
+  window.watane = { on: () => undefined, call: async name => {
+    log.push(name);
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
+    if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
+    if (name === 'api.role-turn') return { ok: 'a:role-rating' };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Run all role ratings'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Run all role ratings'))?.click();
+  await vi.waitFor(() => expect(log).toContain('api.role-turn'));
+  await vi.waitFor(() => expect(log.slice(log.lastIndexOf('api.role-turn'))).toContain('api.scores')); // F-PAG-2: refresh after the awaited role result.
+});
+
+test('s498_per_entry_role_turn_refreshes_scores', async () => {
+  const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
+  const entries = [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }];
+  const roles = [{ name: 'rater-one', profile: 'p', dimension: 'd', judge: false }];
+  const log: string[] = [];
+  window.watane = { on: () => undefined, call: async name => {
+    log.push(name);
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
+    if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1 }] };
+    if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
+    if (name === 'api.role-turn') return { ok: 'a:role-rating' };
+    return { err: 'unexpected call' };
+  } };
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root);
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Run rater-one role turn'));
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Run rater-one role turn')?.click();
+  await vi.waitFor(() => expect(log).toContain('api.role-turn'));
+  await vi.waitFor(() => expect(log.slice(log.lastIndexOf('api.role-turn'))).toContain('api.scores')); // F-PAG-2: per-entry action refreshes.
+});
+
 test.each([
   ['refused', 'Role turn refused'],
   ['unavailable', 'Role turn unavailable'],
@@ -221,6 +268,7 @@ test.each([
   expect(start().disabled).toBe(true);
   release?.({ err: code });
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase));
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('1 role turn did not finish');
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
   expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase);

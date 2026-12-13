@@ -125,7 +125,7 @@ def main():
             'decisions': [{'id': d['id'], 'action': 'confirm', 'value': None} for d in pending]})
         weighted = ok(preview, 'rating', 'api.scores',
             {'scale': golden, 'lens': LENS})[0]
-        assert abs(weighted['score'] - (7 * (0.5 ** 0.25) / 2)) < 1e-10, weighted
+        assert weighted['score'] == 2.9431374533880006, weighted  # A7: exact weighted value/factor/cost score, also observed on main.
         threshold = ok(preview, 'rating', 'api.create', {'scale': scale,
             'title': 'Threshold', 'body': '', 'link': None})
         for dim in view['dimensions']:
