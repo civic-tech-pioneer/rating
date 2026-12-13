@@ -67,7 +67,7 @@ def wit_functions():
     with open(f'{ROOT}/wit/world.wit') as world:
         text = world.read()
     api = text[text.index('interface api {'):text.index('interface changes')]
-    return sorted(re.findall(r'^\s*([a-z][a-z0-9-]*): func\(', api, re.M))
+    return sorted(re.findall(r'^\s*([a-z][a-z0-9-]*): async func\(', api, re.M))
 
 
 def c1(preview):
@@ -83,7 +83,7 @@ def main():
                                         'clientInfo': {'name': 'toolset-flow', 'version': '1'}})['result']
         tools = {tool['name']: tool for tool in agent.rpc('tools/list')['result']['tools']}
         functions = wit_functions()
-        assert len(functions) == 24, functions  # S401: members and share
+        assert len(functions) == 23, functions  # S498 F-API-2: the role pair becomes one async turn.
         for function in functions:
             tool = tools[f'rating_api_{function}']  # F-API-2: each C2 function is a tool <local>_<interface>_<function>
             assert len(tool['name'].encode()) <= 64, tool['name']  # F-API-2: within the host's 64-byte tool-name limit
