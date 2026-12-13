@@ -144,9 +144,9 @@ Claim-taking is outside S248.
 
 ## 6. The interface
 
-`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. Calls retain their values and errors except the role call below. It consumes attitudes C1-async exactly as shipped in S493; `role-turn` maps C1 `refused`, `unavailable`, `failed` to `role_refused`, `role_unavailable`, `role_failed` and returns the attitude ID on success.
+S498 proposal, pending the public role-call decision: `wit/world.wit` becomes C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. Calls retain their values and errors except the role call below. It consumes attitudes C1-async exactly as shipped in S493; `role-turn` maps C1 `refused`, `unavailable`, `failed` to `role_refused`, `role_unavailable`, `role_failed` and returns the attitude ID on success.
 
-`wit/world.wit` is C2 as built. Watane serves it to rating's page, to
+Until that decision, `wit/world.wit` remains the built 0.1.0 C2. Watane serves it to rating's page, to
 granted mods, and to agents as an MCP toolset (The toolset, below). The
 caller rules below hold for every caller (narrowed in a shared space: Shared spaces, below); the third column says "outside
 caller" for a mod or an agent alike. The page calls C2 only;
