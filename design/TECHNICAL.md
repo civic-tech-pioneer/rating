@@ -179,8 +179,8 @@ its links hand the participant to attitudes for approval and confirmation.
 | `members(space)` | `list<member-row>` (key, convener, this-home, state, seq, seen, reason) | Any granted caller; attitudes' `sharing.members`, which needs a read of one of rating's kinds in the space; a local space gives `not_shared` (Shared spaces, below). |
 | `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
 
-`changes.scores-changed(scale)` is the C2 event. All calls return
-`result<_, string>`; string error codes include `not_granted`,
+`changes.scores-changed(scale)` is the C2 event. All calls except
+`role-turn` return `result<_, string>`; string error codes include `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share` and `not_in_shared_space`,
@@ -216,7 +216,7 @@ coding agent names these seventeen:
 | `open-scale` | an agent may open a scale for its own work (a backlog to triage); it becomes that scale's creator as `agent:<handle>` |
 | `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
 
-And leaves these seven out:
+And leaves these six out:
 
 | Not a tool | Why |
 |---|---|
@@ -225,9 +225,9 @@ And leaves these seven out:
 | `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
 | `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
 
-An entry `rating:api` also serves these seven; rating still refuses the
-first four to any caller that is not the scale's creator, and `retract`
-and `share` to every outside caller (tests/toolset_flow.py). A watane preview's
+An entry `rating:api` also serves these six. The three role calls require the
+scale's creator; `retract` and `share` refuse every outside caller, while
+`run-demo` makes its caller the new scale's creator (tests/toolset_flow.py). A watane preview's
 implicit toolset `preview` holds every function of every enabled mod,
 attitudes' `owner` included: a development convenience, never a
 participant's toolset, which never names `attitudes:owner` (confirmation
@@ -246,13 +246,17 @@ confirmation makes it their `self` rating with source
 tell which person or model stands behind a handle. An agent's own voice
 waits on a caller signature C1 checks (section 5; PLAN, Waiting on the
 human).
+If the host cannot supply caller identity, C2 returns `caller_unavailable`
+instead of recording or accepting an empty creator; a role turn maps it to
+`role-failure.failed`.
 
 **Arguments and results.** One JSON encoding for `/call` and MCP (host
 TECHNICAL 6.9). Arguments are an object by parameter name; record fields
 keep their WIT names (`open-entries`); an enum is its case name
 (`"cost"`, `"both"`); `rating-value` is `{"milli": 7000}` or
 `"declined"`; an `option` is `null` or left out; a `list` is an array.
-Every C2 function returns `result<T, string>`, and the host turns it into
+Every C2 function except `role-turn` returns `result<T, string>`;
+`role-turn` returns attitudes' `role-failure`. The host turns results into
 one text item (host TECHNICAL 10.3): `ok` gives an id as plain text, a
 record or list as compact JSON, and unit as the empty text; `err` gives
 rating's error code (section 6, above) with `isError: true`; a host
@@ -367,6 +371,11 @@ entry's title/body/link, the dimension name, description, 1 and 9 anchors,
 and instructions for a number 1–9 or decline. It contains no other entry,
 rating or score. Attitudes main (S250, `ba8a4d6`) sends this item's stored
 type, title and body, plus referenced subject titles, to the role session.
+Tests use attitudes' C1-async scripted mock: `agent.script.install`,
+`script.allow` and `script.outage` reach C2 `role-turn` through C1, as
+`tests/role_flow.py` shows. A cut page HTTP call did not cancel its turn in
+user-sim; cancel-on-drop is not shown for page callers. Triage T will check
+dropping a mod caller.
 
 Known C1 limit (attitudes#29): `current` returns only the latest stated
 attitude per author/voice/subject/kind and `drafts` returns pending drafts.
@@ -508,7 +517,8 @@ shared space (`agent_voice_not_shared`), and only `sharing.share` states
 `archive`, `set-dim`, `add`, `create`, `remove` and `override` create their
 subjects with C1 `subject` (local until shared), then send their records
 as `self` statements in one `sharing.share`: one confirmation per call in
-the watane app. Only the page calls them there (`shared_page_only` for any
+the watane app. Each creator call holds its own batch across the confirmation,
+so another call cannot replace it. Only the page calls them there (`shared_page_only` for any
 other caller), because the share signs as the person, and only on the
 creator's home (`creator_only` when this home's key is not the maker key).
 A refused share returns its code and changes nothing that travels; the
@@ -525,7 +535,8 @@ returns `staged:<entry>:<dimension>`. Nothing reaches C1 or another home.
 one `sharing.share`: for each, this home's own cell subject (made now if
 it has none) and a `self` statement of `rating.score` with its basis and
 source `rating page`. The person gives one confirmation in the watane app
-(F-SHA-2). On success the staged ratings are cleared and each scale they
+(F-SHA-2). On success only the ratings sent in that confirmation are cleared;
+ratings staged while it was open remain on this home. Each scale the sent ratings
 belong to emits `scores-changed`; on any error (`refused`, `no_identity`,
 `batch_too_large`, ...) the staged ratings stay as they were and nothing
 leaves the home. `share` with nothing staged is `nothing_to_share`. An
@@ -598,7 +609,7 @@ value).
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S422, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
 | N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (`f75ccc70` since S422); rating reads it since S401 (section 6, Shared spaces) |

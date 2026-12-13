@@ -62,11 +62,14 @@ pub async fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>
     attitudes::current(space, &[kind.into()], None).await
 }
 
-thread_local! {
-    /// The records one creator call writes in a shared space, sent in one share (TECHNICAL 6,
-    /// Shared spaces); none outside `in_share`.
-    static SHARE: std::cell::RefCell<Option<Vec<sharing::ShareChange>>> =
-        const { std::cell::RefCell::new(None) };
+pub type ShareChanges = Vec<sharing::ShareChange>;
+
+async fn collect_changes<T>(
+    call: impl AsyncFnOnce(&mut ShareChanges) -> Result<T, String>,
+) -> Result<(T, ShareChanges), String> {
+    let mut changes = Vec::new();
+    let value = call(&mut changes).await?;
+    Ok((value, changes))
 }
 
 /// Runs a creator call: in a shared space its records collect and go out in one
@@ -74,27 +77,26 @@ thread_local! {
 /// as before.
 pub async fn in_share<T>(
     space: &str,
-    call: impl AsyncFnOnce() -> Result<T, String>,
+    call: impl AsyncFnOnce(&mut ShareChanges) -> Result<T, String>,
 ) -> Result<T, String> {
-    if !shared::is_shared(space) {
-        return call().await;
-    }
-    if caller::identity() != "page" {
+    let shared_space = shared::is_shared(space);
+    if shared_space && caller::identity()? != "page" {
         return Err("shared_page_only".into());
     }
-    SHARE.with(|cell| *cell.borrow_mut() = Some(Vec::new()));
-    let result = call().await;
-    let changes = SHARE
-        .with(|cell| cell.borrow_mut().take())
-        .unwrap_or_default();
-    let value = result?;
-    if !changes.is_empty() {
+    let (value, changes) = collect_changes(call).await?;
+    if shared_space && !changes.is_empty() {
         sharing::share(space, &changes).await?;
     }
     Ok(value)
 }
 
-pub async fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<String, String> {
+pub async fn write(
+    space: &str,
+    id: &str,
+    kind: &str,
+    value: &Value,
+    changes: Option<&mut ShareChanges>,
+) -> Result<String, String> {
     let bytes = serde_json::to_vec(value).map_err(|_| "encode_error".to_string())?;
     if shared::is_shared(space) {
         let change = sharing::ShareChange::State(sharing::ShareStatement {
@@ -104,13 +106,13 @@ pub async fn write(space: &str, id: &str, kind: &str, value: &Value) -> Result<S
             basis: "opinion".into(),
             source: "rating".into(),
         });
-        return SHARE.with(|cell| match cell.borrow_mut().as_mut() {
+        return match changes {
             Some(changes) => {
                 changes.push(change);
                 Ok(format!("shared:{id}"))
             }
             None => Err("not_in_shared_space".into()),
-        });
+        };
     }
     attitudes::state(
         space,
@@ -130,7 +132,7 @@ pub fn decode(value: &[u8]) -> Result<Value, String> {
     serde_json::from_slice(value).map_err(|_| "invalid_rating_value".into())
 }
 
-pub fn creator() -> String {
+pub fn creator() -> Result<String, String> {
     caller::identity()
 }
 
@@ -180,7 +182,7 @@ pub async fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Va
     let (subject, frame) = scale_frame(scale).await?;
     if shared::is_shared(&subject.space) {
         // Only the scale's maker, from its own home's page (TECHNICAL 6, Shared spaces).
-        if creator() != "page" {
+        if creator()? != "page" {
             return Err("shared_page_only".into());
         }
         if shared::maker(scale) != Some(shared::home_key(&subject.space).await?.as_str()) {
@@ -188,7 +190,7 @@ pub async fn ensure_creator(scale: &str) -> Result<(attitudes::SubjectRecord, Va
         }
         return Ok((subject, frame));
     }
-    if !may_edit(&frame, &creator()) {
+    if !may_edit(&frame, &creator()?) {
         return Err("creator_only".into());
     }
     Ok((subject, frame))
@@ -251,6 +253,34 @@ pub async fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s498_r1_f1_1_interleaved_creator_batches_stay_separate() {
+        let change = |kind: &str| {
+            sharing::ShareChange::State(sharing::ShareStatement {
+                subject: "entry".into(),
+                kind: kind.into(),
+                value: Vec::new(),
+                basis: "opinion".into(),
+                source: "rating".into(),
+            })
+        };
+        let ((), first) = crate::tests::ready(collect_changes(async |first| {
+            first.push(change("first"));
+            let ((), second) = collect_changes(async |second| {
+                second.push(change("second"));
+                Ok(())
+            })
+            .await?;
+            assert_eq!(second.len(), 1);
+            first.push(change("third"));
+            Ok(())
+        }))
+        .unwrap();
+        assert_eq!(first.len(), 2);
+        assert!(matches!(&first[0], sharing::ShareChange::State(item) if item.kind == "first"));
+        assert!(matches!(&first[1], sharing::ShareChange::State(item) if item.kind == "third"));
+    }
 
     #[test]
     fn creator_guard_uses_exact_identity() {

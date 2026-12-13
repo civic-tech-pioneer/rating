@@ -229,7 +229,7 @@ pub trait Seeder {
     /// Tracks the finished scale and tells its subscribers.
     async fn finish(&mut self, scale: &str) -> Result<(), String>;
     /// Keeps the run's place, so the next call continues there.
-    fn keep(&mut self, progress: &Progress);
+    fn keep(&mut self, progress: &Progress) -> Result<(), String>;
 }
 
 /// C1 itself, in one space.
@@ -251,7 +251,9 @@ impl Seeder for C1<'_> {
             .map(|_| ())
     }
     async fn record(&mut self, id: &str, kind: &str, value: &Value) -> Result<(), String> {
-        model::write(self.0, id, kind, value).await.map(|_| ())
+        model::write(self.0, id, kind, value, None)
+            .await
+            .map(|_| ())
     }
     fn remember(&mut self, todo: &str, entry: &str, dim: &str) {
         let mut index = super::subject_index(self.0, "role");
@@ -263,10 +265,10 @@ impl Seeder for C1<'_> {
         super::changed(scale).await;
         Ok(())
     }
-    fn keep(&mut self, progress: &Progress) {
-        if let Ok(bytes) = serde_json::to_vec(&progress.to_value()) {
-            let _ = state_put(&progress_key(self.0), &bytes);
-        }
+    fn keep(&mut self, progress: &Progress) -> Result<(), String> {
+        let bytes =
+            serde_json::to_vec(&progress.to_value()).map_err(|_| "encode_error".to_string())?;
+        state_put(&progress_key(self.0), &bytes)
     }
 }
 
@@ -395,7 +397,7 @@ pub async fn advance(
     for op in &all[progress.next.min(end)..end] {
         apply(*op, &values, progress, c1).await?;
         progress.next += 1;
-        c1.keep(progress);
+        c1.keep(progress)?;
     }
     Ok(())
 }
@@ -449,7 +451,7 @@ pub async fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRu
                 return Err("live_attitudes_present".into());
             }
             Progress {
-                creator: model::creator(),
+                creator: model::creator()?,
                 ..Progress::default()
             }
         }
@@ -593,8 +595,9 @@ mod tests {
             self.finished = true;
             Ok(())
         }
-        fn keep(&mut self, progress: &Progress) {
+        fn keep(&mut self, progress: &Progress) -> Result<(), String> {
             self.kept = Some(progress.next);
+            Ok(())
         }
     }
 

@@ -21,8 +21,18 @@ use serde_json::{Value, json};
 use watane::host::{caller as host_caller, state};
 
 mod caller {
-    pub fn identity() -> String {
-        super::host_caller::identity().unwrap_or_default()
+    pub fn identity() -> Result<String, String> {
+        checked(super::host_caller::identity())
+    }
+
+    pub fn checked<E>(result: Result<String, E>) -> Result<String, String> {
+        result
+            .map_err(|_| "caller_unavailable".to_string())
+            .and_then(|id| {
+                (!id.is_empty())
+                    .then_some(id)
+                    .ok_or_else(|| "caller_unavailable".into())
+            })
     }
 }
 
@@ -168,6 +178,33 @@ fn staged_ratings(space: &str) -> Vec<shared::Staged> {
         .unwrap_or_default()
 }
 
+fn staged_ratings_checked(space: &str) -> Result<Vec<shared::Staged>, String> {
+    state::get(&shared::staged_key(space))
+        .map(|bytes| {
+            bytes
+                .map(|value| shared::decode(&value))
+                .unwrap_or_default()
+        })
+        .map_err(|_| "state_unavailable".into())
+}
+
+/// A share has a long confirmation await. Remove only the snapshot sent to C1 after it returns;
+/// ratings staged during that await stay on this home (TECHNICAL 6, Shared spaces).
+async fn send_staged_then_keep_new<T>(
+    sent: &[shared::Staged],
+    send: impl AsyncFnOnce() -> Result<T, String>,
+    load: impl FnOnce() -> Result<Vec<shared::Staged>, String>,
+    save: impl FnOnce(Vec<shared::Staged>) -> Result<(), String>,
+) -> Result<T, String> {
+    let result = send().await?;
+    let kept = load()?
+        .into_iter()
+        .filter(|item| !sent.contains(item))
+        .collect();
+    save(kept)?;
+    Ok(result)
+}
+
 /// `rate` in a shared space: the rating stays in this home's host state until `share` (F-SHA-2).
 async fn stage_rating(
     scale: &str,
@@ -191,7 +228,7 @@ async fn stage_rating(
         value: String::from_utf8_lossy(bytes).into_owned(),
         basis: basis.into(),
     };
-    let list = shared::stage(staged_ratings(space), next);
+    let list = shared::stage(staged_ratings_checked(space)?, next);
     state_put(&shared::staged_key(space), &shared::encode(&list))?;
     changed(scale).await;
     Ok(format!("staged:{entry}:{dimension}"))
@@ -295,7 +332,7 @@ async fn create_shared(
     body: String,
     link: Option<String>,
 ) -> Result<String, String> {
-    model::in_share(space, async || {
+    model::in_share(space, async |changes| {
         model::ensure_creator(scale).await?;
         if title.trim().is_empty() {
             return Err("title_required".into());
@@ -314,7 +351,14 @@ async fn create_shared(
             vec![scale.into(), item.clone()],
         )
         .await?;
-        model::write(space, &entry, model::INCLUDE, &json!({"in":true})).await?;
+        model::write(
+            space,
+            &entry,
+            model::INCLUDE,
+            &json!({"in":true}),
+            Some(changes),
+        )
+        .await?;
         changed(scale).await;
         Ok(item)
     })
@@ -344,6 +388,7 @@ async fn write_dimension(
     scale: &str,
     space: &str,
     dimension: api::Dimension,
+    changes: &mut model::ShareChanges,
 ) -> Result<String, String> {
     if dimension.name.trim().is_empty() || dimension.weight == 0 {
         return Err("invalid_dimension".into());
@@ -364,7 +409,14 @@ async fn write_dimension(
         }
         dimension.id.clone()
     };
-    model::write(space, &id, model::DIM, &model::dimension_value(&dimension)).await?;
+    model::write(
+        space,
+        &id,
+        model::DIM,
+        &model::dimension_value(&dimension),
+        Some(changes),
+    )
+    .await?;
     Ok(id)
 }
 
@@ -952,7 +1004,14 @@ async fn ensure_role_item(
                 vec![entry.id.clone(), dimension.clone()],
             )
             .await?;
-            model::write(&view.space, &id, model::TODO, &json!({"role":internal})).await?;
+            model::write(
+                &view.space,
+                &id,
+                model::TODO,
+                &json!({"role":internal}),
+                None,
+            )
+            .await?;
             id
         }
     };
@@ -1211,7 +1270,7 @@ impl api::Guest for Mod {
         dimensions: Vec<api::Dimension>,
     ) -> Result<String, String> {
         let sharing_space = space.clone();
-        model::in_share(&sharing_space, async move || {
+        model::in_share(&sharing_space, async move |changes| {
             let handoff = frame.preset.as_deref() == Some(demo::HANDOFF_PRESET);
             if handoff {
                 frame.preset = Some("eisenhower".into());
@@ -1232,7 +1291,7 @@ impl api::Guest for Mod {
             let creator = if shared::is_shared(&space) {
                 shared::home_key(&space).await?
             } else {
-                model::creator()
+                model::creator()?
             };
             let id = model::subject(
                 &space,
@@ -1246,7 +1305,7 @@ impl api::Guest for Mod {
             if handoff {
                 stored_frame["demo"] = json!(true);
             }
-            model::write(&space, &id, model::FRAME, &stored_frame).await?;
+            model::write(&space, &id, model::FRAME, &stored_frame, Some(changes)).await?;
             track_scale(&id)?;
             if frame.preset.as_deref() == Some("eisenhower") {
                 for name in ["importance", "urgency"] {
@@ -1260,11 +1319,11 @@ impl api::Guest for Mod {
                         weight: 1000,
                         dropped: false,
                     };
-                    write_dimension(&id, &space, dim).await?;
+                    write_dimension(&id, &space, dim, changes).await?;
                 }
             }
             for dimension in dimensions {
-                write_dimension(&id, &space, dimension).await?;
+                write_dimension(&id, &space, dimension, changes).await?;
             }
             changed(&id).await;
             Ok(id)
@@ -1309,7 +1368,7 @@ impl api::Guest for Mod {
     }
     async fn set_frame(scale: String, frame: api::Frame) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (subject, value) = model::ensure_creator(&scale).await?;
             let mut next = model::frame_value(&frame, &model::text(&value, "creator")?);
             next["roles"] = value["roles"].clone();
@@ -1317,7 +1376,7 @@ impl api::Guest for Mod {
             if value["demo"] == true {
                 next["demo"] = json!(true);
             }
-            model::write(&subject.space, &scale, model::FRAME, &next).await?;
+            model::write(&subject.space, &scale, model::FRAME, &next, Some(changes)).await?;
             changed(&scale).await;
             Ok(())
         })
@@ -1325,13 +1384,13 @@ impl api::Guest for Mod {
     }
     async fn archive(scale: String, on: bool) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (subject, mut frame) = model::ensure_creator(&scale).await?;
             if frame["archived"] == on {
                 return Ok(());
             }
             frame["archived"] = json!(on);
-            model::write(&subject.space, &scale, model::FRAME, &frame).await?;
+            model::write(&subject.space, &scale, model::FRAME, &frame, Some(changes)).await?;
             changed(&scale).await;
             Ok(())
         })
@@ -1339,9 +1398,9 @@ impl api::Guest for Mod {
     }
     async fn set_dim(scale: String, dimension: api::Dimension) -> Result<String, String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (subject, _) = model::ensure_creator(&scale).await?;
-            let id = write_dimension(&scale, &subject.space, dimension).await?;
+            let id = write_dimension(&scale, &subject.space, dimension, changes).await?;
             changed(&scale).await;
             Ok(id)
         })
@@ -1349,12 +1408,12 @@ impl api::Guest for Mod {
     }
     async fn add(scale: String, subjects: Vec<String>) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (scale_record, frame, _) = frame_of(&scale).await?;
             if shared::is_shared(&scale_record.space) {
                 // Entries in a shared space are the creator's (TECHNICAL 6, Shared spaces).
                 model::ensure_creator(&scale).await?;
-            } else if frame["creator"] != model::creator() && frame["open_entries"] != true {
+            } else if frame["creator"] != model::creator()? && frame["open_entries"] != true {
                 return Err("creator_only".into());
             }
             for subject in subjects {
@@ -1393,6 +1452,7 @@ impl api::Guest for Mod {
                     &entry,
                     model::INCLUDE,
                     &json!({"in":true}),
+                    Some(changes),
                 )
                 .await?;
             }
@@ -1420,7 +1480,7 @@ impl api::Guest for Mod {
             current.push(json!(kind));
         }
         frame["external_kinds"] = json!(current);
-        model::write(&record.space, &scale, model::FRAME, &frame).await?;
+        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
         Ok(())
     }
     async fn create(
@@ -1433,7 +1493,7 @@ impl api::Guest for Mod {
         if shared::is_shared(&record.space) {
             return create_shared(&scale, &record.space, title, body, link).await;
         }
-        if frame["creator"] != model::creator() && frame["open_entries"] != true {
+        if frame["creator"] != model::creator()? && frame["open_entries"] != true {
             return Err("creator_only".into());
         }
         if title.trim().is_empty() {
@@ -1457,7 +1517,7 @@ impl api::Guest for Mod {
     }
     async fn remove(scale: String, subjects: Vec<String>) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (record, _) = model::ensure_creator(&scale).await?;
             for subject in subjects {
                 let entry = matching_entry(&scale, &subject, &record.space).await?;
@@ -1466,6 +1526,7 @@ impl api::Guest for Mod {
                     &entry.id,
                     model::INCLUDE,
                     &json!({"in":false}),
+                    Some(changes),
                 )
                 .await?;
             }
@@ -1488,7 +1549,7 @@ impl api::Guest for Mod {
         let shared = frame
             .as_ref()
             .is_ok_and(|(record, _, _)| shared::is_shared(&record.space));
-        if let Some(code) = rate_refusal(shared, &caller::identity(), draft) {
+        if let Some(code) = rate_refusal(shared, &caller::identity()?, draft) {
             return Err(code.into());
         }
         let (record, _, _) = frame?;
@@ -1530,7 +1591,7 @@ impl api::Guest for Mod {
                 id
             }
         };
-        let caller_identity = caller::identity();
+        let caller_identity = caller::identity()?;
         let source = source.unwrap_or_else(|| "rating".into());
         let provenance = attitudes::SourceProvenance {
             source: if draft && caller_identity != "page" {
@@ -1567,10 +1628,10 @@ impl api::Guest for Mod {
     }
     async fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;
-        if caller::identity() == "page" {
+        if caller::identity()? == "page" {
             return Err("use_attitudes_page".into());
         }
-        if caller::identity() != "local/rating" {
+        if caller::identity()? != "local/rating" {
             return Err("caller_voice_not_supported".into());
         }
         let (record, _, _) = frame_of(&scale).await?;
@@ -1584,7 +1645,7 @@ impl api::Guest for Mod {
     }
     async fn override_(scale: String, subject: String, milli: Option<u32>) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move || {
+        model::in_share(&space, async move |changes| {
             let (record, _) = model::ensure_creator(&scale).await?;
             if milli.is_some_and(|value| !(1..=9000).contains(&value)) {
                 return Err("invalid_override".into());
@@ -1595,6 +1656,7 @@ impl api::Guest for Mod {
                 &entry.id,
                 model::OVERRIDE,
                 &json!({"milli":milli}),
+                Some(changes),
             )
             .await?;
             changed(&scale).await;
@@ -1649,7 +1711,7 @@ impl api::Guest for Mod {
         taker: Option<String>,
     ) -> Result<Vec<api::WorkItem>, String> {
         if let Some(taker) = taker {
-            let taker = taker_of(&caller::identity(), &taker)?;
+            let taker = taker_of(&caller::identity()?, &taker)?;
             let view = Self::get(scale).await?;
             let drafts = attitudes::drafts(&view.space).await?;
             let mut subjects = cell_index(&view.space);
@@ -1846,7 +1908,7 @@ impl api::Guest for Mod {
         configs.retain(|item| item["name"] != name || item["dimension"] != dimension);
         configs.push(json!({"name":name,"profile":profile,"dimension":dimension,"judge":judge}));
         frame["roles"] = json!(configs);
-        model::write(&record.space, &scale, model::FRAME, &frame).await?;
+        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
         Ok(())
     }
     async fn prepare_role_item(
@@ -1903,10 +1965,10 @@ impl api::Guest for Mod {
         if !shared::is_shared(&space) {
             return Err("not_shared".into());
         }
-        if caller::identity() != "page" {
+        if caller::identity()? != "page" {
             return Err("shared_page_only".into());
         }
-        let staged = staged_ratings(&space);
+        let staged = staged_ratings_checked(&space)?;
         if staged.is_empty() {
             return Err("nothing_to_share".into());
         }
@@ -1922,8 +1984,13 @@ impl api::Guest for Mod {
         })?;
         save_subject_index(&space, "cell", &index);
         // One confirmation for every staged rating; on any refusal they stay staged (F-SHA-2).
-        let batch = sharing::share(&space, &changes).await?;
-        state_put(&shared::staged_key(&space), &shared::encode(&[]))?;
+        let batch = send_staged_then_keep_new(
+            &staged,
+            async || sharing::share(&space, &changes).await,
+            || staged_ratings_checked(&space),
+            |kept| state_put(&shared::staged_key(&space), &shared::encode(&kept)),
+        )
+        .await?;
         let mut scales: Vec<&str> = staged.iter().map(|rating| rating.scale.as_str()).collect();
         scales.sort_unstable();
         scales.dedup();
@@ -2079,7 +2146,7 @@ mod tests {
                 *state.borrow_mut() = shared::stage(current, later.clone());
                 Ok(())
             },
-            || state.borrow().clone(),
+            || Ok(state.borrow().clone()),
             |kept| {
                 *state.borrow_mut() = kept;
                 Ok(())
@@ -2087,6 +2154,26 @@ mod tests {
         ));
         assert_eq!(result, Ok(()));
         assert_eq!(*state.borrow(), [later]); // F-SHA-2: a concurrent new rating stays staged.
+    }
+
+    #[test]
+    fn s498_r1_identity_failure_cannot_create_or_authorize_an_empty_creator() {
+        assert_eq!(
+            caller::checked(Err::<String, _>(())),
+            Err("caller_unavailable".into())
+        );
+        assert_eq!(
+            caller::checked(Ok::<_, ()>(String::new())),
+            Err("caller_unavailable".into())
+        );
+        assert_eq!(
+            caller::checked(Ok::<_, ()>("page".into())),
+            Ok("page".into())
+        );
+        assert!(matches!(
+            local_role_failure("caller_unavailable"),
+            attitudes::RoleFailure::Failed
+        ));
     }
 
     #[test]
