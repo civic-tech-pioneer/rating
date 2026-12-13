@@ -144,6 +144,8 @@ Claim-taking is outside S248.
 
 ## 6. The interface
 
+`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. Calls retain their values and errors except the role call below. It consumes attitudes C1-async exactly as shipped in S493; `role-turn` maps C1 `refused`, `unavailable`, `failed` to `role_refused`, `role_unavailable`, `role_failed` and returns the attitude ID on success.
+
 `wit/world.wit` is C2 as built. Watane serves it to rating's page, to
 granted mods, and to agents as an MCP toolset (The toolset, below). The
 caller rules below hold for every caller (narrowed in a shared space: Shared spaces, below); the third column says "outside
@@ -171,8 +173,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
-| `run-role(scale, name, subject, dimension)` | session ID | Creator only; asks C1 to start the approved role. |
-| `complete-role(scale, name, subject, dimension)` | attitude ID | Any granted caller; asks C1 to complete the role answer. |
+| `role-turn(scale, name, subject, dimension)` | attitude ID or `role_refused`, `role_unavailable`, `role_failed` | Creator only; awaits C1's one-call role turn for the approved role. |
 | `run-demo(space, answers)` | `demo-run` (scale ID, steps done, steps in all) | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); runs the next steps of seeding the demo scale in `space` and replaying all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay`; the caller calls again until done equals the total (Demo, below). |
 | `members(space)` | `list<member-row>` (key, convener, this-home, state, seq, seen, reason) | Any granted caller; attitudes' `sharing.members`, which needs a read of one of rating's kinds in the space; a local space gives `not_shared` (Shared spaces, below). |
 | `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
@@ -219,8 +220,7 @@ And leaves these seven out:
 | Not a tool | Why |
 |---|---|
 | `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts on the attitudes page |
-| `configure-role`, `prepare-role-item`, `run-role` | role wiring: they declare C1 roles and start agent sessions on the participant's plan; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
-| `complete-role` | finishes a role session the page started; the answer is the role's verified voice, so an agent gains nothing by calling it |
+| `configure-role`, `prepare-role-item`, `role-turn` | role wiring and the one awaited C1 role turn; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
 | `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
 | `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
 
@@ -357,7 +357,7 @@ For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
 basis (`opinion` rater or `assessment` judge) and `stated` mode. The
 participant enables each role per space on the attitudes page. Rating calls
-`run-role` and later `complete-role`; attitudes starts C5 and writes the
+`role-turn` once; attitudes awaits C5 and writes the
 result in verified `agent:<rating identity>/<role>/<profile>` voice. Rating
 does not import C5 sessions or pass a role voice to `state`. One role item
 represents one entry and dimension so the answer is one rating. Rating writes
@@ -512,7 +512,7 @@ other caller), because the share signs as the person, and only on the
 creator's home (`creator_only` when this home's key is not the maker key).
 A refused share returns its code and changes nothing that travels; the
 subjects it made stay local and unshared. `allow-kind`, `configure-role`,
-`prepare-role-item`, `run-role`, `complete-role` and `run-demo` return
+`prepare-role-item`, `role-turn` and `run-demo` return
 `not_in_shared_space`: roles state in agent voices, which do not travel
 (attitudes Q2).
 
@@ -597,7 +597,7 @@ value).
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.1 since S422, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S422, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
 | N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (`f75ccc70` since S422); rating reads it since S401 (section 6, Shared spaces) |
