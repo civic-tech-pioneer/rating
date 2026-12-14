@@ -368,6 +368,114 @@
       }
     },
     {
+      "call": "api.archive",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "on": true
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.set-dim",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "dimension": {
+          "id": "",
+          "name": "importance",
+          "description": "",
+          "low": "low",
+          "high": "high",
+          "direction": "value",
+          "weight": 1,
+          "dropped": false
+        }
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.add",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subjects": ["entry"]
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.create",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "title": "Idea",
+        "body": "",
+        "link": null
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.remove",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subjects": ["entry"]
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.override",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subject": "entry",
+        "milli": 5000
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
+      "call": "api.retract",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subject": "entry",
+        "dimension": "d"
+      },
+      "returns": {
+        "err": "not_in_shared_space"
+      }
+    },
+    {
+      "call": "api.configure-role",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "name": "rater",
+        "profile": "p",
+        "dimension": "d",
+        "judge": false
+      },
+      "returns": {
+        "err": "not_in_shared_space"
+      }
+    },
+    {
+      "call": "api.prepare-role-item",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "name": "rater",
+        "subject": "entry",
+        "dimension": "d"
+      },
+      "returns": {
+        "err": "not_in_shared_space"
+      }
+    },
+    {
       "call": "api.rate",
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
