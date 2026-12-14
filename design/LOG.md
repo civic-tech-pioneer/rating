@@ -7,6 +7,9 @@ The human (Merlijn, project thread): "I would rather have it done consistently. 
 - adopted: `[spec] levels` and `records` in `factory/config.toml`; non-goals given ids VB1 to VB5; each FUNCTIONAL area serves goals; each TECHNICAL section has `Realises:`.
 - goal ids renamed (Merlijn decided 2026-12-14 to rename goal ids that are not V-shaped, keeping each number): V1 was A1, V2 was A2, V3 was A3, V4 was A4, V5 was A5, V6 was A6, V7 was A7. Entries below keep the old ids.
 - citations of attitudes and watane ids written as attitudes `<id>`; citations of their sections as "attitudes section n.m" (also in `logic/src/shared.rs` and `tests/joined_flow.py`).
+- history out: slice ids, issue numbers, review rounds, commit pins and dates removed from FUNCTIONAL and TECHNICAL; plan facts moved to NOTES.md; FUNCTIONAL section 4 (open questions, which pointed at ruled ones) becomes Later, holding what F-AGT-2, F-AGT-3 and F-PAG-4 said would come.
+- TECHNICAL 8 (ruled questions Q1 to Q3) becomes the Decisions table, ids kept.
+- TECHNICAL corrected to the host as it is: watane:host 0.2.0 has no fuel limit (watane host section 6.3), so the fuel stops of `scores`, adding entries and `run-demo` no longer happen; the page's retry of a fuel stop is described as dead code (NOTES.md). Section 7 N6 corrected: the attitudes page opens on `?space=` and `#drafts`.
 
 ## 2026-12-06, F-SHA-1 to F-SHA-5 (Deputy Rock)
 

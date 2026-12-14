@@ -41,7 +41,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose. Meanwhile it shows their own progress, "N of M entries rated": an entry counts as rated once the author rated or declined every live dimension of it; an empty rating (F-RAT-2) leaves it unrated. Nothing else on the page reveals another author's rating while scores are hidden: no other number, dot, mean, spread, count, split or divergence mark, order or motion.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
 - **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
-- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. In S248 a person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice. See TECHNICAL 6 and attitudes#29.
+- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. A person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice.
 - **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (attitudes `F-AGG-4`).
 
 ### 2.3 Scores (serves V3, V7)
@@ -56,8 +56,8 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.4 People and agents (serves V5, V6)
 
 - **F-AGT-1** The rater role rates in its own agent voice, as opinions, through one awaited turn that returns its rating or a refused, unavailable or failed result. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
-- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. For S248, an outside caller of C2 can submit assessments only as drafts the participant confirms on attitudes; those become the person's ratings. Its own agent voice awaits a caller signature that the capability developer propagates (human ruling, 2026-12-01). Triage tracks the interim bridge behavior separately.
-- **F-AGT-3** A person's own coding agent rates through the toolset only as drafts; the person confirms each on attitudes, and it then counts as their rating, shown as agent-assisted. A request to state in the agent's own voice is refused and writes nothing; that voice awaits the caller-signature rule in F-AGT-2.
+- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. An outside caller of C2 submits assessments only as drafts the participant confirms on attitudes; those become the person's ratings.
+- **F-AGT-3** A person's own coding agent rates through the toolset only as drafts; the person confirms each on attitudes, and it then counts as their rating, shown as agent-assisted. A request to state in the agent's own voice is refused and writes nothing.
 - **F-AGT-4** Two people's agents on one model are two authors.
 - **F-AGT-5** An agent outside the space's roles uses the interface's calls as tools (attitudes `F-AGT-5`), within the participant's consent: it lists scales, adds or creates entries, drafts ratings with a basis, reads scores and takes work. A call outside that consent is refused, and so is a creator's call on a scale the agent did not open; neither writes anything.
 
@@ -70,12 +70,12 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.6 The page (serves V6)
 
-It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-SHW-8`, and follows the system's light or dark scheme and reduced motion (watane `F-LOOK-2`, `F-LOOK-3`). While scores are hidden, F-RAT-3 narrows attitudes `F-SHW-2`, `F-SHW-3`, `F-SHW-4` and `F-SHW-6` to the person's own ratings and progress: nothing updates, animates or opens to show another author's rating. Its objects are scales. The live role action waits for one answer and shows a refused, unavailable or failed turn by name. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space (TECHNICAL 6, Demo).
+It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-SHW-8`, and follows the system's light or dark scheme and reduced motion (watane `F-LOOK-2`, `F-LOOK-3`). While scores are hidden, F-RAT-3 narrows attitudes `F-SHW-2`, `F-SHW-3`, `F-SHW-4` and `F-SHW-6` to the person's own ratings and progress: nothing updates, animates or opens to show another author's rating. Its objects are scales. The live role action waits for one answer and shows a refused, unavailable or failed turn by name. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space.
 
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
 - **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
-- **F-PAG-4** Every cell opens to the C1 ratings available today: current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines. Superseded and retracted ratings and full history await attitudes#29 (TECHNICAL 6).
+- **F-PAG-4** Every cell opens to its current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines.
 - **F-PAG-5** The matrix: entries by dimensions. Once scores show, each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean; while hidden, only the person's own. At 640 px wide or less, a person rates an entry and walks the worklist without scrolling sideways.
 - **F-PAG-6** Once scores show, a split cell is marked where the eye lands first, and opens to the two camps and their authors.
 - **F-PAG-7** Once scores show, the score column reorders live as ratings arrive; an entry that moves glides to its place and shows from where.
@@ -84,10 +84,10 @@ It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-S
 
 ### 2.7 Shared spaces (serves V7)
 
-Stage 5 of `../attitudes/design/VISION.md`: several people, each on their own watane home, rate in one shared space (attitudes `F-SHR-1` to `F-SHR-10`). Rating runs no server or relay and publishes or signs nothing of its own; attitudes carries the batches.
+Several people, each on their own watane home, rate in one shared space (attitudes `F-SHR-1` to `F-SHR-10`). Rating runs no server or relay and publishes or signs nothing of its own; attitudes carries the batches.
 
 - **F-SHA-1** A scale its creator opens in a shared space reaches every member with its frame and the entries the scale created, also a member who joins later (attitudes `F-SHR-9`). Only the creator frames it (F-SCL-1 to F-SCL-4, F-SCL-8).
-- **F-SHA-2** Each member rates the entries as themselves. Their ratings leave their home only when they share: rating asks attitudes for the share, and the member gives it in one confirmation in the watane app (attitudes `F-SHR-3`, `F-SHR-8`). Agent voices are not shared until attitudes decides their place there (attitudes `F-SHR-3`, its TECHNICAL Q2); an agent only drafts.
+- **F-SHA-2** Each member rates the entries as themselves. Their ratings leave their home only when they share: rating asks attitudes for the share, and the member gives it in one confirmation in the watane app (attitudes `F-SHR-3`, `F-SHR-8`). Agent voices are not shared (attitudes `F-SHR-3`); an agent only drafts.
 - **F-SHA-3** Once F-RAT-3 lets a person's scores show, the page and the interface show them, for each scale in a shared space, every member's current ratings (their newest accepted batch, attitudes `F-SHR-6`) and the scores, splits and divergences over them through the lenses of F-SCO-6. Every home that holds the same batches and excludes the same members shows the same numbers, to the last digit (V7), and names the batch it used for each member.
 - **F-SHA-4** Each member shows as shared (with when this home received their newest batch), missing, silent or excluded, with the reason attitudes gives (attitudes `F-SHR-7`). A missing member's cells are empty, never a rating (F-RAT-2).
 - **F-SHA-5** When a member's new batch arrives, interface callers are told the scores changed (F-API-1), and the page updates once the person's scores show; while they are hidden, nothing on the page updates, animates or opens to show another member's rating (F-RAT-3).
@@ -100,7 +100,7 @@ as new entries, each a title and a link. A subject another mod made could
 be added the same way; these are the scale's own.
 
 **Agents rate first.** In the frame editor Dana enables the rater role with
-two profiles, and a judge for effort. In the recorded S248 demo, one rater
+two profiles, and a judge for effort. In the recorded demo, one rater
 rates importance, the other rates urgency, and the judge assesses effort;
 each agent rates one dimension per entry. Under the
 lens "people and agents" item 7 is first.
@@ -120,6 +120,8 @@ estimate effort on the rest. It reads the scale through the toolset, drafts
 ten assessments, and she confirms nine. Those nine are hers, marked
 agent-assisted; the tenth stays empty. The page shows each as it arrives.
 
-## 4. Open questions
+## 4. Later
 
-See `TECHNICAL.md` section 8.
+- An outside caller rates in its own agent voice, once the caller's signature reaches attitudes (attitudes `F-AGT-6`).
+- A cell opens to superseded and retracted ratings and its full history.
+- A person retracts a confirmed rating on rating's own page.

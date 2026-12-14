@@ -1,9 +1,8 @@
 # Rating: technical
 
-How rating does what `FUNCTIONAL.md` says. Section 6 is the built C2
-contract; section 8 records the ruled questions. Store,
-drafts and lenses are `../attitudes`' (its `TECHNICAL.md`). Rating's
-worklist is read-only in S248; it does not take C1 claims.
+How rating does what `FUNCTIONAL.md` says. Section 6 is the C2 contract;
+the Decisions table holds the ruled questions. Store, drafts and lenses are
+attitudes'. Rating's worklist is read-only; it does not take C1 claims.
 
 ## 1. The model
 
@@ -13,7 +12,7 @@ Rating declares subject types and kinds. Which ratings a lens counts is
 `attitudes-agg`'s rule, from a copy of it (`logic/src/attitudes_agg/`, pinned to an
 attitudes commit and checked by the gate with `copy-agg.py`); the cell statistics and
 the score arithmetic of section 3 are rating's own (`logic/src/math.rs`), since
-attitudes-agg has no engine for them yet (N2). The scale, cell and role-item indexes live in host state; scale facts and
+attitudes-agg has no engine for them (N2). The scale, cell and role-item indexes live in host state; scale facts and
 ratings live in C1. Contract tests are fixtures. Its aggregates read only its own kinds
 (attitudes `F-AGG-4`): every `current` read of cells, scores, worklist and divergence names
 `rating.*` kinds only. Another mod's subjects are read only as subjects, read-only, because a
@@ -61,8 +60,8 @@ elsewhere is a `rating.score` with its source in `prov` (F-RAT-7).
 Outside C2 callers (mods, and agents through the toolset) submit drafts
 only. Their draft source includes the actual `caller::identity()`, and the
 participant confirms it on the attitudes page. The caller's own stated agent voice needs an optional caller
-signature propagated by the capability developer (human ruling,
-2026-12-01); C1 does not yet expose it to rating.
+signature propagated by the capability developer; C1 does not expose it to
+rating.
 
 ## 3. The aggregates
 
@@ -126,9 +125,7 @@ cell is its own when the participant holds a current `self` rating in it
 (a confirmed draft is one) or this caller holds a pending draft there
 (source starting `caller:<identity>; `); another caller's draft does not
 count. A draft the participant declines puts the cell back on the list.
-Not built: a hashed H(taker, cell) tie order, a
-judge's view keeping only its dimensions, and an explicit `done` item.
-Claim-taking is outside S248.
+Rating's worklist takes no claims.
 
 ## 5. Roles and agents
 
@@ -156,8 +153,8 @@ Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4
 
 Realises: F-API-1, F-API-2, F-AGT-5, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5
 
-`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async exactly as shipped in S493. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure` type unchanged, so added failure payloads pass through C2 without a rating change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
-Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` remains a separate creator call, and `run-demo` still advances in bounded steps.
+`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure` type unchanged, so added failure payloads pass through C2 without a rating change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
+Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` is a separate creator call, and `run-demo` advances in bounded steps.
 
 Watane serves C2 to rating's page, to
 granted mods, and to agents as an MCP toolset (The toolset, below). The
@@ -165,7 +162,7 @@ caller rules below hold for every caller (narrowed in a shared space: Shared spa
 caller" for a mod or an agent alike. The page calls C2 only;
 its links hand the participant to attitudes for approval and confirmation.
 
-| C2 call | Return | Caller rule in S248 |
+| C2 call | Return | Caller rule |
 |---|---|---|
 | `scales(space, archived)` | `list<scale-row>` | Any granted C2 caller; rating's C1 read grant governs the space. |
 | `open-scale(space, frame, dimensions)` | scale ID | Any granted caller with rating's C1 write approval becomes the creator, whether page or mod. Preset is in `frame`; custom dimensions are supplied in the list. |
@@ -183,7 +180,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `scores(scale, lens)` | `list<score-row>` | Any granted caller. |
 | `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
 | `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, a mod for its derived `agent:<caller identity>`, a toolset agent for its own identity `agent:<handle>`; others get `taker_mismatch` (section 4). |
-| `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
+| `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only. |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure` (`refused`, `unavailable`, `failed`) | Creator only; awaits C1's one-call role turn for the approved role. In a shared space, returns `refused`. |
@@ -197,14 +194,13 @@ its links hand the participant to attitudes for approval and confirmation.
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
 `caller_unavailable` and `state_unavailable`,
-plus dependency-specific C1 errors. These preserve more detail than the
-five error classes proposed before the WIT was built.
+plus dependency-specific C1 errors.
 
 A vanished source keeps its entry's copied title until removed. The page
 links to attitudes for approval, draft confirmation and a person's confirmed
 retraction; the confirm link carries the space and the drafts view
-(`?space=<space>#drafts`, #17), which the attitudes page does not read yet
-(section 7, N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
+(`?space=<space>#drafts`), which the attitudes page opens on (section 7,
+N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (attitudes `F-APP-5`).
 
 ### The toolset
@@ -257,8 +253,7 @@ the draft is in voice `agent:local/rating`, and the participant's
 confirmation makes it their `self` rating with source
 `agent-assisted:<draft id>`. Two handles are two callers; rating cannot
 tell which person or model stands behind a handle. An agent's own voice
-waits on a caller signature C1 checks (section 5; PLAN, Waiting on the
-human).
+needs a caller signature C1 checks (section 5); C1 has none for rating.
 If the host cannot supply caller identity, C2 returns `caller_unavailable`
 instead of recording or accepting an empty creator; a role turn maps it to
 `role-failure.failed`.
@@ -331,41 +326,40 @@ divergence items of the worklist, and animates nothing; it counts the person's
 progress from the `self` taker worklist (an entry with no item left is rated)
 and shows no count until that worklist is read for the open scale. The count
 shows once, under the scale's title; each hidden score cell reads the same
-"hidden" (rating#44).
+"hidden".
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
 the rows in their new order, each 30 ms after the one above; a lens switch
 re-reads and reorders but is not a change: no row glides, no "from #n" shows,
-and it drops any mark of the change before it (rating#45, S297 F1.1).
+and it drops any mark of the change before it.
 Under reduced motion nothing animates.
 On `scores-changed` for the open scale the page re-reads it, and an open
 inspection with it, so a draft confirmed on the attitudes page shows as
 stated; with no scale open, any `scores-changed` re-reads the scale list
-and its counts (rating#7 P2.10); in a shared space the list shows no rating
+and its counts; in a shared space the list shows no rating
 or split counts, which are other members' ratings, and a scale's own view
-shows them once its scores show (F-RAT-3, S401 F1.1). Each inspection row reads author, then
-basis, state and value, then provenance, each on its own line (rating#59).
+shows them once its scores show (F-RAT-3). Each inspection row reads author, then
+basis, state and value, then provenance, each on its own line.
 The calls still return every voice; this is a bias guard in the page, not a
-confidentiality boundary (rating#18).
+confidentiality boundary.
 `scores-changed(scale)` follows an effective change or a C1 `changed()`
 that moved its space's print (Event volume, below); it includes no private ratings. Rating keeps operational indexes of known scale IDs, cell refs and role-item refs in host state so the no-argument C1
 callback can re-read their checked C1 records and re-emit its own event.
 Scale facts and ratings remain in C1; aggregates are computed per call.
-`scores` reads each C1 kind once per call, never once per entry: a C1
-`current` reads the whole space, so one per entry ran out of fuel near 230
-entries (#66). An entry's override is its newest `rating.override` by `seq`,
+`scores` reads each C1 kind once per call, never once per entry, because a
+C1 `current` reads the whole space. An entry's override is its newest `rating.override` by `seq`,
 whatever C1's order; `milli` null clears it.
-S248's local deployment uses `local/rating` as its C1 kind owner and role
+The local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.
 
-Not protected in S248:
+Not protected:
 
-- Adding entries can run out of fuel once a space holds a few full backlogs
-  (about 60 entries with three dimensions and drafts pending); rating#12
-  tracks this limit and attitudes#35 tracks the C1 get cost.
+- Adding entries costs more as a space grows: each C1 read and write covers
+  the whole space. The host sets no fuel or time limit on a call (watane
+  host section 6.3), so a large space is slow, not refused.
 - Ratings still queued in the page are lost if Dana leaves despite the
-  browser's leave warning (rating#10); the page blocks changing scale until
+  browser's leave warning; the page blocks changing scale until
   they are saved.
 - A mod granted C2 reads every space rating may read; rating does not police
   callers per space. The participant's grant of rating's interface is the
@@ -382,23 +376,20 @@ represents one entry and dimension so the answer is one rating. Rating writes
 its blind ask into that C1 item's title and body: the scale title, this
 entry's title/body/link, the dimension name, description, 1 and 9 anchors,
 and instructions for a number 1–9 or decline. It contains no other entry,
-rating or score. Attitudes main (S250, `ba8a4d6`) sends this item's stored
-type, title and body, plus referenced subject titles, to the role session.
+rating or score. Attitudes sends this item's stored type, title and body,
+plus referenced subject titles, to the role session.
 Tests use attitudes' C1-async scripted mock: `agent.script.install`,
 `script.allow` and `script.outage` reach C2 `role-turn` through C1, as
-`tests/role_flow.py` shows. A cut page HTTP call did not cancel its turn in
-user-sim; cancel-on-drop is not shown for page callers. Triage T will check
-dropping a mod caller.
+`tests/role_flow.py` shows. Cancel-on-drop is not shown for page callers or
+mod callers: a cut page HTTP call does not cancel its turn.
 
-Known C1 limit (attitudes#29): `current` returns only the latest stated
-attitude per author/voice/subject/kind and `drafts` returns pending drafts.
-`inspect` can show those records, including a current declined value, but
-cannot show superseded or retracted ratings or a per-cell history. C1 also
+Known limit: `inspect` reads C1 `current`, which returns only the latest
+stated attitude per author/voice/subject/kind, and `drafts`, which returns
+pending drafts. It shows those records, including a current declined value,
+but not superseded or retracted ratings or a per-cell history. C1 also
 allows only its own page to retract `self`; rating's page links to the
 attitudes page for a person's confirmed rating retraction. Rating can call
-C1 `retract` for its own mod voice. These limits narrow F-PAG-4 and F-RAT-6
-for S248. Attitudes issue #29 tracks full history and capability-page
-self-retraction.
+C1 `retract` for its own mod voice. These limits narrow F-PAG-4 and F-RAT-6.
 
 ### Demo
 
@@ -407,8 +398,7 @@ participant names (`rating-demo` by default) through `run-demo`. The page
 reads its 36 shipped cassettes (`ui/cassettes/idea-<n>-<role>.json`, C1's
 replay format) and sends each as a `demo-answer`: the idea's title, the
 role, and the recorded answer bytes. Rating calls C1 `api.replay(space,
-role, item, value)` for each, as the capability that made the item (attitudes
-S278); C1 stamps the result `recorded` in that role's verified voice and opens
+role, item, value)` for each, as the capability that made the item; C1 stamps the result `recorded` in that role's verified voice and opens
 no session.
 
 C1 refuses a capability replay once the space holds a live attitude, and
@@ -425,20 +415,19 @@ item); then replay every answer; then write the dimensions, the inclusions
 and the role-item markers, and the frame (with its three role configs)
 last, since the frame is what lists the scale.
 
-Every C1 write reads and rewrites C1's whole store (attitudes `load` and
-`save`; S282, at CI's pin `8ea030e`, sharded reads only), so a write costs
-more as the app holds more, and 152 of them in one call ran out of fuel once
-an app held two earlier demos (at the earlier pin `9e5bca2`). So one `run-demo` call runs at
-most 12 of these 152 steps and keeps its place in rating's host state
+Every C1 write rewrites C1's whole store (reads are sharded per space), so a
+write costs more as the app holds more. One `run-demo` call runs at most 12
+of the 152 steps and keeps its place in rating's host state
 (`rating-demo-run:<space>`, after every step); it returns how many steps are
-done, and the page calls again until they all are. A call that stops, out
-of fuel or refused by C1, continues where it stopped on the next call, with
-the subjects already made, as long as one 12-step call still fits (the
-limit below); the page retries a fuel stop once, and when the retry stops
-too it says the app has grown past the demo instead of promising a
-continuation (#39.1); no other page text promises one either, and a fuel
-stop outside `run-demo` (the read after it) reads as an ordinary one (#37). A fuel stop while it prepares the live-space handoff
-reads as an ordinary one, and the page counts the role items it prepares. After the last step the demo scale's own records
+done, and the page calls again until they all are. A call that stops,
+refused by C1 or failing a write, continues where it stopped on the next
+call, with the subjects already made. The host sets no fuel or time limit
+on a call (watane host section 6.3), so a call does not stop for its cost.
+The page still treats the error text `call exhausted its fuel`, which this
+host never returns, as a stop of `run-demo`: it retries once, and after a
+second stop says the app has grown past the demo; the same text from any
+other call reads as an ordinary refusal, and the page counts the role items
+it prepares for a handoff. After the last step the demo scale's own records
 make the space live, so a further run there returns `live_attitudes_present`
 at once; the page opens the existing demo scale instead of replaying when it
 holds all 36 ratings.
@@ -461,22 +450,18 @@ cassettes after a partial replay.
 Not protected: a stopped run leaves everything before the stop behind,
 never a listed scale, since the frame is the last write. The subjects made
 and the answers replayed stay in C1; the next call continues from there. A
-call that runs out of fuel after its C1 write but before it keeps its place
-repeats that step on the next call: an orphan subject no scale lists, or a
-second recorded answer in the same voice, which `current` folds into one.
-The run still grows with the app, as C1's writes do: at CI's attitudes pin
-(`8ea030e`, S282 sharded reads), one app ran seventeen demos, each in a fresh
-space, and a 12-step call of the eighteenth ran out of fuel; the live-space
-handoff still prepared all 36 role items after those seventeen. A 12-step
-call that does not fit never continues. The cure is C1 writes that cost
-what they write, an attitudes change.
+call that fails after its C1 write but before it keeps its place repeats
+that step on the next call: an orphan subject no scale lists, or a second
+recorded answer in the same voice, which `current` folds into one. The run
+grows with the app, as C1's writes do: a run takes longer the more the app
+holds.
 
 Event volume: C1's `changed()` carries no space, so on each C1 change rating
 reads one print per space that holds a tracked scale (two C1 reads: `current`
 over the frame, dimension, inclusion, score and override kinds, and `drafts`;
 the print is their count and a hash of each id, seq and state), keeps it in
 host state (`rating-space-print:<space>`), and re-emits `scores-changed` only
-for the scales of a space whose print moved (rating#6, P2.8). A print it cannot
+for the scales of a space whose print moved. A print it cannot
 read emits for that space's scales, as before. Within one space the event is
 still per space, not per scale (that needs an index from dimensions and entries
 to their scale), and rating's own calls emit for their scale at once, so their
@@ -490,7 +475,7 @@ budget above, and neither creates a scale nor replays an answer.
 ### Shared spaces
 
 FUNCTIONAL 2.7 (F-SHA-1 to F-SHA-5) on attitudes' C10 (N7; attitudes
-TECHNICAL 8). A space is shared when its id starts with `shared:`; every
+section 8). A space is shared when its id starts with `shared:`; every
 other space keeps the rules above unchanged. Rating runs no server, relay,
 publishing or signing: attitudes builds, signs, checks and holds every batch.
 
@@ -511,8 +496,8 @@ record on the creator's scale is ignored, whatever it says (F-SHA-1). The
 frame value's `creator` field is not read there; `scale-view.creator` is
 the maker key. A member who joins later reads the scale, its dimensions and
 entries from the creator's newest batch, since subjects travel with their
-maker (attitudes `F-SHR-9`). Entries are the creator's in this slice: a
-member's own entry on an open scale waits for a later slice.
+maker (attitudes `F-SHR-9`). Entries are the creator's: a member's own
+entry on an open scale is not designed yet.
 
 **Ratings, keyed by member.** Each member rates on a `rating.cell`
 subject of their own (C1 mints it with their key), with refs (entry,
@@ -555,12 +540,13 @@ belong to emits `scores-changed`; on any error (`refused`, `no_identity`,
 leaves the home. `share` with nothing staged is `nothing_to_share`. An
 outside caller's `rate` in a shared space is `shared_page_only`, with either
 `draft` value (this check comes before `caller_requires_draft`): an agent's
-draft there waits until attitudes decides agent voices in shared spaces.
+draft there is refused while agent voices in shared spaces are open in
+attitudes (its Q2).
 
 **Where batches come from.** Rating fetches nothing and reads only what
 attitudes holds. Attitudes fetches each member's batch from the host the
 person explicitly followed for that member's key, with watane's
-`followed-read` on v0.1.5-rc.1 (attitudes section 8.4), or takes it from
+`followed-read` (attitudes section 8.4), or takes it from
 `owner.offer` on the attitudes page (attitudes `F-SHR-5`); either way it
 checks the batch before rating's reads see it.
 
@@ -568,12 +554,12 @@ checks the batch before rating's reads see it.
 made no call that declares rating's kinds (`open-scale`, `allow-kind`,
 `run-demo`), and C1 refuses an undeclared capability (`not_declared`). So
 in a shared space `scales`, and `get` of a shared scale id, declare
-rating's kinds on that answer and read once more (S422). The declaration
-grants nothing (attitudes D001): the read then answers `not_granted` until
+rating's kinds on that answer and read once more. The declaration
+grants nothing (attitudes `F-SAF-1`): the read then answers `not_granted` until
 the person approves `local/rating` for that space on the attitudes page
 (Approve all requested), and the page says so, with what the approval lets
 rating read and keep, and a link there. A local space keeps its answer: a
-fresh home there lists no scales (#39.2). After that one approval the
+fresh home there lists no scales. After that one approval the
 person rates and shares as above, in one confirmation per share.
 `tests/joined_flow.py` checks the declaration and approval on a preview with
 attitudes' real logic; a preview cannot join a space, so seeing the
@@ -615,34 +601,36 @@ share leaves the cell subjects it made in C1, where the next share of any
 of rating's kinds carries them (titles name an entry and a dimension, no
 value). If sharing succeeds but loading or saving the staged-state update
 fails, the ratings remain staged and the next share sends them again; the
-repeated `self` statement supersedes itself (#102 R2.1).
+repeated `self` statement supersedes itself.
 
 ## 7. What rating needs
 
 Realises: – (what rating relies on from attitudes and watane)
 
-| # | From | Need | Today |
+| # | From | Need | How rating uses it |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
-| N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
-| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host section 10); rating's toolset is section 6, The toolset |
-| N5 | attitudes | the UI kit and demo seed (its section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
-| N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
-| N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (`f75ccc70` since S422); rating reads it since S401 (section 6, Shared spaces) |
+| N1 | attitudes | `current`, `state`, `draft`, basis, lenses | through `attitudes.wit` |
+| N2 | attitudes-agg | the contract and recompute engine | the lens rule is copied from attitudes (`copy-agg.py`, checked by the gate); cell statistics and scores are rating's own, in `math.rs`, as attitudes-agg has no engine for them |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | `role-turn`, with the blind ask of section 6 |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | the gate and CI pin watane v0.1.5-rc.9, as attitudes does, and `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (host section 10); rating's toolset is section 6, The toolset |
+| N5 | attitudes | the UI kit and demo seed (its section 6) | rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
+| N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms | rating's confirm link carries both |
+| N7 | attitudes | a shared space through C10: its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | section 6, Shared spaces |
 
 Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
 judges, own entries.
 
-## 8. Ruled questions
+## Decisions
 
-The PLAN Deputy decisions of 2026-12-01 ruled Q1–Q3:
+Realises: F-SCO-6, F-RAT-3
 
-- **Q1 Agent weight:** each agent voice weighs as one author.
-- **Q2 Weighted spread:** spread uses the included rating values, without lens weights.
-- **Q3 Reveal:** F-RAT-3 holds; the page reveals others after Dana rates every entry or deliberately opens scores.
+| Rule in force | Reason | Cost to undo |
+|---|---|---|
+| Q1 Agent weight: each agent voice weighs as one author. | An agent voice is an author like any other; the lens sets its weight. | Low: a lens default. |
+| Q2 Weighted spread: spread uses the included rating values, without lens weights. | The split marker says whether authors disagree, whatever their weight. | Low: a new `rating.cells` version. |
+| Q3 Reveal: F-RAT-3 holds; the page reveals others after Dana rates every entry or deliberately opens scores. | A person rates before seeing others, so the room does not echo. | Medium: the page's hidden state. |
 
 ## Not designed yet
 
-- Nothing in this section yet.
+- A member's own entry on an open scale in a shared space (section 6, Shared spaces): not designed yet; the slice that needs it designs it.
