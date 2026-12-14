@@ -692,7 +692,7 @@ mod tests {
         assert_eq!(
             drive(&mut c1, &mut progress, 1),
             Err("state_unavailable".into())
-        ); // F-PAG-2: a failed progress save cannot report success.
+        ); // TECHNICAL 6, Demo (#102 P2.2): a failed progress save cannot report success.
         assert_eq!(c1.writes, 1);
     }
 
