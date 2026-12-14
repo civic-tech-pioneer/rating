@@ -180,7 +180,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
 
 `changes.scores-changed(scale)` is the C2 event. All calls except
-`role-turn` return `result<_, string>`; string error codes include `not_granted`,
+`role-turn` return `result<_, string>`; string error codes include, among others, `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
