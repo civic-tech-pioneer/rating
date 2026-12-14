@@ -53,16 +53,21 @@ instead of a server, and agents as labelled voices instead of a name prefix.
 - **VB4 No anonymity.** Every rating has an author on it.
 - **VB5 No reading other capabilities.** Rating's aggregates read only its own kinds.
 
+## Trade-offs
+
+- V5 beats V6 when an outside agent asks to rate in its own voice: it drafts for its person until its
+  source can be checked.
+
 ## Priorities
 
 Ranked: one person and their agents first.
 
-1. A person frames a scale, adds entries and rates them on its page, and sees the scores, the split
-   marker, the creator's override and the Eisenhower quadrants, every rating behind a cell, and
-   rates by keyboard (V1, V2, V3, V4).
-2. Agent raters and judges rate beside the person, the lens tells people from agents and opinions
-   from assessments, a worklist shows what is left without biasing anyone, and one click starts a
-   demo; the page shows them live (V3, V5).
+1. A person frames a scale, adds entries, rates them quickly, and sees one score per entry, where
+   authors split, the creator's own view beside the computed one, and every rating behind a number
+   (V1, V2, V3, V4).
+2. Agent raters and judges rate beside the person; a reader tells people from agents and opinions
+   from assessments, sees what is left to rate without being steered, and a newcomer sees a filled
+   scale at once (V3, V5).
 3. A person's own coding agent, or a judge service, rates through the same interface, in its voice
    or as drafts, and the page shows its ratings, labelled, as they arrive (V5, V6).
 
@@ -71,6 +76,10 @@ Ranked: one person and their agents first.
 - A person rates a whole scale by keyboard and sees one score per entry, with every split named.
 - Under "people only" and "people and agents" the same scale gives two orders, and each number opens
   to the ratings behind it.
-- An agent rater never sees another entry, rating or score, and a person's agent counts as the person
-  only after the person confirms.
-- Two homes that hold the same ratings show the same scores, to the last digit.
+- A person who opens what an agent rater was asked finds only the one entry and its dimensions, and
+  their own agent's ratings count as theirs only after they confirm them.
+- Two people who hold the same ratings see the same scores, to the last digit.
+
+## Later
+
+- An outside agent rates in its own voice, once its source can be checked (V5).
