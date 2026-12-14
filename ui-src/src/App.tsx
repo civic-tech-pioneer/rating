@@ -484,7 +484,7 @@ export default function App() {
     const code = reason instanceof Error ? reason.message : String(reason);
     if (code === 'refused') return 'Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.';
     if (code === 'unavailable') return 'Role turn unavailable. The agent service is unavailable; try again later.';
-    if (code === 'failed') return 'Role turn failed. The role turn could not finish; try again.';
+    if (code === 'failed') return 'Role turn failed. It could not finish; try again.';
     return `Role turn failed: ${readable(code)}`;
   };
   const turnRole = async (item: Work) => run(async () => {

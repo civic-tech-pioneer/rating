@@ -246,7 +246,7 @@ test('ac1_s506_per_entry_role_turn_waits_sends_cell_and_names_refusal', async ()
   expect(log.slice(at)).not.toContain('api.scores');
   expect(turn().disabled).toBe(true);
   release?.({ err: 'refused' });
-  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn refused. Check creator access, the role, entry and dimension, and approval'));
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.'));
 });
 
 test('s498_per_entry_role_turn_refreshes_scores', async () => {
@@ -304,7 +304,7 @@ test.each([
   expect(start().disabled).toBe(true);
   release?.({ err: code });
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase));
-  if (code === 'failed') expect(root.querySelector('[role="alert"]')?.textContent).toContain('The role turn could not finish; try again.'); // F-PAG-2: neutral failure text.
+  if (code === 'failed') expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn failed. It could not finish; try again.'); // F-PAG-2: neutral failure text.
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('1 role turn did not finish');
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
