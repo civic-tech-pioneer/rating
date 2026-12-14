@@ -6,6 +6,12 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S519: rating upkeep (#106)
+Upkeep lane (exempt from the size rule). Builder Codex, reviewer Claude. Sketched 2026-12-14 by Deputy Rock, without its own spec-check (upkeep only).
+1. Every item of rating#106 is done, or closed with why: P1.1 the demo comment and S506-2 brief cite TECHNICAL 6, Demo, not F-PAG-2; P1.3 the refusal assertion checks the whole sentence; P1.4 a contract step per shared-space refusal (`creator_only`, `not_in_shared_space`) in `tests/shared.json`, each red when its check is removed; P1.2 and P1.6 where cheap (P1.6 text change only); P1.5 needs nothing (polish).
+- Touches: `logic/src/demo.rs`, `ui-src/src/App.tsx`, `ui-src/src/App.test.tsx`, `tests/shared.json`, `spec` TECHNICAL text (P1.6), `factory/tasks/S506-2.md`.
+- Constraints: no new work on host streams, `https-stream`, durable requests or polling timers (the hold, above). PR body: `Fixes #106`.
+
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready
