@@ -47,3 +47,4 @@ adversary = "adversary"
 [spec]
 levels = ["design/VISION.md", "design/FUNCTIONAL.md", "design/TECHNICAL.md"]
 records = "S[0-9]{3}"
+vendored = ["ui-src/src/kit/**", "logic/src/attitudes_agg/**"]

@@ -31,7 +31,7 @@ Part of the collective-capabilities stack in the watane-mods collection:
 - **Open questions** are the `Q<n>` items in `design/TECHNICAL.md`. Those
   that go against a vision or weaken a security check are the human's; a
   slice that depends on one waits for the answer.
-- **Contracts:** the three `design/` files and this one. There are no records yet.
+- **Contracts:** the three `design/` files and this one. Records: `design/LOG.md`, `design/NOTES.md`.
 
 ## Architecture
 
@@ -68,4 +68,4 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Tests:** unit tests in a `#[cfg(test)] mod tests` beside the code (`logic/` holds no other test
   folder); contract tests in `tests/*.json`; page tests beside their component in `ui-src/`.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
-  from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/TECHNICAL.md` section 6).
+  from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).
