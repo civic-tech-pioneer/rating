@@ -20,7 +20,7 @@ A mean of 5 can be five authors saying 5, or two saying 1 and three saying
 subject and dimension, as plainly as the score.
 
 Rating is an L3 capability (`../attitudes/design/VISION.md`, the layers),
-capability first (`../attitudes` A7). Its interface is the product: a
+capability first (attitudes `V7`). Its interface is the product: a
 person's page, another mod and an agent all rate, read scores and take
 work through the same calls. Its own page lists the scales it holds, opens
 each to every rating behind every number, lets the creator govern it, and
@@ -35,24 +35,24 @@ attitudes instead of a server, and agents as labelled voices instead of an
 
 ## Goals
 
-- **A1 Absolute numbers, on chosen dimensions.** An author rates a subject
+- **V1 Absolute numbers, on chosen dimensions.** An author rates a subject
   from 1 to 9 on each dimension of a scale. Unrated is no rating, never 5.
-- **A2 The creator frames the question.** Whoever opens a scale chooses its
+- **V2 The creator frames the question.** Whoever opens a scale chooses its
   dimensions, what 1 and 9 mean, which way each pulls (value, factor,
   cost) and its weight. The frame is visible to every author.
-- **A3 Disagreement is a result.** Every subject shows where authors split,
+- **V3 Disagreement is a result.** Every subject shows where authors split,
   and where people and agents diverge.
-- **A4 Easy to add to.** A person or an agent adds an entry in one call:
+- **V4 Easy to add to.** A person or an agent adds an entry in one call:
   an existing subject, or a new one the scale makes itself. A value worked
   out elsewhere enters as a rating some author states, its source named.
-- **A5 Agents give opinions or assessments.** An agent rater sees one
+- **V5 Agents give opinions or assessments.** An agent rater sees one
   subject and the dimensions, nothing else, and states as itself. A judge
   rates as an assessment, such as an effort estimate. A person's agent
   counts as the person only when the person confirms its draft.
-- **A6 One interface, three callers.** The page, other mods and agents
+- **V6 One interface, three callers.** The page, other mods and agents
   (as an MCP toolset) use the same interface, and nothing the page does is
   out of their reach. Rating reads no other capability.
-- **A7 Same attitudes, same scores** (`../attitudes` A4), to the last digit.
+- **V7 Same attitudes, same scores** (attitudes `V4`), to the last digit.
 
 ## Order of work
 
@@ -74,10 +74,10 @@ ends with its page working.
 
 ## Non-goals
 
-- **No binding votes.** A score informs; the override is the creator's
+- **VB1 No binding votes.** A score informs; the override is the creator's
   stated opinion, shown as one.
-- **No budgets or dot votes.** ComputeNet's gut check is not ported.
-- **No comparisons.**
-- **No anonymity.** Every rating has an author on it (`../attitudes` F-ATT-4).
-- **No reading other capabilities.** Rating's aggregates read only its own
-  kinds (`../attitudes` F-AGG-4).
+- **VB2 No budgets or dot votes.** ComputeNet's gut check is not ported.
+- **VB3 No comparisons.**
+- **VB4 No anonymity.** Every rating has an author on it (attitudes `F-ATT-4`).
+- **VB5 No reading other capabilities.** Rating's aggregates read only its own
+  kinds (attitudes `F-AGG-4`).

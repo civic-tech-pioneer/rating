@@ -7,13 +7,15 @@ worklist is read-only in S248; it does not take C1 claims.
 
 ## 1. The model
 
+Realises: F-SCL-6, F-RAT-7
+
 Rating declares subject types and kinds. Which ratings a lens counts is
 `attitudes-agg`'s rule, from a copy of it (`logic/src/attitudes_agg/`, pinned to an
 attitudes commit and checked by the gate with `copy-agg.py`); the cell statistics and
 the score arithmetic of section 3 are rating's own (`logic/src/math.rs`), since
 attitudes-agg has no engine for them yet (N2). The scale, cell and role-item indexes live in host state; scale facts and
 ratings live in C1. Contract tests are fixtures. Its aggregates read only its own kinds
-(`../attitudes` F-AGG-4): every `current` read of cells, scores, worklist and divergence names
+(attitudes `F-AGG-4`): every `current` read of cells, scores, worklist and divergence names
 `rating.*` kinds only. Another mod's subjects are read only as subjects, read-only, because a
 person may put any subject in the space on a scale (F-SCL-6): once the creator names its kind with
 `allow-kind`, rating declares that kind as a C1 read for the participant to approve, and then `add`
@@ -28,6 +30,8 @@ current(rating.*) ─► rating.cells (n, mean, stdev, split per entry × dim, u
 ```
 
 ## 2. Subjects and kinds
+
+Realises: F-SCL-1, F-SCL-2, F-SCL-4, F-SCL-5, F-SCL-6, F-SCL-7, F-SCL-8, F-RAT-2, F-RAT-4, F-RAT-5, F-RAT-7, F-SCO-5
 
 Keys are the first 128 bits of BLAKE3 in base32 (26 characters).
 
@@ -62,6 +66,8 @@ signature propagated by the capability developer (human ruling,
 
 ## 3. The aggregates
 
+Realises: F-SCO-1, F-SCO-2, F-SCO-3, F-SCO-4, F-SCO-5, F-SCO-6, F-SCL-3
+
 Ported exactly from `../computenet` `demo/alignment` (`Alignment.rankBatch`,
 `AlignmentApp.aggregateJson`). The lens (voices, basis, weights, dropped
 authors) filters and weighs the counted `rating.score`s before any of them.
@@ -94,6 +100,8 @@ factor g = 0.5 ÷ cost 2 = 1.75. Any change of arithmetic is `@2`.
 
 ## 4. The worklist
 
+Realises: F-WRK-1, F-WRK-2
+
 `rating.worklist@1` gives `(cell, need, reason, priority)`: `rate` for a
 cell with n < 2 under the lens (priority 1000/(1+n), reason "Fewer than
 two ratings"), `split` (700, reason "Spread <s>" to two decimals) and
@@ -124,6 +132,8 @@ Claim-taking is outside S248.
 
 ## 5. Roles and agents
 
+Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4
+
 - **`rater`** states `rating.score` in its own agent voice, basis
   `opinion`, for `rate` items. It stands in for a participant's view of
   what matters, which is an opinion, not a finding. Each ask holds the
@@ -140,9 +150,11 @@ Claim-taking is outside S248.
   draft source is prefixed with the caller identity so it cannot pose as
   rating's page. A future optional caller signature, propagated by the
   capability developer, can enable their own agent voices without allowing
-  rating to impersonate them (attitudes TECHNICAL 7, Q6).
+  rating to impersonate them (attitudes section 7, Q6).
 
 ## 6. The interface
+
+Realises: F-API-1, F-API-2, F-AGT-5, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5
 
 `wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async exactly as shipped in S493. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure` type unchanged, so added failure payloads pass through C2 without a rating change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
 Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` remains a separate creator call, and `run-demo` still advances in bounded steps.
@@ -193,7 +205,7 @@ links to attitudes for approval, draft confirmation and a person's confirmed
 retraction; the confirm link carries the space and the drafts view
 (`?space=<space>#drafts`, #17), which the attitudes page does not read yet
 (section 7, N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
-(`../attitudes` F-APP-5).
+(attitudes `F-APP-5`).
 
 ### The toolset
 
@@ -201,7 +213,7 @@ Watane serves C2 to agents (F-API-2, F-AGT-5); rating adds no code for it.
 The participant names toolset entries in the watane app: `rating:api`
 (every function) or `rating:api.<function>` (one); the host makes a tool
 of each function an entry names, at `/mcp/<toolset>`, and only for a
-token the app issued (watane W6, W12; host TECHNICAL 10). Rating's caller
+token the app issued (watane W6, W12; host section 10). Rating's caller
 rules above hold whatever an entry names: they, not the toolset, keep an
 agent from stating, retracting or governing a scale it did not open.
 
@@ -232,7 +244,7 @@ scale's creator; `retract` and `share` refuse every outside caller, while
 implicit toolset `preview` holds every function of every enabled mod,
 attitudes' `owner` included: a development convenience, never a
 participant's toolset, which never names `attitudes:owner` (confirmation
-is the participant's, `../attitudes` F-APP-5).
+is the participant's, attitudes `F-APP-5`).
 
 **Identity.** The host calls rating for a `tools/call` as
 `Caller::Agent(<handle>)`, so `watane:host/caller.identity()` is
@@ -252,13 +264,13 @@ instead of recording or accepting an empty creator; a role turn maps it to
 `role-failure.failed`.
 
 **Arguments and results.** One JSON encoding for `/call` and MCP (host
-TECHNICAL 6.9). Arguments are an object by parameter name; record fields
+section 6.9). Arguments are an object by parameter name; record fields
 keep their WIT names (`open-entries`); an enum is its case name
 (`"cost"`, `"both"`); `rating-value` is `{"milli": 7000}` or
 `"declined"`; an `option` is `null` or left out; a `list` is an array.
 Every C2 function except `role-turn` returns `result<T, string>`;
 `role-turn` returns attitudes' `role-failure`. The host turns results into
-one text item (host TECHNICAL 10.3): `ok` gives an id as plain text, a
+one text item (host section 10.3): `ok` gives an id as plain text, a
 record or list as compact JSON, and unit as the empty text; `err` gives
 rating's error code (section 6, above) with `isError: true`; a host
 failure (`not_granted` of a withdrawn grant, a trap) gives `<code>:
@@ -489,7 +501,7 @@ subject from its maker's batch; subject ids are `<kind>:<maker key>.<n>`.
 Nothing pending enters (attitudes D6), so two homes that hold the same
 batches and exclude the same members read the same list, and rating's
 arithmetic (section 3) over it gives the same numbers to the last digit
-(A7). Rating adds nothing home-specific to a number.
+(V7). Rating adds nothing home-specific to a number.
 
 **Who frames.** The scale's creator is the key in its subject id (its
 maker). A `rating.frame`, `rating.dim`, `rating.include` or
@@ -499,7 +511,7 @@ record on the creator's scale is ignored, whatever it says (F-SHA-1). The
 frame value's `creator` field is not read there; `scale-view.creator` is
 the maker key. A member who joins later reads the scale, its dimensions and
 entries from the creator's newest batch, since subjects travel with their
-maker (attitudes F-SHR-9). Entries are the creator's in this slice: a
+maker (attitudes `F-SHR-9`). Entries are the creator's in this slice: a
 member's own entry on an open scale waits for a later slice.
 
 **Ratings, keyed by member.** Each member rates on a `rating.cell`
@@ -548,8 +560,8 @@ draft there waits until attitudes decides agent voices in shared spaces.
 **Where batches come from.** Rating fetches nothing and reads only what
 attitudes holds. Attitudes fetches each member's batch from the host the
 person explicitly followed for that member's key, with watane's
-`followed-read` on v0.1.5-rc.1 (attitudes TECHNICAL 8.4), or takes it from
-`owner.offer` on the attitudes page (attitudes F-SHR-5); either way it
+`followed-read` on v0.1.5-rc.1 (attitudes section 8.4), or takes it from
+`owner.offer` on the attitudes page (attitudes `F-SHR-5`); either way it
 checks the batch before rating's reads see it.
 
 **A member who only joined.** A home that joined a shared space may have
@@ -607,13 +619,15 @@ repeated `self` statement supersedes itself (#102 R2.1).
 
 ## 7. What rating needs
 
+Realises: – (what rating relies on from attitudes and watane)
+
 | # | From | Need | Today |
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
-| N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host section 10); rating's toolset is section 6, The toolset |
+| N5 | attitudes | the UI kit and demo seed (its section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |
 | N7 | attitudes | a shared space through C10 (attitudes TECHNICAL, its interface C10): its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | built on attitudes main (`f75ccc70` since S422); rating reads it since S401 (section 6, Shared spaces) |
 

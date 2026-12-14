@@ -1,5 +1,13 @@
 # Rating: spec log
 
+## 2026-12-14: adopted by spec-adopt; split check; history out; vision proposals
+
+The human (Merlijn, project thread): "I would rather have it done consistently. So, It's fine to try it as a pilot, but then we immediately need to test it, and if it's successful, we should implement it across everything." And: "I want you to do the same what you just did now for the host module for all modules and all mods."
+
+- adopted: `[spec] levels` and `records` in `factory/config.toml`; non-goals given ids VB1 to VB5; each FUNCTIONAL area serves goals; each TECHNICAL section has `Realises:`.
+- goal ids renamed (Merlijn decided 2026-12-14 to rename goal ids that are not V-shaped, keeping each number): V1 was A1, V2 was A2, V3 was A3, V4 was A4, V5 was A5, V6 was A6, V7 was A7. Entries below keep the old ids.
+- citations of attitudes and watane ids written as attitudes `<id>`; citations of their sections as "attitudes section n.m" (also in `logic/src/shared.rs` and `tests/joined_flow.py`).
+
 ## 2026-12-06, F-SHA-1 to F-SHA-5 (Deputy Rock)
 
 Question: what does rating owe story ST5 (`../initiatives/collective-stack.md`, part P20, need D20, contract C10)? The human, 2026-12-05 ~12:30 UTC, relayed: "I want it to make real progress, not do busywork", with ST5 "without slots" because "rating, ranking and deliberation already serve several people"; its demo is several people on one of those. The ledger agreed P20 in round 1 (2026-12-05).
