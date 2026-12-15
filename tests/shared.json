@@ -1,6 +1,9 @@
 {
   "fakes": {
     "mods:attitudes/sharing": {
+      "share": {
+        "ok": { "seq": 1, "bytes": 1, "written": true }
+      },
       "members": {
         "ok": {
           "space": "shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff",
@@ -46,6 +49,7 @@
       }
     },
     "mods:attitudes/api": {
+      "subject": { "ok": "would-create" },
       "get": {
         "ok": {
           "id": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
