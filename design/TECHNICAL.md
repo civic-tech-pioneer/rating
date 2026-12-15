@@ -383,6 +383,15 @@ Tests use attitudes' C1-async scripted mock: `agent.script.install`,
 `tests/role_flow.py` shows. Cancel-on-drop is not shown for page callers or
 mod callers: a cut page HTTP call does not cancel its turn.
 
+Contract-test limit (#116): the Harness gives one static answer per imported
+function in a test file. `role-turn` needs `api.get` to resolve the scale,
+entry, dimension and role item as different subjects before it reaches
+`role-turn-detailed`; a single `get` fake cannot do that. The live
+`tests/role_flow.py` pins C2's refused, unavailable, failed, claim-held and
+session-limit results through C1, including a held claim and a live session
+cap. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
+entry before testing the C1 failure mapping.
+
 Known limit: `inspect` reads C1 `current`, which returns only the latest
 stated attitude per author/voice/subject/kind, and `drafts`, which returns
 pending drafts. It shows those records, including a current declined value,
@@ -594,6 +603,10 @@ records shaped as attitudes' C10 contract tests return them (fixture homes
 of three keys); `tests/shared.json` covers the calls and refusals that one
 answer per function can show. A watane preview has no identity, so no
 shared space opens there; a run on three real installs is the user-sim's.
+For creator refusal checks, `add` uses the scale itself as an existing
+subject and `remove` uses an empty list, so both can reach their own success
+path without the creator guard. `override` still needs `get` to resolve a
+scale and a distinct entry, which one static fake cannot provide (#118).
 
 Not protected: the person's yes covers a digest, not the values (attitudes
 S2); a static host can withhold a newer batch (attitudes S1); a refused
