@@ -2,7 +2,7 @@
 use crate::c1::sharing;
 use serde_json::{Value, json};
 
-/// The prefix of a shared space's id (attitudes TECHNICAL 8.1).
+/// The prefix of a shared space's id (attitudes section 8.1).
 const PREFIX: &str = "shared:";
 
 /// Whether `space` is an attitudes shared space.

@@ -1,5 +1,18 @@
 # Rating: spec log
 
+## 2026-12-14: adopted by spec-adopt; split check; history out; vision proposals
+
+The human (Merlijn, project thread): "I would rather have it done consistently. So, It's fine to try it as a pilot, but then we immediately need to test it, and if it's successful, we should implement it across everything." And: "I want you to do the same what you just did now for the host module for all modules and all mods."
+
+- adopted: `[spec] levels` and `records` in `factory/config.toml`; non-goals given ids VB1 to VB5; each FUNCTIONAL area serves goals; each TECHNICAL section has `Realises:`.
+- goal ids renamed (Merlijn decided 2026-12-14 to rename goal ids that are not V-shaped, keeping each number): V1 was A1, V2 was A2, V3 was A3, V4 was A4, V5 was A5, V6 was A6, V7 was A7. Entries below keep the old ids.
+- citations of attitudes and watane ids written as attitudes `<id>`; citations of their sections as "attitudes section n.m" (also in `logic/src/shared.rs` and `tests/joined_flow.py`).
+- history out: slice ids, issue numbers, review rounds, commit pins and dates removed from FUNCTIONAL and TECHNICAL; plan facts moved to NOTES.md; FUNCTIONAL section 4 (open questions, which pointed at ruled ones) becomes Later, holding what F-AGT-2, F-AGT-3 and F-PAG-4 said would come.
+- TECHNICAL 8 (ruled questions Q1 to Q3) becomes the Decisions table, ids kept.
+- split check: none (coupling). Shared spaces (F-SHA-1 to F-SHA-5) narrow the rules of F-RAT-3, F-SCO-6 and F-API-1 and every C2 call; the demo has no requirements of its own and runs on the frame, roles and C2 calls; the score arithmetic of section 3 is one short section a slice already reads alone, inside the same module as the cells and worklist that read it.
+- proposed for VISION (answer: pending): the VISION on the template (statement, Why, Goals, Non-goals, Trade-offs, Priorities, Success, Later): a new statement; Why without paths and prototype file names ("Rating is a capability on the attitudes layer, capability first"); V6 without "(as an MCP toolset)"; V7, VB4 and VB5 without citations of attitudes ids; "Order of work" as Priorities without steps or links; new Trade-offs, Success and Later sections.
+- TECHNICAL corrected to the host as it is: watane:host 0.2.0 has no fuel limit (watane host section 6.3), so the fuel stops of `scores`, adding entries and `run-demo` no longer happen; the page's retry of a fuel stop is described as dead code (NOTES.md). Section 7 N6 corrected: the attitudes page opens on `?space=` and `#drafts`.
+
 ## 2026-12-06, F-SHA-1 to F-SHA-5 (Deputy Rock)
 
 Question: what does rating owe story ST5 (`../initiatives/collective-stack.md`, part P20, need D20, contract C10)? The human, 2026-12-05 ~12:30 UTC, relayed: "I want it to make real progress, not do busywork", with ST5 "without slots" because "rating, ranking and deliberation already serve several people"; its demo is several people on one of those. The ledger agreed P20 in round 1 (2026-12-05).
