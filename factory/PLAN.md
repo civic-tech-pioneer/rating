@@ -6,6 +6,24 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S537: agent raters say why a turn could not start (async-first M3b2) + upkeep #112 #109
+spec-check 7a4e1ab9 (Sonnet subagent, scoped to agent raters and C2: no contradiction beyond the lines this slice rewrites).
+Story (AF5, ledger verbatim): "Alice updates to the watane release that drops `watane:host@0.1.0`, and every mod of the collection still works". Demo: "`demo/up.py --check` green on the new release". This part unblocks triage T, the last mod part.
+
+Initiative part: async-first / M3b2 (copied 2026-12-15 by Deputy Rock): ready. Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/c2eab85/initiatives/async-first.md. Builds on: M3a2 (done, attitudes S533).
+Part, verbatim: "M3b2 (new 2026-12-15, D-AF5c): rating's agent rater turn reports attitudes' two new cases, `claim-held` and `session-limit`, to its caller apart from every other refusal, unavailability or failure, under the same names; scores, grants and its other behaviour unchanged; its contract tests pin each case".
+Contract C1-async change (2026-12-14), provider attitudes, verbatim: "in addition to C1-async: a new role-turn form beside `role-turn` (amended 2026-12-15, S533 r1: `role-turn` and its 3-case `role-failure` stay unchanged so compiled consumers still link) returns a role failure with two more cases, `claim-held` (the role's claim on that item is held by a turn in flight; no second claim taken) and `session-limit` (the participant's live-session cap, from C5's `session-limit` code); every other refusal, unavailability or failure stays as it is; rating passes them through by type (C2-async), ranking under the same names (Cr-async)". Contract tests: "owned by attitudes: C1's conformance suite, one test per case". On attitudes main: `role-turn-detailed` returning `role-failure-detailed { refused, unavailable, failed, claim-held, session-limit }`.
+Contract C2-async change (2026-12-15), provider rating, consumer triage, verbatim: "in addition to C2-async, replacing its pass-through promise for this case: rating's agent rater turn reports attitudes' `claim-held` and `session-limit` apart from every other failure, under those names; a case attitudes adds later needs a rating change again. Rating may change its role-turn failure in place at `mods:rating/api@0.2.0`: no compiled 0.2.0 consumer imports it (triage is on `mods:rating/api@0.1.0` until T; rating's own `tests/consumer` fixture moves with it)". Contract tests: "owned by rating: its contract tests, one per case".
+
+Outcomes:
+1. An agent rater's turn whose role claim on that entry is already held by a turn in flight fails as `claim-held` to a calling mod, and no second claim is taken; the page names it in a sentence that says what to do (F-AGT-1, F-PAG-3).
+2. A turn refused because the participant's live-session cap is reached fails as `session-limit`, to a calling mod and on the page, apart from `unavailable` (F-AGT-1, F-PAG-3).
+3. Every other refused, unavailable or failed turn, every score and every grant behaves exactly as on main; judges' turns (F-AGT-2) get the same two cases.
+4. Upkeep: #112 (F-AGT-1 re-checked against its changed words, a test names it) and #109 (S519 polish P1.1, P1.2) closed by the PR.
+
+Touches: wit/, logic/, ui-src/, tests/ (contract tests, `tests/consumer` fixture), design/FUNCTIONAL.md (F-AGT-1, F-PAG-3 wording: name the two cases), design/TECHNICAL.md (the C2 role-turn lines ~147, 177, 252, 259, 528 and the attitudes pin N1/N3). Interface changed: `mods:rating/api@0.2.0` role-turn failure, in place (C2-async change above).
+Constraints: no new rating function beside `role-turn` (the consult's design: one name, one failure type); the two cases are mapped from attitudes' `role-failure-detailed` one for one; attitudes faked through watane-dev's Harness with all five cases. Size: small (~500 lines); reason: it unblocks triage T, the last mod part before release R, and carries rating's two open upkeep issues.
+
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready
