@@ -609,9 +609,9 @@ repeated `self` statement supersedes itself (#102 R2.1).
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, basis, lenses`, `role-turn-detailed` with five typed failures | built on attitudes main through S533 (`attitudes.wit`) |
+| N1 | attitudes | `current`, `state`, `draft`, basis, lenses`, `role-turn-detailed` with five typed failures | built at attitudes `ccfd653695ef5c1a678265d5f601f473b2b33243` (through S536; `attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
-| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role, writes its verified voice, and distinguishes held claims and session caps | built on attitudes main through S533 with S250 blind ask content |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role, writes its verified voice, and distinguishes held claims and session caps | built at attitudes `ccfd653695ef5c1a678265d5f601f473b2b33243` (through S536, with S250 blind ask content) |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |

@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: acf98f0d0627de4a8dcae9f8727250c8cf8a12f0 # S493 C1-async; its C1 and host WIT equal rating's copies
+          ref: ccfd653695ef5c1a678265d5f601f473b2b33243 # S533 detailed role turns and S536; C1 and host WIT equal rating's copies
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
@@ -73,7 +73,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: 919932212bdc303db56ef6267b1615b942960e38 # attitudes' scripted role_mock.py provider pin
+          ref: 0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df # attitudes' tests/role_mock.py provider pin at ccfd653
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's Linux release (a mod's gate needs it)
@@ -97,7 +97,7 @@ jobs:
       - name: Connect local providers
         if: needs.scope.outputs.code != 'false'
         run: |
-          # Use S493's own scripted path. Its vendored C5 WIT is a subset of the mock's
+          # Use attitudes' scripted role path. Its vendored C5 WIT is a subset of the mock's
           # world, so keep that WIT as built and link local providers by folder.
           cp attitudes/wit/deps/watane-host/host.wit agentic-harness/mock/wit/deps/watane-host/host.wit
           printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
