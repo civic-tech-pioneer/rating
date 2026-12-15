@@ -174,6 +174,7 @@ def main():
         frame_before = agent.ok('get', scale=scale)
         renamed = dict(frame, title='Taken over')
         assert agent.call('set-frame', scale=scale, frame=renamed) == (True, 'creator_only')
+        assert agent.call('override', scale=scale, subject=created, milli=5000) == (True, 'creator_only')  # F-SCO-5: a non-creator cannot override.
         assert agent.call('configure-role', scale=scale, name='rater', profile='p', dimension=effort,
                           judge=True) == (True, 'creator_only')
         assert agent.call('role-turn', scale=scale, name='rater', subject=created,

@@ -404,7 +404,7 @@
       "call": "api.add",
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
-        "subjects": ["local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1"]
+        "subjects": []
       },
       "returns": {
         "err": "creator_only"
