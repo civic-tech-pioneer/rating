@@ -2,7 +2,9 @@
 
 pub mod api {
     use crate::mods::attitudes::api as raw;
-    pub use crate::mods::attitudes::api::{Attitude, RoleFailure, SourceProvenance, SubjectRecord};
+    pub use crate::mods::attitudes::api::{
+        Attitude, RoleFailureDetailed, SourceProvenance, SubjectRecord,
+    };
     #[cfg(test)]
     pub use raw::Provenance;
 
@@ -111,13 +113,13 @@ pub mod api {
         )
         .await
     }
-    pub async fn role_turn(
+    pub async fn role_turn_detailed(
         space: &str,
         name: &str,
         item: &str,
         ttl: u64,
-    ) -> Result<String, RoleFailure> {
-        raw::role_turn(space.into(), name.into(), item.into(), ttl).await
+    ) -> Result<String, RoleFailureDetailed> {
+        raw::role_turn_detailed(space.into(), name.into(), item.into(), ttl).await
     }
     pub async fn replay(
         space: &str,

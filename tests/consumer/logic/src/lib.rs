@@ -33,7 +33,7 @@ impl api::Guest for Mod {
         rating::prepare_role_item(scale, "rater-one".into(), "item".into(), "dimension".into()).await
     }
 
-    async fn try_role_turn(scale: String) -> Result<String, api::RoleFailure> {
+    async fn try_role_turn(scale: String) -> Result<String, api::RoleFailureDetailed> {
         rating::role_turn(scale, "rater-one".into(), "item".into(), "dimension".into()).await
     }
 

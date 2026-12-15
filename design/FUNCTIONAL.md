@@ -55,7 +55,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.4 People and agents (serves V5, V6)
 
-- **F-AGT-1** The rater role rates in its own agent voice, as opinions, through one awaited turn that returns its rating or a refused, unavailable or failed result. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
+- **F-AGT-1** The rater role rates in its own agent voice, as opinions, through one awaited turn that returns its rating or a refused, unavailable, failed, claim-held or session-limit result. Claim-held means a turn in flight already holds the role's claim on that entry, without taking a second claim. Session-limit means the participant has reached the live-session cap, apart from other unavailability. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
 - **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. An outside caller of C2 submits assessments only as drafts the participant confirms on attitudes; those become the person's ratings.
 - **F-AGT-3** A person's own coding agent rates through the toolset only as drafts; the person confirms each on attitudes, and it then counts as their rating, shown as agent-assisted. A request to state in the agent's own voice is refused and writes nothing.
 - **F-AGT-4** Two people's agents on one model are two authors.
@@ -70,11 +70,11 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.6 The page (serves V6)
 
-It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-SHW-8`, and follows the system's light or dark scheme and reduced motion (watane `F-LOOK-2`, `F-LOOK-3`). While scores are hidden, F-RAT-3 narrows attitudes `F-SHW-2`, `F-SHW-3`, `F-SHW-4` and `F-SHW-6` to the person's own ratings and progress: nothing updates, animates or opens to show another author's rating. Its objects are scales. The live role action waits for one answer and shows a refused, unavailable or failed turn by name. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space.
+It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-SHW-8`, and follows the system's light or dark scheme and reduced motion (watane `F-LOOK-2`, `F-LOOK-3`). While scores are hidden, F-RAT-3 narrows attitudes `F-SHW-2`, `F-SHW-3`, `F-SHW-4` and `F-SHW-6` to the person's own ratings and progress: nothing updates, animates or opens to show another author's rating. Its objects are scales. The live role action waits for one answer and shows a refused, unavailable, failed, claim-held or session-limit turn by name, with a next step for either of the last two. The demo: "rate twelve ideas", with two rater profiles and an effort judge whose recorded answers one click on rating's own page replays into an empty space.
 
 - **F-PAG-1** The scale list: every scale in the space with its entry count, its number of ratings and how many cells are split; open, create, rename, archive.
 - **F-PAG-2** The frame editor: the creator sets title, purpose, preset, dimensions (anchors, direction, weight), entry policy, the raters and judges that run and the dimensions each judge rates, and muted voices.
-- **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from.
+- **F-PAG-3** The entry list: add an existing subject, create an entry with title, body and link, remove one; each entry shows where it came from. A role turn on an entry reports a held claim or the participant's live-session cap by name and tells the person when to retry.
 - **F-PAG-4** Every cell opens to its current stated ratings and pending drafts, with author, voice, basis, state and provenance, including current declines.
 - **F-PAG-5** The matrix: entries by dimensions. Once scores show, each cell shows every author's rating as a dot on the 1 to 9 line, people and agents apart, opinions and assessments apart, with the mean; while hidden, only the person's own. At 640 px wide or less, a person rates an entry and walks the worklist without scrolling sideways.
 - **F-PAG-6** Once scores show, a split cell is marked where the eye lands first, and opens to the two camps and their authors.
