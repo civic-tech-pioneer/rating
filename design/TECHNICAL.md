@@ -144,7 +144,7 @@ Claim-taking is outside S248.
 
 ## 6. The interface
 
-`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async exactly as shipped in S493. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure` type unchanged, so added failure payloads pass through C2 without a rating change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
+`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async as shipped through S533. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure-detailed` type from C1's `role-turn-detailed`: `refused`, `unavailable`, `failed`, `claim-held`, `session-limit`. A later C1 case needs an explicit C2 change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
 Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` remains a separate creator call, and `run-demo` still advances in bounded steps.
 
 Watane serves C2 to rating's page, to
@@ -174,7 +174,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only (attitudes#29). |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
-| `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure` (`refused`, `unavailable`, `failed`) | Creator only; awaits C1's one-call role turn for the approved role. In a shared space, returns `refused`. |
+| `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure-detailed` (`refused`, `unavailable`, `failed`, `claim-held`, `session-limit`) | Creator only; awaits C1's detailed one-call role turn for the approved role, passing its failure through by type. In a shared space, returns `refused`. |
 | `run-demo(space, answers)` | `demo-run` (scale ID, steps done, steps in all) | Any granted caller, page or mod, becomes the demo scale's creator (as with `open-scale`); runs the next steps of seeding the demo scale in `space` and replaying all 36 `demo-answer`s (idea, role, cassette value) through C1 `api.replay`; the caller calls again until done equals the total (Demo, below). |
 | `members(space)` | `list<member-row>` (key, convener, this-home, state, seq, seen, reason) | Any granted caller; attitudes' `sharing.members`, which needs a read of one of rating's kinds in the space; a local space gives `not_shared` (Shared spaces, below). |
 | `share(space)` | `share-result` (seq, ratings, written) | Page only (`shared_page_only`); sends this home's staged ratings of a shared space in one `sharing.share`; `not_shared`, `nothing_to_share`, or attitudes' refusal with the ratings still staged (Shared spaces, below). |
@@ -249,7 +249,7 @@ waits on a caller signature C1 checks (section 5; PLAN, Waiting on the
 human).
 If the host cannot supply caller identity, C2 returns `caller_unavailable`
 instead of recording or accepting an empty creator; a role turn maps it to
-`role-failure.failed`.
+`role-failure-detailed.failed`.
 
 **Arguments and results.** One JSON encoding for `/call` and MCP (host
 TECHNICAL 6.9). Arguments are an object by parameter name; record fields
@@ -257,7 +257,7 @@ keep their WIT names (`open-entries`); an enum is its case name
 (`"cost"`, `"both"`); `rating-value` is `{"milli": 7000}` or
 `"declined"`; an `option` is `null` or left out; a `list` is an array.
 Every C2 function except `role-turn` returns `result<T, string>`;
-`role-turn` returns attitudes' `role-failure`. The host turns results into
+`role-turn` returns attitudes' `role-failure-detailed`. The host turns results into
 one text item (host TECHNICAL 10.3): `ok` gives an id as plain text, a
 record or list as compact JSON, and unit as the empty text; `err` gives
 rating's error code (section 6, above) with `isError: true`; a host
@@ -363,7 +363,7 @@ For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
 basis (`opinion` rater or `assessment` judge) and `stated` mode. The
 participant enables each role per space on the attitudes page. Rating calls
-`role-turn` once; attitudes awaits C5 and writes the
+`role-turn-detailed` once; attitudes awaits C5 and writes the
 result in verified `agent:<rating identity>/<role>/<profile>` voice. Rating
 does not import C5 sessions or pass a role voice to `state`. One role item
 represents one entry and dimension so the answer is one rating. Rating writes
@@ -525,7 +525,7 @@ creator's home (`creator_only` when this home's key is not the maker key).
 A refused share returns its code and changes nothing that travels; the
 subjects it made stay local and unshared. `allow-kind`, `configure-role`,
 `prepare-role-item` and `run-demo` return `not_in_shared_space`; `role-turn`
-returns `role-failure.refused`: roles state in agent voices, which do not travel
+returns `role-failure-detailed.refused`: roles state in agent voices, which do not travel
 (attitudes Q2).
 
 **Rating, then sharing.** In a shared space the page's `rate` stores the
@@ -609,9 +609,9 @@ repeated `self` statement supersedes itself (#102 R2.1).
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, basis, lenses` | built (`attitudes.wit`) |
+| N1 | attitudes | `current`, `state`, `draft`, basis, lenses`, `role-turn-detailed` with five typed failures | built on attitudes main through S533 (`attitudes.wit`) |
 | N2 | attitudes-agg | the contract and recompute engine | partly: the lens rule is copied from attitudes `195f6e7` (`copy-agg.py`, checked by the gate); cell statistics and scores stay in `math.rs` until the engine exists |
-| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice | built on attitudes main with S250 blind ask content |
+| N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role, writes its verified voice, and distinguishes held claims and session caps | built on attitudes main through S533 with S250 blind ask content |
 | N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | built: watane 0.1.3 serves both, and rating's CI pins v0.1.5-rc.9 since S498, as attitudes does, and its `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (`spec/TECHNICAL.md`, agent to host; host TECHNICAL 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its TECHNICAL section 6) | built: rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms (rating#17) | not built: attitudes main `e688db9` (2026-12-03) reads neither; rating's link carries both since S291 |

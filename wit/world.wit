@@ -1,7 +1,7 @@
 package mods:rating@0.2.0;
 
 interface api {
-  use mods:attitudes/api@0.2.0.{role-failure};
+  use mods:attitudes/api@0.2.0.{role-failure-detailed};
   enum direction { value, factor, cost }
   enum population { people, agents, both }
   enum basis-filter { opinions, assessments, both }
@@ -41,7 +41,7 @@ interface api {
   inspect: async func(scale: string, subject: string, dimension: option<string>) -> result<list<rating-history>, string>;
   configure-role: async func(scale: string, name: string, profile: string, dimension: string, judge: bool) -> result<_, string>;
   prepare-role-item: async func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
-  role-turn: async func(scale: string, name: string, subject: string, dimension: string) -> result<string, role-failure>;
+  role-turn: async func(scale: string, name: string, subject: string, dimension: string) -> result<string, role-failure-detailed>;
   run-demo: async func(space: string, answers: list<demo-answer>) -> result<demo-run, string>;
   members: async func(space: string) -> result<list<member-row>, string>;
   share: async func(space: string) -> result<share-result, string>;

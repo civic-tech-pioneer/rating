@@ -4,6 +4,8 @@ This is a slow cross-mod contract check: unit tests cannot prove that C1
 stamps distinct role voices or that rating's lens reads their C1 output.
 """
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from flow import ok, page, served
 
 SPACE = 'rating-role-flow'
@@ -42,11 +44,28 @@ def role(preview, scale, item, dim, name, profile, answer, judge=False):
         'kinds': [PREFIX + 'score'], 'subjects': [marker['subject']]})
     assert [row['id'] for row in ratings] == [attitude_id], ratings
     assert all(claim['item'] != marker['subject'] for claim in ok(preview, 'attitudes', 'api.claims', {'space': SPACE}))
+    ok(preview, 'agent', 'script.hold', {'profile': profile, 'subject': scripted_input})
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(page, preview, 'rating', 'api.role-turn', args)
+        try:
+            for _ in range(100):
+                claims = ok(preview, 'attitudes', 'api.claims', {'space': SPACE})
+                if any(claim['item'] == marker['subject'] for claim in claims):
+                    break
+                time.sleep(0.05)
+            assert any(claim['item'] == marker['subject'] for claim in claims), claims
+            assert page(preview, 'rating', 'api.role-turn', args) == {'err': 'claim-held'}  # F-AGT-1 S537 AC1
+            assert [claim['item'] for claim in ok(preview, 'attitudes', 'api.claims', {'space': SPACE})].count(marker['subject']) == 1
+        finally:
+            ok(preview, 'agent', 'script.release', {'profile': profile, 'subject': scripted_input})
+        completed = running.result(timeout=20)
+        assert completed.get('ok', '').startswith('a:'), completed
     ok(preview, 'agent', 'script.outage', {'profile': profile, 'subject': scripted_input})
     assert page(preview, 'rating', 'api.role-turn', args) == {'err': 'unavailable'}
     ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
                                            'answer': scripted_answer, 'failed': True})
     assert page(preview, 'rating', 'api.role-turn', args) == {'err': 'failed'}
+    return args, profile, scripted_input, scripted_answer, marker['subject']
 
 
 def main():
@@ -70,9 +89,9 @@ def main():
             'body': 'Make stops accessible', 'link': 'https://example.org'})
         dims = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions']
         urgency = next(dim['id'] for dim in dims if dim['name'] == 'urgency')
-        role(preview, scale, item, urgency, 'rater-one', 'mock-rater-a', '8')
+        first_role = role(preview, scale, item, urgency, 'rater-one', 'mock-rater-a', '8')
         role(preview, scale, item, urgency, 'rater-two', 'mock-rater-b', '8')
-        role(preview, scale, item, effort, 'judge', 'mock-effort', '2', judge=True)
+        judge_role = role(preview, scale, item, effort, 'judge', 'mock-effort', '2', judge=True)
         voices = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': None})
         agent_voices = {row['voice'] for row in voices if row['voice'].startswith('agent:')}
@@ -109,6 +128,24 @@ def main():
         assert page(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'},
             'taker': 'agent:someone-else'}) == {'err': 'taker_mismatch'}
+        args, profile, scripted_input, scripted_answer, role_item = first_role
+        ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
+                                               'answer': scripted_answer, 'failed': False})
+        for attempt in range(64):
+            next_entry = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Fix buses',
+                'body': 'Make stops accessible', 'link': 'https://example.org'})
+            next_args = dict(args, subject=next_entry)
+            result = page(preview, 'rating', 'api.role-turn', next_args)
+            if result == {'err': 'session-limit'}:
+                assert attempt > 0  # F-AGT-1 S537 AC2: cap after real sessions, apart from unavailable.
+                capped_item = ok(preview, 'rating', 'api.prepare-role-item', next_args)
+                assert all(claim['item'] != capped_item for claim in ok(preview, 'attitudes', 'api.claims', {'space': SPACE}))
+                break
+            assert 'ok' in result, result
+        else:
+            raise AssertionError('C1 did not report the live-session cap through C2')
+        judge_args = judge_role[0]
+        assert page(preview, 'rating', 'api.role-turn', judge_args) == {'err': 'session-limit'}  # F-AGT-2 S537 AC3
         print('role_flow: passed C1 role voices, judge basis, drafts, split, divergence and worklist')
 
 
