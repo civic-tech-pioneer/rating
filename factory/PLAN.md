@@ -4,6 +4,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S550: rating upkeep (#116, #118, #117)
+Upkeep lane. Sketched 2026-12-15 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude. Rating's main line waits: #60 (F-AGT-4, F-AGT-5) and #36 need a spec rule first.
+1. Core first: #116 (contract tests pin role-turn's five failure cases with Harness fakes) and #118 (the `shared.json` add, remove and override refusals must fail for the creator-guard reason, not by accident).
+2. Then #117 (the bulk role-turn test gets `claim-held` and `session-limit` rows).
+- Touches: rating's tests and contract tests; `logic/` only if a pin shows a real gap. Interfaces: none changed.
+- Protects: core (#116, #118), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part.
+
+
 ## Sketched
 
 ## Done
