@@ -280,10 +280,12 @@ test('s498_per_entry_role_turn_refreshes_scores', async () => {
 });
 
 test.each([
-  ['refused', 'Role turn refused'],
-  ['unavailable', 'Role turn unavailable'],
-  ['failed', 'Role turn failed'],
-])('s498_%s_turn_refresh_keeps_busy_and_named_error', async (code, phrase) => {
+  ['refused', 'Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.'],
+  ['unavailable', 'Role turn unavailable. The agent service is unavailable; try again later.'],
+  ['failed', 'Role turn failed. It could not finish; try again.'],
+  ['claim-held', 'Role turn claim held. Another turn is rating this entry; try again after it finishes.'],
+  ['session-limit', 'Role turn session limit reached. Try again after another agent session finishes.'],
+])('ac1_s550_f_pag_3_bulk_%s_turn_refresh_keeps_busy_and_named_error', async (code, phrase) => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   let release: ((value: { err: string }) => void) | undefined;
@@ -310,7 +312,7 @@ test.each([
   expect(start().disabled).toBe(true);
   release?.({ err: code });
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(phrase));
-  if (code === 'failed') expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn failed. It could not finish; try again.'); // F-PAG-2: neutral failure text.
+  // F-PAG-2 F-PAG-3: every bulk failure gives the same exact next step as a per-entry turn.
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('1 role turn did not finish');
   emit({ type: 'event', function: 'scores-changed', args: { scale: 's' } });
   await new Promise(resolve => setTimeout(resolve, 180));
