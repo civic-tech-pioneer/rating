@@ -34,3 +34,12 @@ Outcomes:
 Touches: wit/, logic/, ui-src/, tests/ (contract tests, `tests/consumer` fixture), design/FUNCTIONAL.md (F-AGT-1, F-PAG-3 wording: name the two cases), design/TECHNICAL.md (the C2 role-turn lines ~147, 177, 252, 259, 528 and the attitudes pin N1/N3). Interface changed: `mods:rating/api@0.2.0` role-turn failure, in place (C2-async change above).
 Constraints: no new rating function beside `role-turn` (the consult's design: one name, one failure type); the two cases are mapped from attitudes' `role-failure-detailed` one for one; attitudes faked through watane-dev's Harness with all five cases. Size: small (~500 lines); reason: it unblocks triage T, the last mod part before release R, and carries rating's two open upkeep issues.
 Done 2026-12-15: rating#115 merged (87e33810 rebase). An app calling rating's agent rater turn now hears `claim-held` and `session-limit` apart from every other failure, and the page says what to do; async-first M3b2 done. Fixes #112 #109 (P1.4 -> 118). Builder Codex (+F0.ci pin bump), reviewer Claude, 1 round (0/4); ~2.6 h in flight. Polish #116 (P1.1 accepted limit) #117 #118; attitudes#179 (session-limit wording).
+
+### S550: rating upkeep (#116, #118, #117)
+Upkeep lane. Sketched 2026-12-15 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude. Rating's main line waits: #60 (F-AGT-4, F-AGT-5) and #36 need a spec rule first.
+1. Core first: #116 (contract tests pin role-turn's five failure cases with Harness fakes) and #118 (the `shared.json` add, remove and override refusals must fail for the creator-guard reason, not by accident).
+2. Then #117 (the bulk role-turn test gets `claim-held` and `session-limit` rows).
+- Touches: rating's tests and contract tests; `logic/` only if a pin shows a real gap. Interfaces: none changed.
+- Protects: core (#116, #118), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part.
+- Done 2026-12-15 (PR #122, rebase 94dd4bf5; builder Codex, reviewer Claude, 2 rounds: r1 1/4, r2 0/0; adversary not run (no boundaries), user-sim ACCEPTED). Fixes #117; Refs #116 (limit recorded), #118 (override limit recorded, TECHNICAL.md 606-608). Deputy decision: the narrowing in 6d67185 (add and remove only, plus AC2 for the override limit) accepted. Polish P1.1-P1.3 were commit and brief hygiene only, nothing filed.
