@@ -215,7 +215,13 @@ test('s498_role_turns_refresh_scores_after_the_last_turn', async () => {
   expect(sent).toEqual([{ scale: 's', name: 'rater', subject: 'item', dimension: 'd' }]); // F-PAG-2: bulk jobs send the selected cell.
 });
 
-test('ac1_s506_per_entry_role_turn_waits_sends_cell_and_names_refusal', async () => {
+test.each([
+  ['refused', 'Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.'],
+  ['unavailable', 'Role turn unavailable. The agent service is unavailable; try again later.'],
+  ['failed', 'Role turn failed. It could not finish; try again.'],
+  ['claim-held', 'Role turn claim held. Another turn is rating this entry; try again after it finishes.'],
+  ['session-limit', 'Role turn session limit reached. Try again after another agent session finishes.'],
+])('ac1_s537_f_pag_3_per_entry_%s_turn_names_reason_and_next_step', async (code, message) => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const log: string[] = [];
   let sent: unknown;
@@ -245,8 +251,8 @@ test('ac1_s506_per_entry_role_turn_waits_sends_cell_and_names_refusal', async ()
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(log.slice(at)).not.toContain('api.scores');
   expect(turn().disabled).toBe(true);
-  release?.({ err: 'refused' });
-  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.'));
+  release?.({ err: code });
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(message)); // F-PAG-3; #109 P1.1 pins the full failed sentence.
 });
 
 test('s498_per_entry_role_turn_refreshes_scores', async () => {
