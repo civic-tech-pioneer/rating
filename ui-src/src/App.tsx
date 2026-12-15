@@ -485,6 +485,8 @@ export default function App() {
     if (code === 'refused') return 'Role turn refused. Check creator access, the role, entry and dimension, and approval on the attitudes page.';
     if (code === 'unavailable') return 'Role turn unavailable. The agent service is unavailable; try again later.';
     if (code === 'failed') return 'Role turn failed. It could not finish; try again.';
+    if (code === 'claim-held') return 'Role turn claim held. Another turn is rating this entry; try again after it finishes.';
+    if (code === 'session-limit') return 'Role turn session limit reached. Try again after another agent session finishes.';
     return `Role turn failed: ${readable(code)}`;
   };
   const turnRole = async (item: Work) => run(async () => {
