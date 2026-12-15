@@ -1,0 +1,6 @@
+{
+  "fakes": {"mods:rating/api": {"role-turn": {"err": "session-limit"}}},
+  "steps": [
+    {"call": "api.try-role-turn", "args": {"scale": "s"}, "returns": {"err": "session-limit"}}
+  ]
+}

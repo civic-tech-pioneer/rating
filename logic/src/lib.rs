@@ -151,7 +151,7 @@ fn local_only(space: &str) -> Result<(), String> {
 
 /// Local checks use the same closed C1 failure type. A bad request or missing grant refuses a
 /// turn; an operational failure before C1 starts is failed (TECHNICAL 6, Role turn).
-fn local_role_failure(code: &str) -> attitudes::RoleFailure {
+fn local_role_failure(code: &str) -> attitudes::RoleFailureDetailed {
     match code {
         "not_in_shared_space"
         | "creator_only"
@@ -166,8 +166,8 @@ fn local_role_failure(code: &str) -> attitudes::RoleFailure {
         | "dimension_missing"
         | "role_not_configured"
         | "invalid_role"
-        | "role_item_missing" => attitudes::RoleFailure::Refused,
-        _ => attitudes::RoleFailure::Failed,
+        | "role_item_missing" => attitudes::RoleFailureDetailed::Refused,
+        _ => attitudes::RoleFailureDetailed::Failed,
     }
 }
 
@@ -1926,15 +1926,15 @@ impl api::Guest for Mod {
         name: String,
         subject: String,
         dimension: String,
-    ) -> Result<String, attitudes::RoleFailure> {
+    ) -> Result<String, attitudes::RoleFailureDetailed> {
         let space = scale_space(&scale)
             .await
             .map_err(|code| local_role_failure(&code))?;
-        local_only(&space).map_err(|_| attitudes::RoleFailure::Refused)?;
+        local_only(&space).map_err(|_| attitudes::RoleFailureDetailed::Refused)?;
         let (space, internal, item) = ensure_role_item(scale.clone(), name, subject, dimension)
             .await
             .map_err(|code| local_role_failure(&code))?;
-        let id = attitudes::role_turn(&space, &internal, &item, 3_600_000).await?;
+        let id = attitudes::role_turn_detailed(&space, &internal, &item, 3_600_000).await?;
         changed(&scale).await;
         Ok(id)
     }
@@ -2172,7 +2172,7 @@ mod tests {
         );
         assert!(matches!(
             local_role_failure("caller_unavailable"),
-            attitudes::RoleFailure::Failed
+            attitudes::RoleFailureDetailed::Failed
         ));
     }
 
@@ -2180,15 +2180,15 @@ mod tests {
     fn s498_f_agt_1_local_role_refusal_and_failure_keep_distinct_types() {
         assert!(matches!(
             local_role_failure("creator_only"),
-            attitudes::RoleFailure::Refused
+            attitudes::RoleFailureDetailed::Refused
         ));
         assert!(matches!(
             local_role_failure("not_in_shared_space"),
-            attitudes::RoleFailure::Refused
+            attitudes::RoleFailureDetailed::Refused
         ));
         assert!(matches!(
             local_role_failure("state_unavailable"),
-            attitudes::RoleFailure::Failed
+            attitudes::RoleFailureDetailed::Failed
         ));
     }
 
