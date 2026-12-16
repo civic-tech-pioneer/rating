@@ -433,6 +433,16 @@
       }
     },
     {
+      "call": "api.remove",
+      "args": {
+        "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
+        "subjects": ["entry"]
+      },
+      "returns": {
+        "err": "creator_only"
+      }
+    },
+    {
       "call": "api.override",
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
