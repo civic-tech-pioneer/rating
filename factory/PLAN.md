@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S573: rating upkeep: pin role-turn's five failure cases, remove's creator guard (#116, #126)
+Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
+1. Guard first (#116): a test fakes attitudes' `role-turn-detailed` for each of its five failure cases and fails if rating reports any of them as another (claim-held as failed, say). If the Harness cannot reach the turn with a local scale, record the limit in `design/TECHNICAL.md` 6 "Role turn" instead and say so on #116.
+2. #126: pin `ensure_creator` before the loop in `api.remove` (a test fails when it moves after it), and P1.2 to P1.4.
+- Touches: rating `tests/`, `design/TECHNICAL.md`, `logic/src/lib.rs` only if a pin finds a bug. Interfaces: none changed.
+- Protects: guard (#116), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
+
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready
@@ -17,6 +25,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-16 (Deputy Scissors) S573 sketched as rating upkeep without a spec-check. Undo: cheap.
 - 2026-12-16 (Deputy Scissors) S562 sketched as rating upkeep without a spec-check (tests only). Undo: cheap.
 - 2026-12-15 (Deputy Paper) S537 r1: P1.1 accepted as a limit (C2 role-turn failure cases are pinned by the live tests/role_flow.py, not by Harness fakes; user-sim REJECTED on that alone, graded polish); merged. Undo: #116.
 - 2026-12-13 (Deputy Scissors) S498 r2: R2.1 accepted (a share sent but whose state save fails is re-sent; needs a host state failure in a narrow window, a repeated self statement supersedes itself); line via #102. Undo: #102.
