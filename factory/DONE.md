@@ -43,3 +43,12 @@ Upkeep lane. Sketched 2026-12-15 by Deputy Scissors, without a spec-check (upkee
 - Protects: core (#116, #118), else polish.
 - PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part.
 - Done 2026-12-15 (PR #122, rebase 94dd4bf5; builder Codex, reviewer Claude, 2 rounds: r1 1/4, r2 0/0; adversary not run (no boundaries), user-sim ACCEPTED). Fixes #117; Refs #116 (limit recorded), #118 (override limit recorded, TECHNICAL.md 606-608). Deputy decision: the narrowing in 6d67185 (add and remove only, plus AC2 for the override limit) accepted. Polish P1.1-P1.3 were commit and brief hygiene only, nothing filed.
+
+### S562: rating upkeep (#118, #116)
+Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude. Small by nature (tests only): upkeep is exempt from the size rule.
+1. #118: `tests/shared.json` add (step 10), remove (12) and override (13) each fail on their own result when the creator guard is removed, as S537-3 did for archive, set-dim and create.
+2. #116: a Harness fake of `mods:attitudes/api.role-turn-detailed` pins each of rating's five C2 role-turn failure cases, if the Harness can reach the turn with a local scale; otherwise record the limit in `design/TECHNICAL.md` 6 "Role turn" and say so on #116.
+- Touches: rating `tests/` (Harness fixtures), `design/TECHNICAL.md` only if #116 is recorded. Interfaces: none changed.
+- Protects: core (test strength).
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
+- Done 2026-12-16 (PR #125, rebase ce63d4b9; builder Codex, reviewer Claude, 1 round: r1 0/4; user-sim ACCEPTED; adversary not run, boundaries empty). Fixes #118; Refs #116 (Harness limit recorded in design/TECHNICAL.md, C2 records and role wiring). rating's shared-space tests now fail on their own step when a creator guard is removed. Polish #126. ~1.5 h in flight.
