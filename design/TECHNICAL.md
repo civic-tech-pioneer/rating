@@ -395,6 +395,12 @@ whose `role-turn-detailed` fake returned `claim-held`; `role-turn` returned
 session-limit results through C1, including a held claim and a live session
 cap. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
 entry before testing the C1 failure mapping.
+S573 repeated the local-scale trial with a frame whose creator is `page`, a
+configured rater, an entry argument and a fake
+`role-turn-detailed` returning `claim-held`; C2 still returned `refused`
+before calling that fake. The Harness fixture was discarded. This keeps #116
+covered by `tests/role_flow.py`'s live five-case checks, not by a static
+contract fake.
 
 Known limit: `inspect` reads C1 `current`, which returns only the latest
 stated attitude per author/voice/subject/kind, and `drafts`, which returns
@@ -608,8 +614,11 @@ of three keys); `tests/shared.json` covers the calls and refusals that one
 answer per function can show. A watane preview has no identity, so no
 shared space opens there; a run on three real installs is the user-sim's.
 For creator refusal checks, `add` names a subject the fake can resolve and
-`remove` uses an empty list; without each creator guard, neither stops at a
-missing entry. `override` uses an invalid milli value, so removing its guard
+`remove` checks both an empty list and a nonempty list. Without its guard,
+`add` reaches `wrong_kind` because the static `get` fake returns the scale
+instead of the added subject; empty-list `remove` succeeds. Moving `remove`'s
+guard after its loop makes the nonempty case reach `entry_missing` first.
+`override` uses an invalid milli value, so removing its guard
 returns `invalid_override` before the unreachable entry lookup. This pins the
 creator check but does not exercise a valid override: that path needs `get` to
 resolve both a scale and a distinct entry, which one static fake cannot provide (#118).
