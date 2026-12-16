@@ -603,9 +603,12 @@ records shaped as attitudes' C10 contract tests return them (fixture homes
 of three keys); `tests/shared.json` covers the calls and refusals that one
 answer per function can show. A watane preview has no identity, so no
 shared space opens there; a run on three real installs is the user-sim's.
-For creator refusal checks, `add` and `remove` use an empty list, so both
-reach their own success path without the creator guard. `override` still needs `get` to resolve a
-scale and a distinct entry, which one static fake cannot provide (#118).
+For creator refusal checks, `add` names a subject the fake can resolve and
+`remove` uses an empty list; without each creator guard, neither stops at a
+missing entry. `override` uses an invalid milli value, so removing its guard
+returns `invalid_override` before the unreachable entry lookup. This pins the
+creator check but does not exercise a valid override: that path needs `get` to
+resolve both a scale and a distinct entry, which one static fake cannot provide (#118).
 
 Not protected: the person's yes covers a digest, not the values (attitudes
 S2); a static host can withhold a newer batch (attitudes S1); a refused
