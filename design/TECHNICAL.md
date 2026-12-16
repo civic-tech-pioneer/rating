@@ -386,7 +386,11 @@ mod callers: a cut page HTTP call does not cancel its turn.
 Contract-test limit (#116): the Harness gives one static answer per imported
 function in a test file. `role-turn` needs `api.get` to resolve the scale,
 entry, dimension and role item as different subjects before it reaches
-`role-turn-detailed`; a single `get` fake cannot do that. The live
+`role-turn-detailed`; a single `get` fake cannot do that. An isolated S562
+trial gave a local scale, a current frame, and an included entry to a fixture
+whose `role-turn-detailed` fake returned `claim-held`; `role-turn` returned
+`refused` before that fake, both with and without the inclusion. A scale-shaped
+`get` answer cannot also resolve the entry as an entry. The live
 `tests/role_flow.py` pins C2's refused, unavailable, failed, claim-held and
 session-limit results through C1, including a held claim and a live session
 cap. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
