@@ -404,7 +404,7 @@
       "call": "api.add",
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
-        "subjects": []
+        "subjects": ["entry"]
       },
       "returns": {
         "err": "creator_only"
@@ -437,7 +437,7 @@
       "args": {
         "scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1",
         "subject": "entry",
-        "milli": 5000
+        "milli": 0
       },
       "returns": {
         "err": "creator_only"
