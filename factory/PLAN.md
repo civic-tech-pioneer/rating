@@ -6,14 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S573: rating upkeep: pin role-turn's five failure cases, remove's creator guard (#116, #126)
-Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
-1. Guard first (#116): a test fakes attitudes' `role-turn-detailed` for each of its five failure cases and fails if rating reports any of them as another (claim-held as failed, say). If the Harness cannot reach the turn with a local scale, record the limit in `design/TECHNICAL.md` 6 "Role turn" instead and say so on #116.
-2. #126: pin `ensure_creator` before the loop in `api.remove` (a test fails when it moves after it), and P1.2 to P1.4.
-- Touches: rating `tests/`, `design/TECHNICAL.md`, `logic/src/lib.rs` only if a pin finds a bug. Interfaces: none changed.
-- Protects: guard (#116), else polish.
-- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
-
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready

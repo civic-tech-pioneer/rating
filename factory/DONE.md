@@ -52,3 +52,12 @@ Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkee
 - Protects: core (test strength).
 - PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
 - Done 2026-12-16 (PR #125, rebase ce63d4b9; builder Codex, reviewer Claude, 1 round: r1 0/4; user-sim ACCEPTED; adversary not run, boundaries empty). Fixes #118; Refs #116 (Harness limit recorded in design/TECHNICAL.md, C2 records and role wiring). rating's shared-space tests now fail on their own step when a creator guard is removed. Polish #126. ~1.5 h in flight.
+
+### S573: rating upkeep: pin role-turn's five failure cases, remove's creator guard (#116, #126)
+Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
+1. Guard first (#116): a test fakes attitudes' `role-turn-detailed` for each of its five failure cases and fails if rating reports any of them as another (claim-held as failed, say). If the Harness cannot reach the turn with a local scale, record the limit in `design/TECHNICAL.md` 6 "Role turn" instead and say so on #116.
+2. #126: pin `ensure_creator` before the loop in `api.remove` (a test fails when it moves after it), and P1.2 to P1.4.
+- Touches: rating `tests/`, `design/TECHNICAL.md`, `logic/src/lib.rs` only if a pin finds a bug. Interfaces: none changed.
+- Protects: guard (#116), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
+- Done 2026-12-16 (PR #129, rebase c0a990cf; builder Codex, reviewer Claude; 1 round: r1 0/3, adversary not run (boundaries empty), user-sim ACCEPTED; about 1 h in flight). Digest: `api.remove` keeps its creator guard before the loop, pinned by a test; the five role-turn failure cases stay pinned live by `tests/role_flow.py`, and why no Harness fake can reach them is recorded. Fixes #126; #116 closed by its fallback. Polish #130. Note (P1.3): the sketch's pointer "TECHNICAL 6 Role turn" should have read "C2 records and role wiring".
