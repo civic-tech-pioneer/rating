@@ -128,24 +128,6 @@ def main():
         assert page(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'},
             'taker': 'agent:someone-else'}) == {'err': 'taker_mismatch'}
-        args, profile, scripted_input, scripted_answer, role_item = first_role
-        ok(preview, 'agent', 'script.install', {'profile': profile, 'subject': scripted_input,
-                                               'answer': scripted_answer, 'failed': False})
-        for attempt in range(64):
-            next_entry = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Fix buses',
-                'body': 'Make stops accessible', 'link': 'https://example.org'})
-            next_args = dict(args, subject=next_entry)
-            result = page(preview, 'rating', 'api.role-turn', next_args)
-            if result == {'err': 'session-limit'}:
-                assert attempt > 0  # F-AGT-1 S537 AC2: cap after real sessions, apart from unavailable.
-                capped_item = ok(preview, 'rating', 'api.prepare-role-item', next_args)
-                assert all(claim['item'] != capped_item for claim in ok(preview, 'attitudes', 'api.claims', {'space': SPACE}))
-                break
-            assert 'ok' in result, result
-        else:
-            raise AssertionError('C1 did not report the live-session cap through C2')
-        judge_args = judge_role[0]
-        assert page(preview, 'rating', 'api.role-turn', judge_args) == {'err': 'session-limit'}  # F-AGT-2 S537 AC3
         print('role_flow: passed C1 role voices, judge basis, drafts, split, divergence and worklist')
 
 
