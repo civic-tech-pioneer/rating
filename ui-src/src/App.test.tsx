@@ -14,8 +14,11 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
     calls.push({ name, args });
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
-    if (name === 'api.cells') return { ok: (args as { lens: { population: string } }).lens.population === 'people-first' ? [{ subject: 'item', dimension: 'd', count: 1, mean: 3, spread: 0, split: false, divergence: true, ratings: [], 'decided-by': 'people' }] : [] };
-    if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };
+    const lens = (args as { lens?: { population: string; basis: string }; taker?: string | null }).lens;
+    const decider = lens?.population === 'people-first' && lens.basis === 'both' ? 'people' : 'agents';
+    if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: decider === 'people' ? 3 : 8, spread: 0, split: false, divergence: true, ratings: [], lens, 'decided-by': decider }] };
+    if (name === 'api.scores') return { ok: [{ subject: 'item', score: decider === 'people' ? 3 : 8, 'override-value': null, place: 1, value: decider === 'people' ? 3 : 8, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: null, lens }] };
+    if (name === 'api.worklist') return { ok: (args as { taker: string | null }).taker === 'self' ? [{ subject: 'item', dimension: 'd', need: 'rate', reason: 'Your rating is missing', priority: 1000, lens, 'decided-by': null }] : [] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -29,8 +32,17 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.scores' && call.args.lens.population === 'people-first')).toBe(true)); // F-PF-2: C2 receives it
   expect(calls.some(call => call.name === 'api.cells' && call.args.lens.population === 'people-first')).toBe(true);
   expect(calls.some(call => call.name === 'api.worklist' && call.args.lens.population === 'people-first')).toBe(true);
+  expect(root.textContent).not.toContain('People decided'); // F-RAT-3: the decider stays hidden with scores
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('People decided')); // F-PF-2: a visible cell names its deciding population
+  expect(root.querySelector('.score')?.textContent).toContain('3.00'); // F-PF-2: the people-first score is shown
+  const basis = root.querySelector<HTMLSelectElement>('select[aria-label="Basis"]');
+  if (basis) { basis.value = 'assessment'; basis.dispatchEvent(new Event('change', { bubbles: true })); }
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.cells' && call.args.lens.population === 'people-first' && call.args.lens.basis === 'assessments')).toBe(true)); // F-PF-1: the basis reaches C2
+  await vi.waitFor(() => expect(root.textContent).toContain('Agents decided')); // F-PF-2: the label follows the returned decider
+  if (select) { select.value = 'both'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.cells' && call.args.lens.population === 'both' && call.args.lens.basis === 'assessments')).toBe(true));
+  await vi.waitFor(() => expect(root.textContent).not.toContain('Agents decided')); // F-PF-2: a non-people-first lens does not show the precedence label
 });
 
 test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {

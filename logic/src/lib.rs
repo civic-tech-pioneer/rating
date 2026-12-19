@@ -951,6 +951,52 @@ fn cells_from_records(
     rows
 }
 
+fn cell_work(rows: Vec<api::CellRow>, lens: api::Lens) -> Vec<api::WorkItem> {
+    let mut work = Vec::new();
+    for row in rows {
+        if row.count < 2 {
+            work.push(api::WorkItem {
+                subject: row.subject.clone(),
+                dimension: row.dimension.clone(),
+                need: "rate".into(),
+                reason: "Fewer than two ratings".into(),
+                priority: 1000 / (1 + row.count),
+                lens,
+                decided_by: row.decided_by,
+            });
+        }
+        if row.split {
+            work.push(api::WorkItem {
+                subject: row.subject.clone(),
+                dimension: row.dimension.clone(),
+                need: "split".into(),
+                reason: format!("Spread {:.2}", row.spread),
+                priority: 700,
+                lens,
+                decided_by: row.decided_by,
+            });
+        }
+        if row.divergence {
+            work.push(api::WorkItem {
+                subject: row.subject,
+                dimension: row.dimension,
+                need: "divergence".into(),
+                reason: "People and agents differ by at least 2".into(),
+                priority: 600,
+                lens,
+                decided_by: row.decided_by,
+            });
+        }
+    }
+    work.sort_by(|a, b| {
+        b.priority
+            .cmp(&a.priority)
+            .then(a.subject.cmp(&b.subject))
+            .then(a.dimension.cmp(&b.dimension))
+    });
+    work
+}
+
 fn compare_score_rows(
     a: &api::ScoreRow,
     b: &api::ScoreRow,
@@ -1895,51 +1941,7 @@ impl api::Guest for Mod {
             return Ok(rows);
         }
         let rows = Self::cells(scale, lens).await?;
-        let mut work = Vec::new();
-        for row in rows {
-            if row.count < 2 {
-                work.push(api::WorkItem {
-                    subject: row.subject.clone(),
-                    dimension: row.dimension.clone(),
-                    need: "rate".into(),
-                    reason: "Fewer than two ratings".into(),
-                    priority: 1000 / (1 + row.count),
-                    lens,
-                    decided_by: row.decided_by,
-                });
-            }
-            {
-                if row.split {
-                    work.push(api::WorkItem {
-                        subject: row.subject.clone(),
-                        dimension: row.dimension.clone(),
-                        need: "split".into(),
-                        reason: format!("Spread {:.2}", row.spread),
-                        priority: 700,
-                        lens,
-                        decided_by: row.decided_by,
-                    });
-                }
-                if row.divergence {
-                    work.push(api::WorkItem {
-                        subject: row.subject,
-                        dimension: row.dimension,
-                        need: "divergence".into(),
-                        reason: "People and agents differ by at least 2".into(),
-                        priority: 600,
-                        lens,
-                        decided_by: row.decided_by,
-                    });
-                }
-            }
-        }
-        work.sort_by(|a, b| {
-            b.priority
-                .cmp(&a.priority)
-                .then(a.subject.cmp(&b.subject))
-                .then(a.dimension.cmp(&b.dimension))
-        });
-        Ok(work)
+        Ok(cell_work(rows, lens))
     }
     async fn inspect(
         scale: String,
@@ -3103,6 +3105,10 @@ mod tests {
             ]
         ); // F-PF-2: each cell names its decider
         assert_eq!(rows[0].ratings.len(), 3); // F-PF-2: both agents remain readable behind the number
+        assert!(
+            rows.iter()
+                .all(|row| row.lens.population == lens.population && row.lens.basis == lens.basis)
+        ); // F-PF-2: cells echo the requested lens
         assert!(rows[0].divergence); // F-PF-3: disagreement survives precedence
         let view = api::ScaleView {
             id: "scale".into(),
@@ -3128,6 +3134,8 @@ mod tests {
             lens,
         );
         assert_eq!(scores[0].score, Some(5.0)); // F-PF-1: the score averages the three independently chosen cells
+        assert_eq!(scores[0].lens.population, lens.population); // F-PF-2: scores echo the selected population
+        assert_eq!(scores[0].lens.basis, lens.basis); // F-PF-2: scores echo the selected basis
         assert_eq!(
             scores[0]
                 .parts
@@ -3140,27 +3148,41 @@ mod tests {
                 Some(api::Population::Agents)
             ]
         ); // F-PF-2: parts expose the same choices
-        for (population, mean) in [
-            (api::Population::People, Some(3.0)),
-            (api::Population::Agents, Some(8.0)),
-            (api::Population::Both, Some(19.0 / 3.0)),
+        let work = cell_work(rows, lens);
+        assert!(
+            work.iter().all(
+                |item| item.lens.population == lens.population && item.lens.basis == lens.basis
+            )
+        ); // F-PF-2: work items echo the requested lens
+        assert!(work.iter().any(|item| item.dimension == "a"
+            && item.need == "divergence"
+            && item.decided_by == Some(api::Population::People))); // F-PF-3: divergence remains a person-decided work item
+        assert!(work.iter().any(|item| item.dimension == "b"
+            && item.need == "rate"
+            && item.decided_by == Some(api::Population::Agents))); // F-PF-2: agent-decided work item keeps its decider
+        for (population, mean, decider) in [
+            (api::Population::People, Some(3.0), api::Population::People),
+            (api::Population::Agents, Some(8.0), api::Population::Agents),
+            (
+                api::Population::Both,
+                Some(19.0 / 3.0),
+                api::Population::Both,
+            ),
         ] {
             let previous = api::Lens {
                 population,
                 basis: api::BasisFilter::Both,
             };
-            assert_eq!(
-                cells_from_records(
-                    &entries,
-                    &dimensions,
-                    &json!({"muted":[],"roles":[]}),
-                    "scale",
-                    &records,
-                    previous
-                )[0]
-                .mean,
-                mean
-            ); // F-PF-4: existing lenses retain their arithmetic
+            let previous_row = cells_from_records(
+                &entries,
+                &dimensions,
+                &json!({"muted":[],"roles":[]}),
+                "scale",
+                &records,
+                previous,
+            );
+            assert_eq!(previous_row[0].mean, mean); // F-PF-4: existing lenses retain their arithmetic
+            assert_eq!(previous_row[0].decided_by, Some(decider)); // F-PF-2: existing lenses name their actual decider
         }
         let filtered = api::Lens {
             population: api::Population::PeopleFirst,
@@ -3178,6 +3200,114 @@ mod tests {
             .iter()
             .all(|row| row.mean.is_none() && row.decided_by.is_none())
         ); // F-PF-1: basis is applied before precedence
+    }
+
+    #[test]
+    fn s600_2_ac3_people_first_split_and_quadrant_follow_the_deciding_population() {
+        let entry = api::Entry {
+            id: "entry".into(),
+            subject: "item".into(),
+            title: "Item".into(),
+            body: String::new(),
+            link: None,
+            origin: "page".into(),
+        };
+        let dimensions = ["importance", "urgency", "confidence"].map(|name| api::Dimension {
+            id: name.into(),
+            name: name.into(),
+            description: String::new(),
+            low: "low".into(),
+            high: "high".into(),
+            direction: api::Direction::Value,
+            weight: 1000,
+            dropped: false,
+        });
+        let frame = api::Frame {
+            title: "Scale".into(),
+            purpose: String::new(),
+            open_entries: true,
+            preset: None,
+            archived: false,
+            muted: Vec::new(),
+        };
+        let view = api::ScaleView {
+            id: "scale".into(),
+            space: "s".into(),
+            creator: "page".into(),
+            frame,
+            dimensions: dimensions.to_vec(),
+            entries: vec![entry],
+            roles: Vec::new(),
+        };
+        let mut second_person = attitude("self", "opinion", "stated", b"7000");
+        second_person.author = "other".into();
+        let records = CellRecords::from([
+            (
+                ("entry".into(), "importance".into()),
+                vec![
+                    attitude("self", "opinion", "stated", b"3000"),
+                    attitude("agent:one", "opinion", "stated", b"9000"),
+                ],
+            ),
+            (
+                ("entry".into(), "urgency".into()),
+                vec![
+                    attitude("self", "opinion", "stated", b"7000"),
+                    attitude("agent:one", "opinion", "stated", b"1000"),
+                ],
+            ),
+            (
+                ("entry".into(), "confidence".into()),
+                vec![
+                    attitude("self", "opinion", "stated", b"3000"),
+                    second_person,
+                    attitude("agent:one", "opinion", "stated", b"5000"),
+                ],
+            ),
+        ]);
+        let frame = json!({"muted":[],"roles":[]});
+        let lens = api::Lens {
+            population: api::Population::PeopleFirst,
+            basis: api::BasisFilter::Both,
+        };
+        let cells = cells_from_records(
+            &view.entries,
+            &view.dimensions,
+            &frame,
+            &view.id,
+            &records,
+            lens,
+        );
+        assert_eq!(
+            cells.iter().map(|row| row.split).collect::<Vec<_>>(),
+            [false, false, true]
+        ); // F-PF-1: only selected people can split a person-decided cell
+        assert!(
+            cells
+                .iter()
+                .all(|row| row.decided_by == Some(api::Population::People))
+        ); // F-PF-2: people decide each populated cell
+        let scores = score_rows(
+            &view,
+            &frame,
+            &records,
+            &std::collections::BTreeMap::new(),
+            lens,
+        );
+        assert_eq!(scores[0].quadrant.as_deref(), Some("delegate")); // F-PF-1: quadrant uses the selected people's importance and urgency
+        assert_eq!(scores[0].splits, ["confidence"]); // F-PF-1: only the selected spread reaches the score row
+        let both = api::Lens {
+            population: api::Population::Both,
+            basis: api::BasisFilter::Both,
+        };
+        let combined = score_rows(
+            &view,
+            &frame,
+            &records,
+            &std::collections::BTreeMap::new(),
+            both,
+        );
+        assert_eq!(combined[0].quadrant.as_deref(), Some("schedule")); // F-PF-4: both still uses both populations
     }
 
     #[test]
@@ -3586,6 +3716,7 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert_eq!(scores[0], scores[1]); // F-PF-4: same shared batches yield the same numbers on every home
+        assert_eq!(scores[0][0], Some(2.0f64.to_bits())); // F-PF-4: identical people-first numbers are pinned to the hand-calculated score
     }
 
     #[test]

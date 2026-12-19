@@ -16,9 +16,11 @@ type Scale = { id: string; space: string; creator: string; frame: Frame; dimensi
 type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number };
 type History = { id: string; author: string; voice: string; basis: string; state: string; value: number | null; source: string; seq: number | null };
 type Member = { key: string; convener: boolean; 'this-home': boolean; state: 'shared' | 'silent' | 'missing' | 'excluded'; seq: number | null; seen: number | null; reason: string | null };
-type Cell = { subject: string; dimension: string; count: number; mean: number | null; spread: number; split: boolean; divergence: boolean; ratings: History[]; 'decided-by'?: 'people' | 'agents' | 'both' | null };
-type Score = { subject: string; score: number | null; 'override-value': number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: { dimension: string; count: number; mean: number | null; spread: number; part: number | null }[]; missing: string[]; splits: string[]; divergences: string[]; quadrant: string | null };
-type Work = { subject: string; dimension: string; need: string; reason: string; priority: number };
+type LensResult = { population: 'people' | 'agents' | 'both' | 'people-first'; basis: 'opinions' | 'assessments' | 'both' };
+type Decider = 'people' | 'agents' | 'both' | null;
+type Cell = { subject: string; dimension: string; count: number; mean: number | null; spread: number; split: boolean; divergence: boolean; ratings: History[]; lens: LensResult; 'decided-by': Decider };
+type Score = { subject: string; score: number | null; 'override-value': number | null; place: number | null; value: number | null; factor: number | null; cost: number | null; parts: { dimension: string; count: number; mean: number | null; spread: number; part: number | null; 'decided-by': Decider }[]; missing: string[]; splits: string[]; divergences: string[]; quadrant: string | null; lens: LensResult };
+type Work = { subject: string; dimension: string; need: string; reason: string; priority: number; lens: LensResult; 'decided-by': Decider };
 const call = async <T,>(name: string, args: unknown): Promise<T> => {
   const result = await window.watane.call(`api.${name}`, args);
   if ('err' in result) throw new Error(result.err);
@@ -565,6 +567,7 @@ export default function App() {
       <h2>{current().frame.title}</h2><p>{current().frame.purpose}</p>
       <Show when={sharedNow() && !active()}><section class="panel"><ShareBox /></section></Show>
       <Show when={!showScores()}><p class="progress-count" aria-live="polite"><strong>{progressLine()}</strong>. Other ratings stay hidden until you rate every entry or show scores.</p></Show>
+      {/* A1 replaces this local extension with the shared kit switch once that switch offers people-first. */}
       <fieldset class="kit-lens"><legend>Lens</legend>
         <label>Voices <select aria-label="Voices" value={lens().voices} onChange={event => { setLens({ ...lens(), voices: event.currentTarget.value as PageLens['voices'] }); void run(() => refresh(undefined, false)); }}><option value="both">People and agents</option><option value="people">People</option><option value="agents">Agents</option><option value="people-first">People first</option></select></label>
         <label>Basis <select aria-label="Basis" value={lens().basis} onChange={event => { setLens({ ...lens(), basis: event.currentTarget.value as PageLens['basis'] }); void run(() => refresh(undefined, false)); }}><option value="both">Opinions and assessments</option><option value="opinion">Opinions</option><option value="assessment">Assessments</option></select></label>

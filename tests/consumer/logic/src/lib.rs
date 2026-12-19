@@ -18,29 +18,61 @@ impl api::Guest for Mod {
     }
 
     async fn read_people_first(scale: String) -> Result<u32, String> {
-        let rows = rating::cells(scale, rating::Lens {
-            population: rating::Population::PeopleFirst,
-            basis: rating::BasisFilter::Both,
-        }).await?;
-        Ok(rows.into_iter().filter(|row| row.lens.population == rating::Population::PeopleFirst
-            && row.decided_by == Some(rating::Population::People)
-            && row.ratings.iter().any(|rating| rating.voice.starts_with("agent:"))).count() as u32)
+        let population = rating::Population::PeopleFirst;
+        let rows = rating::cells(
+            scale,
+            rating::Lens {
+                population,
+                basis: rating::BasisFilter::Both,
+            },
+        )
+        .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|row| {
+                row.lens.population == population
+                    && row.decided_by == Some(rating::Population::People)
+                    && row
+                        .ratings
+                        .iter()
+                        .any(|rating| rating.voice.starts_with("agent:"))
+            })
+            .count() as u32)
     }
 
     async fn try_state() -> Result<String, String> {
         rating::rate(
-            "unreadable".into(), "item".into(), "dimension".into(), rating::RatingValue::Milli(7000),
-            "opinion".into(), false, Some("consumer".into()),
-        ).await
+            "unreadable".into(),
+            "item".into(),
+            "dimension".into(),
+            rating::RatingValue::Milli(7000),
+            "opinion".into(),
+            false,
+            Some("consumer".into()),
+        )
+        .await
     }
 
-    async fn try_draft(scale: String, subject: String, dimension: String) -> Result<String, String> {
-        rating::rate(scale, subject, dimension, rating::RatingValue::Milli(7000),
-            "opinion".into(), true, Some("rating page".into())).await
+    async fn try_draft(
+        scale: String,
+        subject: String,
+        dimension: String,
+    ) -> Result<String, String> {
+        rating::rate(
+            scale,
+            subject,
+            dimension,
+            rating::RatingValue::Milli(7000),
+            "opinion".into(),
+            true,
+            Some("rating page".into()),
+        )
+        .await
     }
 
     async fn try_prepare(scale: String) -> Result<String, String> {
-        rating::prepare_role_item(scale, "rater-one".into(), "item".into(), "dimension".into()).await
+        rating::prepare_role_item(scale, "rater-one".into(), "item".into(), "dimension".into())
+            .await
     }
 
     async fn try_role_turn(scale: String) -> Result<String, api::RoleFailureDetailed> {
@@ -49,7 +81,8 @@ impl api::Guest for Mod {
 
     async fn received() -> u32 {
         state::get("score-events")
-            .ok().flatten()
+            .ok()
+            .flatten()
             .as_deref()
             .and_then(|bytes| serde_json::from_slice(bytes).ok())
             .unwrap_or(0)

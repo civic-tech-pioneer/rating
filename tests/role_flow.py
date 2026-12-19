@@ -125,6 +125,17 @@ def main():
         work = ok(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'}, 'taker': None})
         assert {row['need'] for row in work} >= {'split', 'divergence'}, work  # F-WRK-1: worklist names both needs
+        people_first = {'population': 'people-first', 'basis': 'both'}
+        pf_cells = ok(preview, 'rating', 'api.cells', {'scale': scale, 'lens': people_first})
+        pf_urgency = next(row for row in pf_cells if row['dimension'] == urgency)
+        assert pf_urgency['lens'] == people_first and pf_urgency['decided-by'] == 'people', pf_urgency  # F-PF-2: C2 names its lens and cell decider
+        assert pf_urgency['mean'] == 3.0 and pf_urgency['divergence'], pf_urgency  # F-PF-1 F-PF-3: the person wins without hiding divergence
+        assert len(pf_urgency['ratings']) == 3, pf_urgency  # F-PF-2: both agents stay readable behind the number
+        pf_scores = ok(preview, 'rating', 'api.scores', {'scale': scale, 'lens': people_first})
+        assert pf_scores[0]['lens'] == people_first, pf_scores  # F-PF-2: scores echo the selected lens
+        assert next(part for part in pf_scores[0]['parts'] if part['dimension'] == urgency)['decided-by'] == 'people', pf_scores
+        pf_work = ok(preview, 'rating', 'api.worklist', {'scale': scale, 'lens': people_first, 'taker': None})
+        assert any(row['need'] == 'divergence' and row['lens'] == people_first and row['decided-by'] == 'people' for row in pf_work), pf_work  # F-PF-3: the worklist retains a people/agent question
         assert page(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'},
             'taker': 'agent:someone-else'}) == {'err': 'taker_mismatch'}
