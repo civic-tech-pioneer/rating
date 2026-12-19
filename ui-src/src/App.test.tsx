@@ -14,7 +14,7 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
     calls.push({ name, args });
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
-    if (name === 'api.cells') return { ok: args.lens.population === 'people-first' ? [{ subject: 'item', dimension: 'd', count: 1, mean: 3, spread: 0, split: false, divergence: true, ratings: [], 'decided-by': 'people' }] : [] };
+    if (name === 'api.cells') return { ok: (args as { lens: { population: string } }).lens.population === 'people-first' ? [{ subject: 'item', dimension: 'd', count: 1, mean: 3, spread: 0, split: false, divergence: true, ratings: [], 'decided-by': 'people' }] : [] };
     if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     return { err: 'unexpected call' };
   } };
