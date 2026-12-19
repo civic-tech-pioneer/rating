@@ -4,25 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S600: people first in rating: a person's rating replaces the agents' on that cell (Initiative part: dogfood-triage / R1)
-Main line (dogfood-triage is the main line until the first real triage session, target Wed 2026-12-23; the human, ledger Intent). Sketched 2026-12-19 ~18:30 UTC by Deputy Scissors. Builder Codex, reviewer Claude. No spec-check of its own: the decompose round 1 consults (ranking, rating, triage, attitudes) read the owning sections; the first task writes the new requirement ids. Must merge before triage T3 builds (a new lens enum case). The adversary runs if the diff touches design/TECHNICAL.md section 8's files.
-Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/dogfood-triage.md. Story, verbatim:
-| 4 | DT3: Merlijn drags two items and pins a top item; the order is the agents' order with the fewest moves keeping his relations, the pin stays first while agents work, his score replaces the agents' on that cell, strong agent disagreement shows as a worklist question; people-first is the board's default lens | triage's page, Attitudes to confirm | K1 (ranking), R1 (rating), A1 (attitudes lens name and switch), T3 (triage) | agreed; K1a, R1, A1 ready now (beside DT1: no shared part); T3 after K1a, R1, T1 |
-Part, verbatim:
-| DT3 | rating | R1: a people-first lens beside people, agents and both, for every caller: on each entry and dimension where a person has a current rating, only people's ratings count; else the agents'. Divergence and its worklist item stay | V3 "Disagreement is a result"; "which of them count is the reader's lens, never a mode"; V6 "One interface, three callers" | none | no | ready; must merge before T3 builds (new enum case) | |
-Contract, verbatim (the ledger is its one home):
-| C-pf-rate | rating | triage, any mod or toolset agent | Wherever rating reads through a lens (scores, cells, splits, divergences, quadrants, the worklist, the ratings behind a number) it offers a people-first lens beside people, agents and both. On each entry and dimension where a person has a current rating within the lens's basis, only people's ratings count there; where none has, the agents' ratings count. Every result says which lens it used and, per cell, whether people or agents decided it. The agents' ratings stay readable behind the number. A divergence of 2 or more stays a divergence and a worklist item. A person's decline on a cell is not a rating, so the agents' ratings still count there. The same attitudes give the same numbers on every home. | rating: core suite (one person and two agents, agents only, mixed cells, divergence row), shared suite, consumer fixture | agreed 2026-12-18 (round 1, rating and triage) |
-| C-pf-lens | attitudes | ranking, rating, triage | A reader can choose a "people first" lens; each aggregate reports it as the lens it used; what precedence means is that capability's own aggregate; the shared lens switch offers it, alike on every page that asks; compiled consumers keep linking. | attitudes-agg (the lens named in results), a ui-kit page test for the switch | agreed 2026-12-18 (round 1, attitudes; ranking and rating need it only for their pages) |
-
-Outcomes:
-1. Under a people-first lens, on an entry and dimension where a person has a current rating, the score is the people's; where none has, the agents'; every result says the lens it used and, per cell, whether people or agents decided it (C-pf-rate, new F ids).
-2. The lens is offered wherever rating reads through a lens: scores, cells, splits, divergences, quadrants, the worklist and the ratings behind a number; the agents' ratings stay readable behind the number (C-pf-rate).
-3. A divergence of 2 or more stays a divergence and a worklist item; a person's decline on a cell is not a rating, so the agents' still count there (C-pf-rate).
-4. The core suite (one person and two agents, agents only, mixed cells, divergence row), the shared suite and the consumer fixture pass; existing lenses give the same numbers as before, and the same attitudes give the same numbers on every home.
-
-- Touches: rating `logic/`, `wit/` (C2: an additive lens case), `ui-src/`/`ui/` only if the page offers the lens, tests and the consumer fixture, `design/FUNCTIONAL.md`, `design/TECHNICAL.md`. Interfaces: C2 additive (consumers: triage T3, any mod or toolset agent).
-- Constraints: R1b (stating as the person's under A2's allowance) and the shared lens switch (A1) are not in this slice.
-
 ## Sketched
 
 
