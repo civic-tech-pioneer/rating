@@ -652,6 +652,7 @@ fn accepted(
             api::Population::People => attitudes_agg::Selection::People,
             api::Population::Agents => attitudes_agg::Selection::Agents,
             api::Population::Both => attitudes_agg::Selection::Both,
+            api::Population::PeopleFirst => attitudes_agg::Selection::Both,
         },
         basis: match lens.basis {
             api::BasisFilter::Opinions => attitudes_agg::Basis::Opinion,
@@ -850,15 +851,47 @@ fn cells_from_records(
         let entry_id = &entry.id;
         for dimension in dimensions.iter().filter(|dim| !dim.dropped) {
             let records = cell_records(all_records, entry_id, &dimension.id);
-            let selected: Vec<&attitudes::Attitude> = records
+            let eligible: Vec<&attitudes::Attitude> = records
                 .iter()
                 .filter(|item| accepted(item, lens, frame, scale, &dimension.id))
+                .collect();
+            let people_present = eligible
+                .iter()
+                .any(|item| item.voice == "self" && parse_rating(&item.value).is_some());
+            let selected: Vec<&attitudes::Attitude> = eligible
+                .iter()
+                .copied()
+                .filter(|item| {
+                    lens.population != api::Population::PeopleFirst
+                        || (item.voice == "self") == people_present
+                })
                 .collect();
             let values: Vec<u32> = selected
                 .iter()
                 .filter_map(|item| parse_rating(&item.value))
                 .collect();
             let stat = math::cell(&values);
+            let decided_by = if stat.count == 0 {
+                None
+            } else if lens.population == api::Population::PeopleFirst {
+                Some(if people_present {
+                    api::Population::People
+                } else {
+                    api::Population::Agents
+                })
+            } else {
+                let has_person = selected
+                    .iter()
+                    .any(|item| item.voice == "self" && parse_rating(&item.value).is_some());
+                let has_agent = selected
+                    .iter()
+                    .any(|item| item.voice != "self" && parse_rating(&item.value).is_some());
+                Some(match (has_person, has_agent) {
+                    (true, true) => api::Population::Both,
+                    (true, false) => api::Population::People,
+                    _ => api::Population::Agents,
+                })
+            };
             let people: Vec<u32> = records
                 .iter()
                 .filter(|item| {
@@ -905,7 +938,13 @@ fn cells_from_records(
                 spread: stat.spread,
                 split: stat.split,
                 divergence,
-                ratings: selected.into_iter().map(rating_history).collect(),
+                ratings: if lens.population == api::Population::PeopleFirst {
+                    eligible.into_iter().map(rating_history).collect()
+                } else {
+                    selected.into_iter().map(rating_history).collect()
+                },
+                lens,
+                decided_by,
             });
         }
     }
@@ -1065,7 +1104,21 @@ fn score_rows(
                 .iter()
                 .find(|row| row.subject == entry.subject && row.dimension == dimension.id);
             let ratings = cell
-                .map(|row| row.ratings.iter().filter_map(|r| r.value).collect())
+                .map(|row| {
+                    row.ratings
+                        .iter()
+                        .filter(|r| {
+                            lens.population != api::Population::PeopleFirst
+                                || row.decided_by
+                                    == Some(if r.voice == "self" {
+                                        api::Population::People
+                                    } else {
+                                        api::Population::Agents
+                                    })
+                        })
+                        .filter_map(|r| r.value)
+                        .collect()
+                })
                 .unwrap_or_default();
             let direction = match dimension.direction {
                 api::Direction::Value => math::Direction::Value,
@@ -1138,6 +1191,7 @@ fn score_rows(
                     mean,
                     spread: cell.map_or(0.0, |row| row.spread),
                     part,
+                    decided_by: cell.and_then(|row| row.decided_by),
                 }
             })
             .collect();
@@ -1164,6 +1218,7 @@ fn score_rows(
             splits,
             divergences,
             quadrant,
+            lens,
         });
     }
     let hidden_agent_scores = if lens.population == api::Population::People {
@@ -1826,6 +1881,8 @@ impl api::Guest for Mod {
                         need: "rate".into(),
                         reason: "Your rating is missing".into(),
                         priority: 1000 / (1 + coverage),
+                        lens,
+                        decided_by: None,
                     });
                 }
             }
@@ -1847,6 +1904,8 @@ impl api::Guest for Mod {
                     need: "rate".into(),
                     reason: "Fewer than two ratings".into(),
                     priority: 1000 / (1 + row.count),
+                    lens,
+                    decided_by: row.decided_by,
                 });
             }
             {
@@ -1857,6 +1916,8 @@ impl api::Guest for Mod {
                         need: "split".into(),
                         reason: format!("Spread {:.2}", row.spread),
                         priority: 700,
+                        lens,
+                        decided_by: row.decided_by,
                     });
                 }
                 if row.divergence {
@@ -1866,6 +1927,8 @@ impl api::Guest for Mod {
                         need: "divergence".into(),
                         reason: "People and agents differ by at least 2".into(),
                         priority: 600,
+                        lens,
+                        decided_by: row.decided_by,
                     });
                 }
             }
@@ -2976,6 +3039,110 @@ mod tests {
     }
 
     #[test]
+    fn s600_2_ac1_ac2_people_first_chooses_numeric_person_per_cell() {
+        let entries = [api::Entry {
+            id: "entry".into(),
+            subject: "item".into(),
+            title: "Item".into(),
+            body: "".into(),
+            link: None,
+            origin: "page".into(),
+        }];
+        let dimensions = ["a", "b", "c"].map(|id| api::Dimension {
+            id: id.into(),
+            name: id.into(),
+            description: "".into(),
+            low: "low".into(),
+            high: "high".into(),
+            direction: api::Direction::Value,
+            weight: 1000,
+            dropped: false,
+        });
+        let mut records = CellRecords::new();
+        records.insert(
+            ("entry".into(), "a".into()),
+            vec![
+                attitude("self", "opinion", "stated", b"3000"),
+                attitude("agent:one", "opinion", "stated", b"7000"),
+                attitude("agent:two", "opinion", "stated", b"9000"),
+            ],
+        );
+        records.insert(
+            ("entry".into(), "b".into()),
+            vec![attitude("agent:one", "opinion", "stated", b"7000")],
+        );
+        records.insert(
+            ("entry".into(), "c".into()),
+            vec![
+                attitude("self", "opinion", "stated", b"declined"),
+                attitude("agent:one", "opinion", "stated", b"5000"),
+            ],
+        );
+        let lens = api::Lens {
+            population: api::Population::PeopleFirst,
+            basis: api::BasisFilter::Both,
+        };
+        let rows = cells_from_records(
+            &entries,
+            &dimensions,
+            &json!({"muted":[],"roles":[]}),
+            "scale",
+            &records,
+            lens,
+        );
+        assert_eq!(
+            rows.iter().map(|r| r.mean).collect::<Vec<_>>(),
+            [Some(3.0), Some(7.0), Some(5.0)]
+        ); // F-PF-1: one person wins; agents fill cells without a numeric person
+        assert_eq!(
+            rows.iter().map(|r| r.decided_by).collect::<Vec<_>>(),
+            [
+                Some(api::Population::People),
+                Some(api::Population::Agents),
+                Some(api::Population::Agents)
+            ]
+        ); // F-PF-2: each cell names its decider
+        assert_eq!(rows[0].ratings.len(), 3); // F-PF-2: both agents remain readable behind the number
+        assert!(rows[0].divergence); // F-PF-3: disagreement survives precedence
+        let view = api::ScaleView {
+            id: "scale".into(),
+            space: "s".into(),
+            creator: "page".into(),
+            frame: api::Frame {
+                title: "Scale".into(),
+                purpose: "".into(),
+                open_entries: true,
+                preset: None,
+                archived: false,
+                muted: Vec::new(),
+            },
+            dimensions: dimensions.to_vec(),
+            entries: entries.to_vec(),
+            roles: Vec::new(),
+        };
+        let scores = score_rows(
+            &view,
+            &json!({"muted":[],"roles":[]}),
+            &records,
+            &std::collections::BTreeMap::new(),
+            lens,
+        );
+        assert_eq!(scores[0].score, Some(5.0)); // F-PF-1: the score averages the three independently chosen cells
+        assert_eq!(
+            scores[0]
+                .parts
+                .iter()
+                .map(|p| p.decided_by)
+                .collect::<Vec<_>>(),
+            [
+                Some(api::Population::People),
+                Some(api::Population::Agents),
+                Some(api::Population::Agents)
+            ]
+        ); // F-PF-2: parts expose the same choices
+    }
+
+    #[test]
     fn accepted_honors_state_mute_lens_and_judge_dimension() {
         let lens = api::Lens {
             population: api::Population::Both,
@@ -3048,6 +3215,10 @@ mod tests {
             splits: Vec::new(),
             divergences: Vec::new(),
             quadrant: None,
+            lens: api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            },
         };
         let counts = std::collections::BTreeMap::from([("a".into(), 9), ("b".into(), 1)]);
         let hidden =
@@ -3072,6 +3243,10 @@ mod tests {
             splits: Vec::new(),
             divergences: Vec::new(),
             quadrant: None,
+            lens: api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            },
         }
     }
 
