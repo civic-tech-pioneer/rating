@@ -660,8 +660,7 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `inspect` rows, member rows, `scores-changed`) is computed from attitudes that C1's checked reads
    return to the caller: `current`, `drafts`, `state` and C10's `members` and `spaces`
    (`sharing.spaces()` lists only the spaces the caller may read). A space or scale the caller may
-   not read is never named, indexed, counted or hashed into a print, and its absence is not
-   distinguishable from an empty one. The `changed()` handler reads a print only for a space it
+   not read is never named, indexed, counted or hashed into a print. The `changed()` handler reads a print only for a space it
    obtained through those calls, and keeps a print it cannot read from suppressing the emit, never
    from widening a read. Another member's ratings reach a page or caller only through C10 and only
    once F-RAT-3 lets the person's scores show. Files: `logic/src/c1.rs`, `logic/src/shared.rs`,
