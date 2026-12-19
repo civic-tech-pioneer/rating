@@ -525,6 +525,21 @@
       }
     },
     {
+      "call": "api.cells",
+      "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "lens": {"population": "people-first", "basis": "both"}},
+      "returns": {"err": "wrong_kind"}
+    },
+    {
+      "call": "api.scores",
+      "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "lens": {"population": "people-first", "basis": "both"}},
+      "returns": {"err": "wrong_kind"}
+    },
+    {
+      "call": "api.worklist",
+      "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "lens": {"population": "people-first", "basis": "both"}, "taker": null},
+      "returns": {"err": "wrong_kind"}
+    },
+    {
       "deliver": "changes.changed",
       "args": {},
       "emits": [

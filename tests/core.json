@@ -137,6 +137,21 @@
       }
     },
     {
+      "call": "api.cells",
+      "args": {"scale": "missing", "lens": {"population": "people-first", "basis": "both"}},
+      "returns": {"err": "not_found"}
+    },
+    {
+      "call": "api.scores",
+      "args": {"scale": "missing", "lens": {"population": "people-first", "basis": "both"}},
+      "returns": {"err": "not_found"}
+    },
+    {
+      "call": "api.worklist",
+      "args": {"scale": "missing", "lens": {"population": "people-first", "basis": "both"}, "taker": null},
+      "returns": {"err": "not_found"}
+    },
+    {
       "call": "api.inspect",
       "args": {
         "scale": "missing",
