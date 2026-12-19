@@ -3,7 +3,7 @@ package mods:rating@0.2.0;
 interface api {
   use mods:attitudes/api@0.2.0.{role-failure-detailed};
   enum direction { value, factor, cost }
-  enum population { people, agents, both }
+  enum population { people, agents, both, people-first }
   enum basis-filter { opinions, assessments, both }
   record lens { population: population, basis: basis-filter }
   record frame { title: string, purpose: string, open-entries: bool, preset: option<string>, archived: bool, muted: list<string> }
@@ -14,10 +14,10 @@ interface api {
   record scale-view { id: string, space: string, creator: string, frame: frame, dimensions: list<dimension>, entries: list<entry>, roles: list<role-config> }
   variant rating-value { milli(u32), declined }
   record rating-history { id: string, author: string, voice: string, basis: string, state: string, value: option<u32>, source: string, seq: u64 }
-  record cell-row { subject: string, dimension: string, count: u32, mean: option<f64>, spread: f64, split: bool, divergence: bool, ratings: list<rating-history> }
-  record dimension-part { dimension: string, count: u32, mean: option<f64>, spread: f64, part: option<f64> }
-  record score-row { subject: string, score: option<f64>, override-value: option<u32>, place: option<u32>, value: option<f64>, factor: option<f64>, cost: option<f64>, parts: list<dimension-part>, missing: list<string>, splits: list<string>, divergences: list<string>, quadrant: option<string> }
-  record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32 }
+  record cell-row { subject: string, dimension: string, count: u32, mean: option<f64>, spread: f64, split: bool, divergence: bool, ratings: list<rating-history>, lens: lens, decided-by: option<population> }
+  record dimension-part { dimension: string, count: u32, mean: option<f64>, spread: f64, part: option<f64>, decided-by: option<population> }
+  record score-row { subject: string, score: option<f64>, override-value: option<u32>, place: option<u32>, value: option<f64>, factor: option<f64>, cost: option<f64>, parts: list<dimension-part>, missing: list<string>, splits: list<string>, divergences: list<string>, quadrant: option<string>, lens: lens }
+  record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32, lens: lens, decided-by: option<population> }
   record demo-answer { idea: string, role: string, value: list<u8> }
   record demo-run { scale: string, done: u32, total: u32 }
   record member-row { key: string, convener: bool, this-home: bool, state: string, seq: option<u64>, seen: option<u64>, reason: option<string> }

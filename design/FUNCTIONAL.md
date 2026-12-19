@@ -52,6 +52,10 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-SCO-4** A score is missing, not zero, when its entry lacks a rating on a side the scale needs. The view says which side.
 - **F-SCO-5** The creator can set or clear an override. An overridden entry places by the override, and both numbers show.
 - **F-SCO-6** Scores, splits and divergences read through a lens (attitudes `F-AGG-2`): people, agents or both, and opinions, assessments or both. A dimension where the people-only and agents-only means differ by 2 or more, under the lens's basis, is named as a divergence.
+- **F-PF-1** A people-first lens counts only people's current numeric ratings on each entry and dimension where any person has one within the chosen basis; on cells without one it counts agents' current numeric ratings. A decline leaves no numeric rating. The choice is made separately for every cell.
+- **F-PF-2** Every caller can choose people-first wherever it reads through a lens. Cells, scores, dimension parts and worklist items name the lens; each cell or dimension part names the population that decided its number, or none if empty. A cell still opens to the agents' ratings behind its number.
+- **F-PF-3** People-first keeps people versus agent divergence at a mean difference of at least two and its worklist item, even when only people's ratings decide the score.
+- **F-PF-4** The existing people, agents and both lenses retain their numbers. The same current attitudes produce identical people-first numbers on every home.
 
 ### 2.4 People and agents (serves V5, V6)
 
