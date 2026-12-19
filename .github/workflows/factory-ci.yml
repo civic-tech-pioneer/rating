@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: ccfd653695ef5c1a678265d5f601f473b2b33243 # S533 detailed role turns and S536; C1 and host WIT equal rating's copies
+          ref: ed09c9d21075e304c5f9a3594a461ae36bfea4c8 # S590 C1-SP; C1 and host WIT equal rating's copies
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
@@ -73,7 +73,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: 0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df # attitudes' tests/role_mock.py provider pin at ccfd653
+          ref: 0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df # attitudes' tests/role_mock.py provider pin at ed09c9d2
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's Linux release (a mod's gate needs it)
