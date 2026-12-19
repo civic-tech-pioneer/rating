@@ -12,15 +12,16 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 0, ratings: 0, splits: 0 }] };
-    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [], entries: [], roles: [] } };
-    if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
+    if (name === 'api.cells') return { ok: args.lens.population === 'people-first' ? [{ subject: 'item', dimension: 'd', count: 1, mean: 3, spread: 0, split: false, divergence: true, ratings: [], 'decided-by': 'people' }] : [] };
+    if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  await vi.waitFor(() => expect(root.textContent).toContain('0 entries'));
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('0 entries'))?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const select = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]');
   expect(Array.from(select?.options ?? []).map(option => option.value)).toContain('people-first'); // F-PF-2: the page offers the lens
@@ -28,6 +29,8 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.scores' && call.args.lens.population === 'people-first')).toBe(true)); // F-PF-2: C2 receives it
   expect(calls.some(call => call.name === 'api.cells' && call.args.lens.population === 'people-first')).toBe(true);
   expect(calls.some(call => call.name === 'api.worklist' && call.args.lens.population === 'people-first')).toBe(true);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')?.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('People decided')); // F-PF-2: a visible cell names its deciding population
 });
 
 test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
