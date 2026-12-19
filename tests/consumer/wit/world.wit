@@ -2,6 +2,7 @@ package mods:rating-consumer@0.2.0;
 interface api {
   use mods:attitudes/api@0.2.0.{role-failure-detailed};
   count-scales: async func(space: string) -> result<u32, string>;
+  read-people-first: async func(scale: string) -> result<u32, string>;
   try-retract: async func(scale: string, subject: string, dimension: string) -> result<_, string>;
   try-state: async func() -> result<string, string>;
   try-draft: async func(scale: string, subject: string, dimension: string) -> result<string, string>;

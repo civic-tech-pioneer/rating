@@ -17,6 +17,16 @@ impl api::Guest for Mod {
         Ok(rating::scales(space, false).await?.len() as u32)
     }
 
+    async fn read_people_first(scale: String) -> Result<u32, String> {
+        let rows = rating::cells(scale, rating::Lens {
+            population: rating::Population::PeopleFirst,
+            basis: rating::BasisFilter::Both,
+        }).await?;
+        Ok(rows.into_iter().filter(|row| row.lens.population == rating::Population::PeopleFirst
+            && row.decided_by == Some(rating::Population::People)
+            && row.ratings.iter().any(|rating| rating.voice.starts_with("agent:"))).count() as u32)
+    }
+
     async fn try_state() -> Result<String, String> {
         rating::rate(
             "unreadable".into(), "item".into(), "dimension".into(), rating::RatingValue::Milli(7000),
