@@ -12,7 +12,7 @@ interface api {
 }
 world rating-consumer {
   import watane:host/state@0.2.0;
-  import mods:rating/api@0.2.0;
-  export mods:rating/changes@0.2.0;
+  import mods:rating/api@0.3.0;
+  export mods:rating/changes@0.3.0;
   export api;
 }

@@ -1,4 +1,4 @@
-package mods:rating@0.2.0;
+package mods:rating@0.3.0;
 
 interface api {
   use mods:attitudes/api@0.2.0.{role-failure-detailed};

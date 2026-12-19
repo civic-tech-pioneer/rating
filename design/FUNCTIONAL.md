@@ -44,7 +44,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. A person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice.
 - **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (attitudes `F-AGG-4`).
 
-### 2.3 Scores (serves V3, V7)
+### 2.3 Scores (serves V3, V6, V7)
 
 - **F-SCO-1** Every entry with a score has a place. Ties go to the entry with more ratings, then by id.
 - **F-SCO-2** Once scores show, each entry shows its score, its value, factor and cost parts, and per dimension the number of ratings, mean and spread. Each VALUE dimension also shows its share of the score (TECHNICAL 3, `contribution`), in words or numbers as well as colour; COST and FACTOR dimensions have no share, and an entry without a score shows none.

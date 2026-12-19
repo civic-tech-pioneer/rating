@@ -1,5 +1,14 @@
 # Rating: spec log
 
+## 2026-12-19: F-PF-1 to F-PF-4, people-first rating
+
+The dogfood-triage R1 contract adds a people-first lens. Each cell gives
+numeric current people ratings precedence after the basis filter; agents fill
+cells without one. C2 results name their lens and cell decider, while divergence
+and agent ratings remain readable. C2's changed enum and record shapes are
+published at `mods:rating@0.3.0`; consumers re-pin, with triage doing so in T3.
+Shared pending ratings still count nowhere until shared.
+
 ## 2026-12-19: S593 C2 event timing on an unreadable print
 
 Accepted in review r1: when rating cannot read a space's print, it emits no
