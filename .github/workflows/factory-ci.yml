@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: ed09c9d21075e304c5f9a3594a461ae36bfea4c8 # S590 C1-SP; C1 and host WIT equal rating's copies
+          ref: 9055537b94479da434ad8d49156692abf12f58e6 # S604 shared kit with people-first; C1 and host WIT equal rating's copies
           persist-credentials: false
           path: attitudes
           fetch-depth: 0
