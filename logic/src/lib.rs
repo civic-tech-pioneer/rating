@@ -3140,6 +3140,44 @@ mod tests {
                 Some(api::Population::Agents)
             ]
         ); // F-PF-2: parts expose the same choices
+        for (population, mean) in [
+            (api::Population::People, Some(3.0)),
+            (api::Population::Agents, Some(8.0)),
+            (api::Population::Both, Some(19.0 / 3.0)),
+        ] {
+            let previous = api::Lens {
+                population,
+                basis: api::BasisFilter::Both,
+            };
+            assert_eq!(
+                cells_from_records(
+                    &entries,
+                    &dimensions,
+                    &json!({"muted":[],"roles":[]}),
+                    "scale",
+                    &records,
+                    previous
+                )[0]
+                .mean,
+                mean
+            ); // F-PF-4: existing lenses retain their arithmetic
+        }
+        let filtered = api::Lens {
+            population: api::Population::PeopleFirst,
+            basis: api::BasisFilter::Assessments,
+        };
+        assert!(
+            cells_from_records(
+                &entries,
+                &dimensions,
+                &json!({"muted":[],"roles":[]}),
+                "scale",
+                &records,
+                filtered
+            )
+            .iter()
+            .all(|row| row.mean.is_none() && row.decided_by.is_none())
+        ); // F-PF-1: basis is applied before precedence
     }
 
     #[test]
@@ -3518,6 +3556,36 @@ mod tests {
         ); // F-SHA-3: same cells and splits on every home
         // Ship weekly: value mean(7, 9, 2) = 6, cost mean(2, 4, 3) = 3, score 2.
         assert_eq!(outputs[0].1[0].score, Some(2.0)); // F-SHA-3: the score over all three members
+    }
+
+    #[test]
+    fn s600_2_ac4_people_first_is_identical_on_homes_with_same_batches() {
+        use three_homes::*;
+        let view = view();
+        let frame = json!({"muted":[],"roles":[]});
+        let lens = api::Lens {
+            population: api::Population::PeopleFirst,
+            basis: api::BasisFilter::Both,
+        };
+        let mut backwards = records();
+        backwards.reverse();
+        let scores = [records(), backwards]
+            .into_iter()
+            .map(|batch| {
+                let cells = group_cells(batch, |id| Ok(refs(id))).expect("grouped");
+                score_rows(
+                    &view,
+                    &frame,
+                    &cells,
+                    &std::collections::BTreeMap::new(),
+                    lens,
+                )
+                .into_iter()
+                .map(|row| row.score.map(f64::to_bits))
+                .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(scores[0], scores[1]); // F-PF-4: same shared batches yield the same numbers on every home
     }
 
     #[test]
