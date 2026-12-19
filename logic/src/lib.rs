@@ -57,7 +57,21 @@ fn tracked_scales() -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn track_scale(id: &str) -> Result<(), String> {
+/// A durable index avoids fetching every tracked scale's subject on each C1 event (TECHNICAL 6,
+/// Event volume). A missing or malformed index invalidates the marker so the next event rebuilds it.
+fn tracked_scale_spaces() -> Option<std::collections::BTreeMap<String, String>> {
+    state_get("rating-known-scale-spaces").and_then(|bytes| serde_json::from_slice(&bytes).ok())
+}
+
+fn track_scale(id: &str, space: &str) -> Result<(), String> {
+    let old = tracked_scale_spaces();
+    let mut index = old.clone().unwrap_or_default();
+    index.insert(id.into(), space.into());
+    let bytes = serde_json::to_vec(&index).map_err(|_| "encode_error".to_string())?;
+    state_put("rating-known-scale-spaces", &bytes)?;
+    if old.is_none() {
+        state_put("rating-change-marker", b"")?;
+    }
     let mut ids = tracked_scales();
     if !ids.iter().any(|known| known == id) {
         ids.push(id.into());
@@ -1306,7 +1320,7 @@ impl api::Guest for Mod {
                 stored_frame["demo"] = json!(true);
             }
             model::write(&space, &id, model::FRAME, &stored_frame, Some(changes)).await?;
-            track_scale(&id)?;
+            track_scale(&id, &space)?;
             if frame.preset.as_deref() == Some("eisenhower") {
                 for name in ["importance", "urgency"] {
                     let dim = api::Dimension {
@@ -2005,42 +2019,137 @@ impl api::Guest for Mod {
     }
 }
 impl changes::Guest for Mod {
-    /// C1 changed somewhere: re-emit only for the scales of a space whose print moved (rating#6 P2.8).
+    /// C1 changed somewhere: ask its checked C1-SP read which spaces changed, then compare their
+    /// score-input prints (TECHNICAL 6, Event volume; F-API-1, F-SHA-5).
     async fn changed() -> Result<(), changes::Code> {
+        let marker = state_get("rating-change-marker")
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .filter(|value| !value.is_empty());
+        let changes = attitudes::changed_spaces(marker.as_deref()).await.ok();
+        let readable = changes.as_ref().map(|set| {
+            set.spaces
+                .iter()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>()
+        });
+        let index = tracked_scale_spaces();
         let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
-        for id in tracked_scales() {
-            if let Ok((subject, _)) = model::scale_frame(&id).await {
-                by_space.entry(subject.space).or_default().push(id);
-            }
-        }
-        // A member's new batch concerns every scale of the shared space, also on a home that never
-        // opened one (F-SHA-5).
-        for space in sharing::spaces().await.unwrap_or_default() {
-            if by_space.contains_key(&space) {
-                continue;
-            }
-            if let Ok(frames) = model::current(&space, model::FRAME).await {
-                let scales = shared_scales(&space, &frames);
-                if !scales.is_empty() {
-                    by_space.insert(space, scales);
+        let mut complete = true;
+        if let (Some(set), Some(index)) = (&changes, &index)
+            && !set.reread_all
+        {
+            let selected = readable.as_ref().ok_or(changes::Code::Internal)?;
+            for (space, ids) in scoped_scales(index, selected) {
+                for id in ids {
+                    match model::scale_frame(&id).await {
+                        Ok((subject, _)) if subject.space == space => {
+                            by_space.entry(space.clone()).or_default().push(id);
+                        }
+                        Ok(_) | Err(_) => complete = false,
+                    }
                 }
             }
-        }
-        for (space, scales) in by_space {
-            // A print that cannot be read emits, as every callback did before.
-            if let Some(print) = read_space_print(&space).await {
-                let key = format!("rating-space-print:{space}");
-                if state_get(&key).as_deref() == Some(print.as_bytes()) {
+            // A joined shared space can hold scales this home never opened. Discover frames only
+            // in the changed readable shared spaces, including newly opened scales.
+            for space in selected.iter().filter(|space| shared::is_shared(space)) {
+                match model::current(space, model::FRAME).await {
+                    Ok(frames) => by_space
+                        .entry(space.to_string())
+                        .or_default()
+                        .extend(shared_scales(space, &frames)),
+                    Err(_) => complete = false,
+                }
+            }
+        } else {
+            // The first event, a rejected marker, a damaged index or a failed C1-SP read takes
+            // the old full walk. A successful C1-SP response bounds it to currently readable
+            // spaces, so stale scale ids cannot disclose a withdrawn space.
+            let mut rebuilt = std::collections::BTreeMap::<String, String>::new();
+            for id in tracked_scales() {
+                if let Some(old_space) = index.as_ref().and_then(|index| index.get(&id))
+                    && readable
+                        .as_ref()
+                        .is_some_and(|set| !set.contains(old_space))
+                {
                     continue;
                 }
-                state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
+                match model::scale_frame(&id).await {
+                    Ok((subject, _)) => {
+                        if readable
+                            .as_ref()
+                            .is_none_or(|set| set.contains(&subject.space))
+                        {
+                            rebuilt.insert(id.clone(), subject.space.clone());
+                            by_space.entry(subject.space).or_default().push(id);
+                        }
+                    }
+                    // C1 hides a withdrawn scale as absent. Its checked `reread-all` set has
+                    // already excluded that space, so it cannot hold the marker back forever.
+                    Err(code) if code == "not_found" || code == "not_granted" => {}
+                    Err(_) => complete = false,
+                }
             }
+            // A member's new batch concerns scales on a home that never opened one (F-SHA-5).
+            let shared_spaces = match sharing::spaces().await {
+                Ok(spaces) => spaces,
+                Err(_) => {
+                    complete = false;
+                    Vec::new()
+                }
+            };
+            for space in shared_spaces {
+                if readable.as_ref().is_some_and(|set| !set.contains(&space)) {
+                    continue;
+                }
+                match model::current(&space, model::FRAME).await {
+                    Ok(frames) => by_space
+                        .entry(space.clone())
+                        .or_default()
+                        .extend(shared_scales(&space, &frames)),
+                    Err(_) => complete = false,
+                }
+            }
+            let bytes = serde_json::to_vec(&rebuilt).map_err(|_| changes::Code::Internal)?;
+            state_put("rating-known-scale-spaces", &bytes).map_err(|_| changes::Code::Internal)?;
+        }
+        for (space, scales) in by_space {
+            let Some(print) = read_space_print(&space).await else {
+                // In particular, never emit about a space whose read grant has been withdrawn.
+                complete = false;
+                continue;
+            };
+            let key = format!("rating-space-print:{space}");
+            if state_get(&key).as_deref() == Some(print.as_bytes()) {
+                continue;
+            }
+            state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
+            let mut scales = scales;
+            scales.sort();
+            scales.dedup();
             for id in scales {
                 changed(&id).await;
             }
         }
+        if complete && let Some(set) = changes {
+            state_put("rating-change-marker", set.marker.as_bytes())
+                .map_err(|_| changes::Code::Internal)?;
+        }
         Ok(())
     }
+}
+
+/// Only C1-SP's checked readable space set may select scale ids from rating's old index.
+fn scoped_scales(
+    index: &std::collections::BTreeMap<String, String>,
+    selected: &std::collections::BTreeSet<String>,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for (id, space) in index {
+        if selected.contains(space) {
+            by_space.entry(space.clone()).or_default().push(id.clone());
+        }
+    }
+    by_space
 }
 
 /// The scales a shared space holds: each frame its scale's maker wrote, once.
@@ -2123,6 +2232,22 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s593_ac1_ac3_scoped_index_ignores_other_and_unreadable_spaces() {
+        let mut index = (0..17)
+            .map(|n| (format!("scale-{n}"), format!("space-{n}")))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        index.insert("scale-hidden".into(), "hidden".into());
+        let selected = std::collections::BTreeSet::from(["space-7".to_string()]);
+        assert_eq!(
+            scoped_scales(&index, &selected),
+            std::collections::BTreeMap::from([(
+                "space-7".to_string(),
+                vec!["scale-7".to_string()]
+            ),])
+        ); // C1-SP F-SAF-1: the checked space set bounds every indexed scale.
+    }
 
     #[test]
     fn s498_r1_f1_1_a_rating_staged_during_share_survives_confirmation() {
