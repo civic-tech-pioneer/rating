@@ -5,6 +5,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 ## In flight
 
 ## Sketched
+### S604: rating's page offers "people first" through the shared kit's lens switch (upkeep, polish; C-pf-lens; attitudes#225)
+Sketched 2026-12-19 ~21:10 UTC by Deputy Rock. Upkeep lane: S600 (R1) accepted a hand-written lens switch "until A1" (S600 r1 P1.6); attitudes S602 (A1) merged f7ff9064, so the kit switch now offers people first. Builder Codex, reviewer Claude. No spec-check of its own (Deputy decisions).
+1. rating's page copies the shared UI kit from attitudes at f7ff9064 or later (`scripts/copy-ui-kit.py`), and `copy-ui-kit.py --check` passes for rating's copy against attitudes main; the CI pin of attitudes moves to that commit.
+2. The page's Voices choice is the kit's `LensSwitch`, with "People first" selected and shown exactly as on Attitudes' page; the local switch and its A1 comment are gone; "People decided" / "Agents decided" still shows per cell under people first once scores show (F-RAT-3 unchanged).
+3. The page tests that killed S600's four mutants still pass on the kit switch.
+- Touches: `ui-src/` (kit copy, App.tsx, tests), `ui/` (rebuilt), CI's attitudes pin. Interfaces: none.
+- Constraints: no logic or WIT change; no visual change beyond the switch now being the kit's (the design is the kit's own page test and Attitudes' page).
+
 
 
 ## Done
@@ -18,6 +26,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-19 (Deputy Rock) S604 sketched without its own spec-check: upkeep that swaps a hand-written control for the kit's, no spec text changes. Undo: cheap.
 - 2026-12-19 (Deputy Rock, rung 1) S600 F1.1: C2 changed shape (people-first enum case, new fields), so rating bumps to mods:rating@0.3.0 (review option a); triage, the only importer on origin/main, re-pins in T3. Supersedes S324 F1.2 for this change; TECHNICAL 6 now says a C2 shape change bumps the minor version. F1.2: the four rated scenarios may stay unit tests with C2 decode steps in core/shared. R1.1 accepted (pending rating counts nowhere until shared, existing rule). Undo: cheap until triage ships on 12-23.
 - 2026-12-19 (Deputy Scissors, rung 1) S593 BLOCKED (obsolete live test: 64 sequential completed role turns hit the session cap): replaced by a focused session-limit mapping test. Attitudes frees completed sessions via C5 delete (S540, attitudes#179), so the cap is still enforced and tested concurrently in attitudes; not a weakened check. Undo: cheap (a live 65-concurrent check, if the preview ever admits it).
 - 2026-12-19 (Deputy Scissors) S593 sketched from ready ledger part without its own spec-check (the decompose consults read the handler and its TECHNICAL section; contract C1-SP as built by attitudes#212). Undo: cheap.
