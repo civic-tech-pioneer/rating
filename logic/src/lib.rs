@@ -2115,12 +2115,17 @@ impl changes::Guest for Mod {
             (retained != *index).then_some(retained)
         } else {
             // The first event, a rejected marker, a damaged index or a failed C1-SP read takes
-            // the old full walk. A successful C1-SP response bounds it to currently readable
-            // spaces, so stale scale ids cannot disclose a withdrawn space.
+            // the old full walk. A checked reread-all answer bounds it to readable spaces;
+            // every other fallback reads all tracked scales, with C1 enforcing each grant.
+            let full_readable = if changes.as_ref().is_some_and(|set| set.reread_all) {
+                readable.as_ref()
+            } else {
+                None
+            };
             let mut rebuilt = index.clone().unwrap_or_default();
             for id in tracked_scales() {
                 if let Some(old_space) = index.as_ref().and_then(|index| index.get(&id))
-                    && !is_readable(readable.as_ref(), old_space)
+                    && !is_readable(full_readable, old_space)
                 {
                     continue;
                 }
@@ -2133,10 +2138,10 @@ impl changes::Guest for Mod {
                         .as_ref()
                         .map(|(subject, _)| subject.space.as_str())
                         .map_err(String::as_str),
-                    readable.as_ref(),
+                    full_readable,
                 );
                 if let Ok((subject, _)) = frame
-                    && is_readable(readable.as_ref(), &subject.space)
+                    && is_readable(full_readable, &subject.space)
                 {
                     by_space.entry(subject.space).or_default().push(id);
                 }
@@ -2150,7 +2155,7 @@ impl changes::Guest for Mod {
                 }
             };
             for space in shared_spaces {
-                if !is_readable(readable.as_ref(), &space) {
+                if !is_readable(full_readable, &space) {
                     continue;
                 }
                 match model::current(&space, model::FRAME).await {
@@ -2464,6 +2469,30 @@ mod tests {
             None,
         ));
         assert!(!index.contains_key("scale-x"));
+        assert!(update_index_from_frame(
+            &mut index,
+            "scale-z",
+            None,
+            Ok("z"),
+            Some(&selected)
+        ));
+        assert_eq!(index["scale-z"], "z"); // C1-SP AC3: a readable frame re-indexes its scale.
+        assert!(!update_index_from_frame(
+            &mut index,
+            "scale-z",
+            Some("z"),
+            Ok("y"),
+            None
+        ));
+        assert_eq!(index["scale-z"], "z"); // a frame in another space holds the marker.
+        assert!(update_index_from_frame(
+            &mut index,
+            "scale-h",
+            None,
+            Ok("hidden"),
+            Some(&selected)
+        ));
+        assert!(!index.contains_key("scale-h")); // F-SAF-1: an unreadable space is not indexed.
     }
 
     #[test]

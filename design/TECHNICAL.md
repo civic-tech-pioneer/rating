@@ -398,9 +398,9 @@ session cap. Attitudes' concurrent-cap check is
 `tests/role_mock.py` S540 AC2 `role-cap-held`: 64 held role turns make the 65th
 return `session-limit`. Rating's
 `s593_r1_role_turn_call_site_preserves_c5_session_limit` stubs that C1 result
-at the rating import seam and calls C2's `role-turn` itself: the exact
-`session-limit` code reaches either rater or judge callers without a score
-signal. `ui-src/src/App.test.tsx` pins the exact caller message and no score
+at the rating import seam and calls C2's `role-turn` itself: the one call site
+shared by raters and the judge passes the exact `session-limit` code without a
+score signal. `ui-src/src/App.test.tsx` pins the exact caller message and no score
 refresh. A static contract fake would stop at `wrong_kind` or a missing entry
 before it could reach C1's role failure.
 S573 repeated the local-scale trial with a frame whose creator is `page`, a
@@ -508,6 +508,13 @@ Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
 Those values were saved while readable; the checked C1-SP set gates every
 later use, and rating does not return the stored values to a caller.
+A frame retracted and then restored for the same scale id through a hand-made
+raw `api.state` call stays out of the index until a full walk; ordinary page
+actions do not restore an internal rating frame. A tracked scale whose frame
+read returns `not_granted` holds the marker and makes later events repeat the
+full walk until access returns. A withdrawn space, a partial read grant without
+the frame kind, or a lost index can cause this. No score change is missed, but
+the scoped cost bound does not hold while the read remains unavailable.
 
 
 ### Shared spaces

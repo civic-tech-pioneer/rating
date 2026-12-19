@@ -36,7 +36,8 @@ if [ -f wit/world.wit ]; then
   step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
   step python3 tests/fuel_flow.py  # four full backlogs plus an unrated neighbor.
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
-  step python3 tests/changed_spaces_flow.py  # slow: real C1-SP events and 17 spaces measure scoped work beside one space.
+  step python3 tests/changed_spaces_flow.py  # slow: real C1-SP events and 17 spaces compare scoped and failed-read full walks.
+  step python3 tests/regress_S593_cost_control_full_walk.py  # slow: the cost control must actually read all spaces.
   step python3 tests/adv_S593_regrant_lost_scale.py  # slow: a live withdraw and identical regrant cannot lose a readable scale.
   step python3 tests/joined_flow.py  # slow: only the real C1 refuses an undeclared rating for a joined member (S422).
   step python3 tests/toolset_flow.py  # slow: only the real host's /mcp route and C1 show an agent's tools, refusals and confirmed draft.
