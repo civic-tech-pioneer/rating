@@ -4,6 +4,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import App from './App';
 
+vi.mock('./kit', async importOriginal => {
+  const kit = await importOriginal<typeof import('./kit')>();
+  return { ...kit, LensSwitch: (props: Parameters<typeof kit.LensSwitch>[0]) => <div data-kit-lens-switch><kit.LensSwitch {...props} /></div> };
+});
+
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
 
@@ -27,6 +32,7 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   const select = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]');
+  expect(root.querySelector('[data-kit-lens-switch]')).not.toBeNull(); // F-PF-2: S604-2 AC1 uses the shared kit switch
   expect(Array.from(select?.options ?? []).map(option => option.value)).toContain('people-first'); // F-PF-2: the page offers the lens
   if (select) { select.value = 'people-first'; select.dispatchEvent(new Event('change', { bubbles: true })); }
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.scores' && call.args.lens.population === 'people-first')).toBe(true)); // F-PF-2: C2 receives it
