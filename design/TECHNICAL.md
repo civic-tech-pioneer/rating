@@ -391,16 +391,23 @@ trial gave a local scale, a current frame, and an included entry to a fixture
 whose `role-turn-detailed` fake returned `claim-held`; `role-turn` returned
 `refused` before that fake, both with and without the inclusion. A scale-shaped
 `get` answer cannot also resolve the entry as an entry. The live
-`tests/role_flow.py` pins C2's refused, unavailable, failed, claim-held and
-session-limit results through C1, including a held claim and a live session
-cap. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
+`tests/role_flow.py` pins C2's refused, unavailable, failed and claim-held
+results through C1, including a held claim. Attitudes main deletes completed
+C5 sessions (S540, attitudes#179), so sequential turns do not test the live
+session cap. Attitudes' concurrent-cap check is
+`tests/role_mock.py` S540 AC2 `role-cap-held`: 64 held role turns make the 65th
+return `session-limit`. Rating's
+`s593_ac5_c5_session_limit_keeps_c2_code_and_no_score_change` stubs that
+C1 result at the rating edge and proves the exact C2 code with no score
+signal; `ui-src/src/App.test.tsx` pins the exact caller message and no score
+refresh. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
 entry before testing the C1 failure mapping.
 S573 repeated the local-scale trial with a frame whose creator is `page`, a
 configured rater, an entry argument and a fake
 `role-turn-detailed` returning `claim-held`; C2 still returned `refused`
 before calling that fake. The Harness fixture was discarded. This keeps #116
-covered by `tests/role_flow.py`'s live five-case checks, not by a static
-contract fake.
+covered by `tests/role_flow.py`'s live checks and the focused rating cap test,
+not by a static contract fake.
 
 Known limit: `inspect` reads C1 `current`, which returns only the latest
 stated attitude per author/voice/subject/kind, and `drafts`, which returns

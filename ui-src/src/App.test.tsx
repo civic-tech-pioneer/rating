@@ -253,6 +253,8 @@ test.each([
   expect(turn().disabled).toBe(true);
   release?.({ err: code });
   await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain(message)); // F-PAG-3; #109 P1.1 pins the full failed sentence.
+  // S593 AC5: including C5's session-limit, a refused turn keeps the previous score state.
+  expect(log.slice(at + 1)).not.toContain('api.scores'); // F-API-1: no score refresh on a failed turn.
 });
 
 test('s498_per_entry_role_turn_refreshes_scores', async () => {

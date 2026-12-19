@@ -1269,6 +1269,17 @@ async fn scale_rows(space: &str, archived: bool) -> Result<Vec<api::ScaleRow>, S
     Ok(rows)
 }
 
+/// Pass C1's C5-derived role failure through C2 before any successful-turn score signal
+/// (TECHNICAL 6, Role turn). The injected future pins that edge without a live C5 cap probe.
+async fn finish_role_turn(
+    turn: impl std::future::Future<Output = Result<String, attitudes::RoleFailureDetailed>>,
+    on_success: impl AsyncFnOnce(),
+) -> Result<String, attitudes::RoleFailureDetailed> {
+    let id = turn.await?;
+    on_success().await;
+    Ok(id)
+}
+
 impl api::Guest for Mod {
     async fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         declared_on_need(
@@ -1948,9 +1959,11 @@ impl api::Guest for Mod {
         let (space, internal, item) = ensure_role_item(scale.clone(), name, subject, dimension)
             .await
             .map_err(|code| local_role_failure(&code))?;
-        let id = attitudes::role_turn_detailed(&space, &internal, &item, 3_600_000).await?;
-        changed(&scale).await;
-        Ok(id)
+        finish_role_turn(
+            attitudes::role_turn_detailed(&space, &internal, &item, 3_600_000),
+            async || changed(&scale).await,
+        )
+        .await
     }
     async fn run_demo(
         space: String,
@@ -2232,6 +2245,22 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s593_ac5_c5_session_limit_keeps_c2_code_and_no_score_change() {
+        // attitudes/tests/role_mock.py S540 AC2 `role-cap-held` proves C5's 64 held turns
+        // produce C1's detailed session-limit; this stub checks rating's C1 -> C2 edge.
+        let changed = std::cell::Cell::new(false);
+        let result = ready(finish_role_turn(
+            async { Err(attitudes::RoleFailureDetailed::SessionLimit) },
+            async || changed.set(true),
+        ));
+        assert!(matches!(
+            result,
+            Err(attitudes::RoleFailureDetailed::SessionLimit)
+        )); // F-AGT-1: the exact C2 code reaches the caller.
+        assert!(!changed.get()); // F-API-1: no score change is emitted on C1's cap refusal.
+    }
 
     #[test]
     fn s593_ac1_ac3_scoped_index_ignores_other_and_unreadable_spaces() {
