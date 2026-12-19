@@ -14,7 +14,7 @@ Ledger part, verbatim: "rating scopes its handling of `changed` to the readable 
 1. On C1's `changed`, rating calls `changed-spaces` with its stored marker and re-reads only the spaces it names; on `reread-all` (or a failed read) it falls back to today's full walk. A write into one space in a home with 16+ other spaces costs rating's handler work in proportion to that one space (a slow test with a stated tolerance, beside the full-walk case).
 2. Same answers with and without scoping: scores and the `scores-changed` events (C2 unchanged) are the same as with the full walk, over a run of writes across several spaces, including coalesced writes and an unknown or old marker.
 3. The marker is kept per capability in host state; a lost, malformed or old marker only costs one full walk, never a missed change.
-4. rating runs attitudes' C1-SP contract tests against the real attitudes build, and its own C1 suite stays green.
+4. rating runs its own C1 suites against the real attitudes `ed09c9d2` build, and they stay green (deputy ruling on review r1, P1.5).
 - Touches: rating `logic/src/lib.rs` (`changed` handler, :50, :2009, the space print), the C1 contract test wiring, `design/TECHNICAL.md` (Event volume, :478).
 - Leaves out: any change to C1, C1-SP or attitudes; the triage demo and regression (P29).
 - Protects: core (no missed change after scoping).

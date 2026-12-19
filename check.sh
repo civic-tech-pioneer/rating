@@ -37,6 +37,7 @@ if [ -f wit/world.wit ]; then
   step python3 tests/fuel_flow.py  # four full backlogs plus an unrated neighbor.
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
   step python3 tests/changed_spaces_flow.py  # slow: real C1-SP events and 17 spaces measure scoped work beside one space.
+  step python3 tests/adv_S593_regrant_lost_scale.py  # slow: a live withdraw and identical regrant cannot lose a readable scale.
   step python3 tests/joined_flow.py  # slow: only the real C1 refuses an undeclared rating for a joined member (S422).
   step python3 tests/toolset_flow.py  # slow: only the real host's /mcp route and C1 show an agent's tools, refusals and confirmed draft.
   step python3 tests/demo_flow.py  # slow: only the real C1 proves 36 replays precede rating's live records.

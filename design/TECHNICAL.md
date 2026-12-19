@@ -397,11 +397,12 @@ C5 sessions (S540, attitudes#179), so sequential turns do not test the live
 session cap. Attitudes' concurrent-cap check is
 `tests/role_mock.py` S540 AC2 `role-cap-held`: 64 held role turns make the 65th
 return `session-limit`. Rating's
-`s593_ac5_c5_session_limit_keeps_c2_code_and_no_score_change` stubs that
-C1 result at the rating edge and proves the exact C2 code with no score
-signal; `ui-src/src/App.test.tsx` pins the exact caller message and no score
-refresh. A `tests/role_failures.json` fake would stop at `wrong_kind` or a missing
-entry before testing the C1 failure mapping.
+`s593_r1_role_turn_call_site_preserves_c5_session_limit` stubs that C1 result
+at the rating import seam and calls C2's `role-turn` itself: the exact
+`session-limit` code reaches either rater or judge callers without a score
+signal. `ui-src/src/App.test.tsx` pins the exact caller message and no score
+refresh. A static contract fake would stop at `wrong_kind` or a missing entry
+before it could reach C1's role failure.
 S573 repeated the local-scale trial with a frame whose creator is `page`, a
 configured rater, an entry argument and a fake
 `role-turn-detailed` returning `claim-held`; C2 still returned `refused`
@@ -502,6 +503,11 @@ scale-list refresh the page makes one
 read-only `run-demo(space, [])` call to find the stored demo mark; it makes
 none for an empty list. This single C1 frame read is inside the event
 budget above, and neither creates a scale nor replays an answer.
+
+Not protected (Event volume): host state can retain an old
+`rating-space-print:<space>` key and a marker that names a withdrawn space.
+Those values were saved while readable; the checked C1-SP set gates every
+later use, and rating does not return the stored values to a caller.
 
 
 ### Shared spaces
