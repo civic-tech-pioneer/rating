@@ -649,6 +649,35 @@ Proven in ComputeNet: section 3, two populations, a real Eisenhower triage
 (`demo/alignment/TRIAGE.md`). New: lens weights and basis, agent voices,
 judges, own entries.
 
+## 8. Security boundaries
+
+Realises: F-RAT-3, F-AGT-1, F-AGT-2, F-AGT-3, F-SHA-3, F-SHA-5, F-API-1
+
+The section `factory/config.toml` `boundaries` names. It restates what the code already does and
+must keep doing; it adds no promise beyond sections 5 and 6.
+
+1. **Read authority.** Everything rating returns, shows or emits (scores, cells, worklists,
+   `inspect` rows, member rows, `scores-changed`) is computed from attitudes that C1's checked reads
+   return to the caller: `current`, `drafts`, `state` and C10's `members` and `spaces`
+   (`sharing.spaces()` lists only the spaces the caller may read). A space or scale the caller may
+   not read is never named, indexed, counted or hashed into a print, and its absence is not
+   distinguishable from an empty one. The `changed()` handler reads a print only for a space it
+   obtained through those calls, and keeps a print it cannot read from suppressing the emit, never
+   from widening a read. Another member's ratings reach a page or caller only through C10 and only
+   once F-RAT-3 lets the person's scores show. Files: `logic/src/c1.rs`, `logic/src/shared.rs`,
+   `logic/src/lib.rs` (`changed`, `read_space_print`, `shared_scales`, the read calls of section 6).
+2. **Agent role turns.** A rater or judge rates only through one awaited C1 `role-turn-detailed`
+   (C5 session), in a local space (`local_only`), for a role the scale's frame enables
+   (F-AGT-1, F-AGT-2), under its blind ask: the scale's title, one entry and the live dimensions,
+   never another entry or rating. C1's `refused`, `unavailable`, `failed`, `claim-held` and
+   `session-limit` are passed on as they are. A caller outside the roles can only draft; its
+   source is prefixed with its identity and the person confirms (F-AGT-3). Files:
+   `logic/src/lib.rs` (`role_turn`, `ensure_role_item`, `local_only`, the draft path of `rate`),
+   `logic/src/c1.rs` (`role_turn_detailed`, `declare_role`, `draft`).
+
+`logic/src/attitudes_agg/` only computes over the attitudes it is handed and reads nothing itself,
+so it is not a boundary.
+
 ## Decisions
 
 Realises: F-SCO-6, F-RAT-3
