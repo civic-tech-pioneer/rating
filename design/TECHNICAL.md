@@ -71,6 +71,16 @@ Ported exactly from `../computenet` `demo/alignment` (`Alignment.rankBatch`,
 `AlignmentApp.aggregateJson`). The lens (voices, basis, weights, dropped
 authors) filters and weighs the counted `rating.score`s before any of them.
 
+For `people-first` (F-PF-1 to F-PF-4), first apply the basis, state, mute and
+judge checks to each current rating. Per entry and live dimension, choose the
+people's numeric ratings if any remain, otherwise the agents' numeric ratings.
+Declines never decide precedence. The cell's counted ratings and statistics use
+that choice; people and agents are still compared separately for divergence,
+and the full current ratings remain available through inspection. C2 names the
+requested lens on each aggregate row and the deciding population on cells,
+dimension parts and worklist items; an empty cell has no decider. Existing lens
+arithmetic and shared-space grouping are unchanged.
+
 - **`rating.cells@1`.** Ratings are integer thousandths, `v` in [1, 9]
   rounded half-up. Per (entry, live dim): `mean = Σx/(1000n)`, sample
   `stdev = sqrt((n·Σx² − (Σx)²)/(n(n−1)))/1000`, 0 when n < 2; sums exact
