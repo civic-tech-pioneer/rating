@@ -475,17 +475,23 @@ recorded answer in the same voice, which `current` folds into one. The run
 grows with the app, as C1's writes do: a run takes longer the more the app
 holds.
 
-Event volume: C1's `changed()` carries no space, so on each C1 change rating
-reads one print per space that holds a tracked scale (two C1 reads: `current`
-over the frame, dimension, inclusion, score and override kinds, and `drafts`;
-the print is their count and a hash of each id, seq and state), keeps it in
-host state (`rating-space-print:<space>`), and re-emits `scores-changed` only
-for the scales of a space whose print moved. A print it cannot
-read emits for that space's scales, as before. Within one space the event is
-still per space, not per scale (that needs an index from dimensions and entries
-to their scale), and rating's own calls emit for their scale at once, so their
-callback may emit once more. A `changed()` that names its space would spare
-the reads. For each non-empty scale-list refresh the page makes one
+Event volume: C1's `changed()` carries no space. On that signal rating calls
+`api.changed-spaces` with its last opaque marker (C1-SP, attitudes store section 7).
+The marker and the known scale-to-space index live in rating's host state.
+For a valid marker, rating reads one print only for each named readable space
+(two C1 reads: `current` over the frame, dimension, inclusion, score and
+override kinds, and `drafts`; the print is their count and a hash of each id,
+seq and state). It keeps the print in host state (`rating-space-print:<space>`)
+and re-emits `scores-changed` only for scales in a space whose print moved.
+The checked list is the authority for which spaces the scoped path may touch;
+an old index entry cannot expand it. A missing, malformed or old marker, a
+`reread-all` answer, or a failed C1-SP read takes the full-walk path. The full
+walk still checks each print before it emits, and skips spaces it cannot read.
+The marker advances only after the walk and its state writes succeed. Within
+one space the event is still per space, not per scale (that needs an index
+from dimensions and entries to their scale), and rating's own calls emit for
+their scale at once, so their callback may emit once more. For each non-empty
+scale-list refresh the page makes one
 read-only `run-demo(space, [])` call to find the stored demo mark; it makes
 none for an empty list. This single C1 frame read is inside the event
 budget above, and neither creates a scale nor replays an answer.
