@@ -1,6 +1,7 @@
 {
   "fakes": {
     "mods:attitudes/api": {
+      "changed-spaces": {"ok": {"marker": "m1", "spaces": ["s"], "reread-all": true}},
       "declare": {
         "ok": null
       },
@@ -207,26 +208,12 @@
     {
       "deliver": "changes.changed",
       "args": {},
-      "emits": [
-        {
-          "event": "changes.scores-changed",
-          "args": {
-            "scale": "scale-1"
-          }
-        }
-      ]
+      "emits": []
     },
     {
       "deliver": "changes.changed",
       "args": {},
-      "emits": [
-        {
-          "event": "changes.scores-changed",
-          "args": {
-            "scale": "scale-1"
-          }
-        }
-      ]
+      "emits": []
     }
   ]
 }

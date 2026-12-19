@@ -49,6 +49,7 @@
       }
     },
     "mods:attitudes/api": {
+      "changed-spaces": {"ok": {"marker": "m1", "spaces": ["shared:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.00112233445566778899aabbccddeeff"], "reread-all": true}},
       "subject": { "ok": "would-create" },
       "get": {
         "ok": {

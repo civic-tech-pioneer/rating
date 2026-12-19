@@ -261,7 +261,7 @@ impl Seeder for C1<'_> {
         super::save_subject_index(self.0, "role", &index);
     }
     async fn finish(&mut self, scale: &str) -> Result<(), String> {
-        super::track_scale(scale)?;
+        super::track_scale(scale, self.0)?;
         super::changed(scale).await;
         Ok(())
     }

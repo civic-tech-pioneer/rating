@@ -8,6 +8,10 @@ pub mod api {
     #[cfg(test)]
     pub use raw::Provenance;
 
+    pub async fn changed_spaces(marker: Option<&str>) -> Result<raw::ChangeSet, String> {
+        raw::changed_spaces(marker.map(str::to_string)).await
+    }
+
     pub async fn declare(reads: &[String], writes: &[String]) -> Result<(), String> {
         raw::declare(reads.to_vec(), writes.to_vec()).await
     }
