@@ -65,7 +65,7 @@ rating.
 
 ## 3. The aggregates
 
-Realises: F-SCO-1, F-SCO-2, F-SCO-3, F-SCO-4, F-SCO-5, F-SCO-6, F-SCL-3
+Realises: F-SCO-1, F-SCO-2, F-SCO-3, F-SCO-4, F-SCO-5, F-SCO-6, F-SCL-3, F-PF-1, F-PF-2, F-PF-3, F-PF-4
 
 Ported exactly from `../computenet` `demo/alignment` (`Alignment.rankBatch`,
 `AlignmentApp.aggregateJson`). The lens (voices, basis, weights, dropped
@@ -109,13 +109,14 @@ factor g = 0.5 ÷ cost 2 = 1.75. Any change of arithmetic is `@2`.
 
 ## 4. The worklist
 
-Realises: F-WRK-1, F-WRK-2
+Realises: F-WRK-1, F-WRK-2, F-PF-2, F-PF-3
 
 `rating.worklist@1` gives `(cell, need, reason, priority)`: `rate` for a
 cell with n < 2 under the lens (priority 1000/(1+n), reason "Fewer than
 two ratings"), `split` (700, reason "Spread <s>" to two decimals) and
 `divergence` (600, reason "People and agents differ by at least 2"). The
-item names its entry and dimension; the reason does not repeat them.
+people-first lens uses the deciding population's count for n on each cell.
+Each item names its entry and dimension; the reason does not repeat them.
 Items sort by priority, then subject id (the entry's C1 subject), then
 dimension id.
 
@@ -161,9 +162,9 @@ Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4
 
 ## 6. The interface
 
-Realises: F-API-1, F-API-2, F-AGT-5, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5
+Realises: F-API-1, F-API-2, F-AGT-5, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5, F-PF-2
 
-`wit/world.wit` is C2 at `mods:rating@0.2.0`: every callable function is async, as are the matching change outlets. All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure-detailed` type from C1's `role-turn-detailed`: `refused`, `unavailable`, `failed`, `claim-held`, `session-limit`. A new C1 case needs an explicit C2 change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
+`wit/world.wit` is C2 at `mods:rating@0.3.0`: every callable function is async, as are the matching change outlets. Its `population` adds `people-first`; `cell-row` adds `lens` and `decided-by`, `dimension-part` adds `decided-by`, `score-row` adds `lens`, and `work-item` adds `lens` and `decided-by`. A C2 shape change bumps the minor version and consumers re-pin (triage in T3). All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure-detailed` type from C1's `role-turn-detailed`: `refused`, `unavailable`, `failed`, `claim-held`, `session-limit`. A new C1 case needs an explicit C2 change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
 Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` is a separate creator call, and `run-demo` advances in bounded steps.
 
 Watane serves C2 to rating's page, to
@@ -307,10 +308,11 @@ muted agent voices. `scale-view.roles` carries each rater or judge's name,
 profile, dimension and judge flag because C1 role declarations are separate
 from frame facts. A dimension contains name, description, low/high anchors, direction
 (VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
-people/agents/both and opinions/assessments/both.
+people/agents/both/people-first and opinions/assessments/both.
 
-`scale-row` has id, frame, entry count, rating count and split count; C2's
-records stay unchanged for other mods. The recorded seed writes `demo: true`
+`scale-row` has id, frame, entry count, rating count and split count. A C2
+shape change bumps the minor version; consumers re-pin (triage in T3).
+The recorded seed writes `demo: true`
 inside rating's C1 frame value. The page opens a live-space handoff with the
 private `rating-demo-handoff` preset; `open-scale` stores the same internal
 mark and returns the ordinary Eisenhower preset. Older frames omit the mark.
@@ -325,9 +327,11 @@ last line is the link when one was given, and `link` repeats it) and roles (name
 dimension, judge). `rating-history` has id, author, voice, basis, state,
 optional milli value, source and sequence. `score-row` has subject, score,
 override, place, value, factor, cost, dimension contributions, missing sides,
-splits, divergences and quadrant. `cell-row` has count, mean, sample spread,
-split, divergence and authored dots. `work-item` has cell, need, reason and
-priority. `inspect` includes current stated ratings and pending drafts,
+splits, divergences, quadrant and lens. Each `dimension-part` names the
+deciding population or none for an empty cell. `cell-row` has count, mean,
+sample spread, split, divergence, authored dots, lens and deciding population.
+`work-item` has cell, need, reason, priority, lens and deciding population;
+a taker's unrated item has no decider. `inspect` includes current stated ratings and pending drafts,
 including current declines.
 While scores are hidden (F-RAT-3), the page filters `inspect` results to the
 person's ratings and pending page drafts, shows each cell with only the
@@ -542,6 +546,8 @@ Nothing pending enters (attitudes D6), so two homes that hold the same
 batches and exclude the same members read the same list, and rating's
 arithmetic (section 3) over it gives the same numbers to the last digit
 (V7). Rating adds nothing home-specific to a number.
+Under people-first, a person's pending rating counts nowhere until shared;
+the last accepted batch still decides the cell.
 
 **Who frames.** The scale's creator is the key in its subject id (its
 maker). A `rating.frame`, `rating.dim`, `rating.include` or
