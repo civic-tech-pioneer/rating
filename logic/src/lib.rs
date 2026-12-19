@@ -1280,6 +1280,42 @@ async fn finish_role_turn(
     Ok(id)
 }
 
+#[cfg(test)]
+thread_local! {
+    static ROLE_TURN_C5_REFUSAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+async fn role_turn_context(
+    scale: String,
+    name: String,
+    subject: String,
+    dimension: String,
+) -> Result<(String, String, String), attitudes::RoleFailureDetailed> {
+    #[cfg(test)]
+    if ROLE_TURN_C5_REFUSAL.with(std::cell::Cell::get) {
+        return Ok(("test-space".into(), "test-role".into(), "test-item".into()));
+    }
+    let space = scale_space(&scale)
+        .await
+        .map_err(|code| local_role_failure(&code))?;
+    local_only(&space).map_err(|_| attitudes::RoleFailureDetailed::Refused)?;
+    ensure_role_item(scale, name, subject, dimension)
+        .await
+        .map_err(|code| local_role_failure(&code))
+}
+
+async fn c1_role_turn_detailed(
+    space: &str,
+    internal: &str,
+    item: &str,
+) -> Result<String, attitudes::RoleFailureDetailed> {
+    #[cfg(test)]
+    if ROLE_TURN_C5_REFUSAL.with(std::cell::Cell::get) {
+        return Err(attitudes::RoleFailureDetailed::SessionLimit);
+    }
+    attitudes::role_turn_detailed(space, internal, item, 3_600_000).await
+}
+
 impl api::Guest for Mod {
     async fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         declared_on_need(
@@ -1952,15 +1988,10 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, attitudes::RoleFailureDetailed> {
-        let space = scale_space(&scale)
-            .await
-            .map_err(|code| local_role_failure(&code))?;
-        local_only(&space).map_err(|_| attitudes::RoleFailureDetailed::Refused)?;
-        let (space, internal, item) = ensure_role_item(scale.clone(), name, subject, dimension)
-            .await
-            .map_err(|code| local_role_failure(&code))?;
+        let (space, internal, item) =
+            role_turn_context(scale.clone(), name, subject, dimension).await?;
         finish_role_turn(
-            attitudes::role_turn_detailed(&space, &internal, &item, 3_600_000),
+            c1_role_turn_detailed(&space, &internal, &item),
             async || changed(&scale).await,
         )
         .await
@@ -2035,9 +2066,8 @@ impl changes::Guest for Mod {
     /// C1 changed somewhere: ask its checked C1-SP read which spaces changed, then compare their
     /// score-input prints (TECHNICAL 6, Event volume; F-API-1, F-SHA-5).
     async fn changed() -> Result<(), changes::Code> {
-        let marker = state_get("rating-change-marker")
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|value| !value.is_empty());
+        let index = tracked_scale_spaces();
+        let marker = usable_change_marker(state_get("rating-change-marker"), index.is_some());
         let changes = attitudes::changed_spaces(marker.as_deref()).await.ok();
         let readable = changes.as_ref().map(|set| {
             set.spaces
@@ -2045,20 +2075,29 @@ impl changes::Guest for Mod {
                 .cloned()
                 .collect::<std::collections::BTreeSet<_>>()
         });
-        let index = tracked_scale_spaces();
         let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
         let mut complete = true;
-        if let (Some(set), Some(index)) = (&changes, &index)
-            && !set.reread_all
-        {
+        let next_index = if walk_is_scoped(changes.as_ref(), index.as_ref(), marker.as_deref()) {
             let selected = readable.as_ref().ok_or(changes::Code::Internal)?;
+            let mut retained = index.clone().ok_or(changes::Code::Internal)?;
+            let index = index.as_ref().ok_or(changes::Code::Internal)?;
             for (space, ids) in scoped_scales(index, selected) {
                 for id in ids {
-                    match model::scale_frame(&id).await {
-                        Ok((subject, _)) if subject.space == space => {
-                            by_space.entry(space.clone()).or_default().push(id);
-                        }
-                        Ok(_) | Err(_) => complete = false,
+                    let frame = model::scale_frame(&id).await;
+                    complete &= update_index_from_frame(
+                        &mut retained,
+                        &id,
+                        Some(&space),
+                        frame
+                            .as_ref()
+                            .map(|(subject, _)| subject.space.as_str())
+                            .map_err(String::as_str),
+                        Some(selected),
+                    );
+                    if let Ok((subject, _)) = frame
+                        && subject.space == space
+                    {
+                        by_space.entry(space.clone()).or_default().push(id);
                     }
                 }
             }
@@ -2073,33 +2112,33 @@ impl changes::Guest for Mod {
                     Err(_) => complete = false,
                 }
             }
+            (retained != *index).then_some(retained)
         } else {
             // The first event, a rejected marker, a damaged index or a failed C1-SP read takes
             // the old full walk. A successful C1-SP response bounds it to currently readable
             // spaces, so stale scale ids cannot disclose a withdrawn space.
-            let mut rebuilt = std::collections::BTreeMap::<String, String>::new();
+            let mut rebuilt = index.clone().unwrap_or_default();
             for id in tracked_scales() {
                 if let Some(old_space) = index.as_ref().and_then(|index| index.get(&id))
-                    && readable
-                        .as_ref()
-                        .is_some_and(|set| !set.contains(old_space))
+                    && !is_readable(readable.as_ref(), old_space)
                 {
                     continue;
                 }
-                match model::scale_frame(&id).await {
-                    Ok((subject, _)) => {
-                        if readable
-                            .as_ref()
-                            .is_none_or(|set| set.contains(&subject.space))
-                        {
-                            rebuilt.insert(id.clone(), subject.space.clone());
-                            by_space.entry(subject.space).or_default().push(id);
-                        }
-                    }
-                    // C1 hides a withdrawn scale as absent. Its checked `reread-all` set has
-                    // already excluded that space, so it cannot hold the marker back forever.
-                    Err(code) if code == "not_found" || code == "not_granted" => {}
-                    Err(_) => complete = false,
+                let frame = model::scale_frame(&id).await;
+                complete &= update_index_from_frame(
+                    &mut rebuilt,
+                    &id,
+                    None,
+                    frame
+                        .as_ref()
+                        .map(|(subject, _)| subject.space.as_str())
+                        .map_err(String::as_str),
+                    readable.as_ref(),
+                );
+                if let Ok((subject, _)) = frame
+                    && is_readable(readable.as_ref(), &subject.space)
+                {
+                    by_space.entry(subject.space).or_default().push(id);
                 }
             }
             // A member's new batch concerns scales on a home that never opened one (F-SHA-5).
@@ -2111,7 +2150,7 @@ impl changes::Guest for Mod {
                 }
             };
             for space in shared_spaces {
-                if readable.as_ref().is_some_and(|set| !set.contains(&space)) {
+                if !is_readable(readable.as_ref(), &space) {
                     continue;
                 }
                 match model::current(&space, model::FRAME).await {
@@ -2122,9 +2161,8 @@ impl changes::Guest for Mod {
                     Err(_) => complete = false,
                 }
             }
-            let bytes = serde_json::to_vec(&rebuilt).map_err(|_| changes::Code::Internal)?;
-            state_put("rating-known-scale-spaces", &bytes).map_err(|_| changes::Code::Internal)?;
-        }
+            Some(rebuilt)
+        };
         for (space, scales) in by_space {
             let Some(print) = read_space_print(&space).await else {
                 // In particular, never emit about a space whose read grant has been withdrawn.
@@ -2143,11 +2181,77 @@ impl changes::Guest for Mod {
                 changed(&id).await;
             }
         }
-        if complete && let Some(set) = changes {
-            state_put("rating-change-marker", set.marker.as_bytes())
+        let (index_to_save, marker_to_save) =
+            committed_change_state(complete, next_index.as_ref(), changes.as_ref());
+        if let Some(index_to_save) = index_to_save {
+            let bytes = serde_json::to_vec(index_to_save).map_err(|_| changes::Code::Internal)?;
+            state_put("rating-known-scale-spaces", &bytes).map_err(|_| changes::Code::Internal)?;
+        }
+        if let Some(marker_to_save) = marker_to_save {
+            state_put("rating-change-marker", marker_to_save.as_bytes())
                 .map_err(|_| changes::Code::Internal)?;
         }
         Ok(())
+    }
+}
+
+fn walk_is_scoped(
+    set: Option<&attitudes::ChangeSet>,
+    index: Option<&std::collections::BTreeMap<String, String>>,
+    marker: Option<&str>,
+) -> bool {
+    marker.is_some() && index.is_some() && set.is_some_and(|set| !set.reread_all)
+}
+
+fn usable_change_marker(bytes: Option<Vec<u8>>, has_index: bool) -> Option<String> {
+    bytes
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .filter(|value| !value.is_empty() && has_index)
+}
+
+fn is_readable(readable: Option<&std::collections::BTreeSet<String>>, space: &str) -> bool {
+    readable.is_none_or(|spaces| spaces.contains(space))
+}
+
+fn gone_frame_error(code: &str) -> bool {
+    matches!(code, "not_found" | "frame_missing")
+}
+
+/// Keep old entries across failed or withdrawn reads; only a proven absence removes one.
+fn update_index_from_frame(
+    index: &mut std::collections::BTreeMap<String, String>,
+    id: &str,
+    expected_space: Option<&str>,
+    frame: Result<&str, &str>,
+    readable: Option<&std::collections::BTreeSet<String>>,
+) -> bool {
+    match frame {
+        Ok(space) if expected_space.is_some_and(|expected| expected != space) => false,
+        Ok(space) if is_readable(readable, space) => {
+            index.insert(id.into(), space.into());
+            true
+        }
+        Ok(_) => true,
+        Err(code) if gone_frame_error(code) => {
+            index.remove(id);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn committed_change_state<'a>(
+    complete: bool,
+    index: Option<&'a std::collections::BTreeMap<String, String>>,
+    set: Option<&'a attitudes::ChangeSet>,
+) -> (
+    Option<&'a std::collections::BTreeMap<String, String>>,
+    Option<&'a str>,
+) {
+    if complete {
+        (index, set.map(|set| set.marker.as_str()))
+    } else {
+        (None, None)
     }
 }
 
@@ -2260,6 +2364,106 @@ mod tests {
             Err(attitudes::RoleFailureDetailed::SessionLimit)
         )); // F-AGT-1: the exact C2 code reaches the caller.
         assert!(!changed.get()); // F-API-1: no score change is emitted on C1's cap refusal.
+    }
+
+    #[test]
+    fn s593_r1_role_turn_call_site_preserves_c5_session_limit() {
+        // attitudes/tests/role_mock.py S540 AC2 `role-cap-held` proves C5's 64 held turns.
+        // This stub supplies C1's resulting refusal at rating's import seam and calls C2 itself.
+        struct ResetStub;
+        impl Drop for ResetStub {
+            fn drop(&mut self) {
+                ROLE_TURN_C5_REFUSAL.with(|active| active.set(false));
+            }
+        }
+        ROLE_TURN_C5_REFUSAL.with(|active| active.set(true));
+        let _reset = ResetStub;
+        let result = ready(<Mod as api::Guest>::role_turn(
+            "scale".into(),
+            "judge".into(),
+            "entry".into(),
+            "dimension".into(),
+        ));
+        assert!(matches!(
+            result,
+            Err(attitudes::RoleFailureDetailed::SessionLimit)
+        )); // F-AGT-1 F-AGT-2: C2 passes the exact cap refusal for raters and judges.
+    }
+
+    #[test]
+    fn s593_r1_marker_and_readable_fallback_decisions() {
+        let index = std::collections::BTreeMap::from([("scale-x".into(), "x".into())]);
+        let selected = std::collections::BTreeSet::from(["x".into()]);
+        let normal = attitudes::ChangeSet {
+            marker: "m2".into(),
+            spaces: vec!["x".into()],
+            reread_all: false,
+        };
+        let all = attitudes::ChangeSet {
+            reread_all: true,
+            ..normal.clone()
+        };
+        assert!(walk_is_scoped(Some(&normal), Some(&index), Some("m1")));
+        assert!(!walk_is_scoped(Some(&all), Some(&index), Some("m1"))); // C1-SP AC2: reread-all takes the full walk.
+        assert!(!walk_is_scoped(Some(&normal), None, Some("m1"))); // C1-SP AC3: missing index ignores the marker.
+        assert!(!walk_is_scoped(Some(&normal), Some(&index), None));
+        assert_eq!(
+            usable_change_marker(Some(b"m1".to_vec()), true),
+            Some("m1".into())
+        );
+        assert_eq!(usable_change_marker(Some(b"m1".to_vec()), false), None); // C1-SP AC3: lost index sends no marker.
+        assert_eq!(usable_change_marker(Some(vec![0xff]), true), None);
+        assert!(is_readable(Some(&selected), "x"));
+        assert!(!is_readable(Some(&selected), "hidden")); // F-SAF-1: full walk never uses an excluded space.
+        assert!(is_readable(None, "x")); // C1-SP failure falls back to checked C1 reads.
+        let (saved_index, saved_marker) = committed_change_state(false, Some(&index), Some(&all));
+        assert!(saved_index.is_none() && saved_marker.is_none()); // C1-SP AC3: incomplete walk holds both.
+        let (saved_index, saved_marker) = committed_change_state(true, Some(&index), Some(&all));
+        assert_eq!(saved_index, Some(&index));
+        assert_eq!(saved_marker, Some("m2"));
+        let (saved_index, saved_marker) = committed_change_state(true, None, Some(&normal));
+        assert!(saved_index.is_none());
+        assert_eq!(saved_marker, Some("m2")); // C1-SP AC1: unchanged scoped index needs no write.
+    }
+
+    #[test]
+    fn s593_r1_failed_frame_reads_keep_index_until_recovered() {
+        let mut index = std::collections::BTreeMap::from([("scale-x".into(), "x".into())]);
+        let selected = std::collections::BTreeSet::from(["z".into()]);
+        assert!(!is_readable(Some(&selected), "x")); // withdrawn X retains its old index entry.
+        assert!(!update_index_from_frame(
+            &mut index,
+            "scale-x",
+            None,
+            Err("state_unavailable"),
+            Some(&selected),
+        ));
+        assert_eq!(index["scale-x"], "x"); // F1.1: transient read cannot lose a scale.
+        assert!(!update_index_from_frame(
+            &mut index,
+            "scale-x",
+            None,
+            Err("not_granted"),
+            Some(&selected),
+        ));
+        assert_eq!(index["scale-x"], "x");
+        assert!(update_index_from_frame(
+            &mut index,
+            "scale-x",
+            Some("x"),
+            Err("frame_missing"),
+            None,
+        ));
+        assert!(!index.contains_key("scale-x")); // F1.1 P1.2: gone frames drop without holding the marker.
+        index.insert("scale-x".into(), "x".into());
+        assert!(update_index_from_frame(
+            &mut index,
+            "scale-x",
+            None,
+            Err("not_found"),
+            None,
+        ));
+        assert!(!index.contains_key("scale-x"));
     }
 
     #[test]

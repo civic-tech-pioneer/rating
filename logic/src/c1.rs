@@ -3,7 +3,7 @@
 pub mod api {
     use crate::mods::attitudes::api as raw;
     pub use crate::mods::attitudes::api::{
-        Attitude, RoleFailureDetailed, SourceProvenance, SubjectRecord,
+        Attitude, ChangeSet, RoleFailureDetailed, SourceProvenance, SubjectRecord,
     };
     #[cfg(test)]
     pub use raw::Provenance;

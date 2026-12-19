@@ -89,9 +89,9 @@ def main():
             'body': 'Make stops accessible', 'link': 'https://example.org'})
         dims = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions']
         urgency = next(dim['id'] for dim in dims if dim['name'] == 'urgency')
-        first_role = role(preview, scale, item, urgency, 'rater-one', 'mock-rater-a', '8')
+        role(preview, scale, item, urgency, 'rater-one', 'mock-rater-a', '8')
         role(preview, scale, item, urgency, 'rater-two', 'mock-rater-b', '8')
-        judge_role = role(preview, scale, item, effort, 'judge', 'mock-effort', '2', judge=True)
+        role(preview, scale, item, effort, 'judge', 'mock-effort', '2', judge=True)
         voices = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': None})
         agent_voices = {row['voice'] for row in voices if row['voice'].startswith('agent:')}

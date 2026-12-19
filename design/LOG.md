@@ -1,5 +1,12 @@
 # Rating: spec log
 
+## 2026-12-19: S593 C2 event timing on an unreadable print
+
+Accepted in review r1: when rating cannot read a space's print, it emits no
+`scores-changed` for that space and holds the C1-SP marker. A later readable
+change retries the print. This protects the rule that an event must not reveal
+a space the caller may not read (TECHNICAL 6, Event volume).
+
 ## 2026-12-14: adopted by spec-adopt; split check; history out; vision proposals
 
 The human (Merlijn, project thread): "I would rather have it done consistently. So, It's fine to try it as a pilot, but then we immediately need to test it, and if it's successful, we should implement it across everything." And: "I want you to do the same what you just did now for the host module for all modules and all mods."
