@@ -2569,6 +2569,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn regress_S609_shared_create_then_readd_finds_its_entry() {
+        let index_after_shared_create = EntryIndex::new();
+        let c1_entry = attitudes::SubjectRecord {
+            id: "entry-1".into(), space: "space".into(), kind: model::ENTRY.into(),
+            title: "Idea".into(), body: String::new(),
+            refs: vec!["scale".into(), "item-1".into()],
+            origin: crate::mods::attitudes::api::Origin {
+                capability: "local/rating".into(), space: "space".into() },
+        };
+        let (_, known) = ready(add_lookup(
+            &index_after_shared_create, "scale", "space", "item-1",
+            async |id| Ok(attitudes::SubjectRecord { id: id.into(), kind: model::ITEM.into(),
+                refs: vec!["scale".into()], ..c1_entry.clone() }),
+            async |_| Ok(c1_entry.clone()),
+            async |_| Ok(Vec::new()),
+        )).unwrap();
+        assert_eq!(known.map(|(id, _)| id), Some("entry-1".to_string()));
+    }
+
+    #[test]
     fn s609_ac1_v4_f_scl_6_add_lookup_reads_only_the_subjects_added() {
         for existing in [0, 30] {
             let index: EntryIndex = (0..existing)
