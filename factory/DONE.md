@@ -96,3 +96,12 @@ Outcomes:
 - Touches: rating `logic/`, `wit/` (C2: an additive lens case), `ui-src/`/`ui/` only if the page offers the lens, tests and the consumer fixture, `design/FUNCTIONAL.md`, `design/TECHNICAL.md`. Interfaces: C2 additive (consumers: triage T3, any mod or toolset agent).
 - Constraints: R1b (stating as the person's under A2's allowance) and the shared lens switch (A1) are not in this slice.
 - Done 2026-12-19 (PR #139, rebase 5ed06dd2; builder Codex, reviewer Claude; r1 2/9, r2 0/3 approve; C2 is now mods:rating@0.3.0 (triage re-pins in T3); adversary HELD, user-sim ACCEPTED; ~2 h in flight). Under the people-first lens a person's rating on a cell replaces the agents' there, in score, quadrant and worklist, and every result says which lens and who decided. Polish: #140.
+
+### S604: rating's page offers "people first" through the shared kit's lens switch (upkeep, polish; C-pf-lens; attitudes#225)
+Sketched 2026-12-19 ~21:10 UTC by Deputy Rock. Upkeep lane: S600 (R1) accepted a hand-written lens switch "until A1" (S600 r1 P1.6); attitudes S602 (A1) merged f7ff9064, so the kit switch now offers people first. Builder Codex, reviewer Claude. No spec-check of its own (Deputy decisions).
+1. rating's page copies the shared UI kit from attitudes at f7ff9064 or later (`scripts/copy-ui-kit.py`), and `copy-ui-kit.py --check` passes for rating's copy against attitudes main; the CI pin of attitudes moves to that commit.
+2. The page's Voices choice is the kit's `LensSwitch`, with "People first" selected and shown exactly as on Attitudes' page; the local switch and its A1 comment are gone; "People decided" / "Agents decided" still shows per cell under people first once scores show (F-RAT-3 unchanged).
+3. The page tests that killed S600's four mutants still pass on the kit switch.
+- Touches: `ui-src/` (kit copy, App.tsx, tests), `ui/` (rebuilt), CI's attitudes pin. Interfaces: none.
+- Constraints: no logic or WIT change; no visual change beyond the switch now being the kit's (the design is the kit's own page test and Attitudes' page).
+- Done 2026-12-20 (rating#142, 870924dd): rating's page Voices switch is the shared kit's LensSwitch, offering People first exactly as Attitudes does. Builder Codex, reviewer Claude, 1 round (0/1). ~12 h in flight (2026-12-19 21:20 to 12-20 09:20 UTC). Polish rating#143.

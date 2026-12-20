@@ -5,16 +5,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 ## In flight
 
 ## Sketched
-### S604: rating's page offers "people first" through the shared kit's lens switch (upkeep, polish; C-pf-lens; attitudes#225)
-Sketched 2026-12-19 ~21:10 UTC by Deputy Rock. Upkeep lane: S600 (R1) accepted a hand-written lens switch "until A1" (S600 r1 P1.6); attitudes S602 (A1) merged f7ff9064, so the kit switch now offers people first. Builder Codex, reviewer Claude. No spec-check of its own (Deputy decisions).
-1. rating's page copies the shared UI kit from attitudes at f7ff9064 or later (`scripts/copy-ui-kit.py`), and `copy-ui-kit.py --check` passes for rating's copy against attitudes main; the CI pin of attitudes moves to that commit.
-2. The page's Voices choice is the kit's `LensSwitch`, with "People first" selected and shown exactly as on Attitudes' page; the local switch and its A1 comment are gone; "People decided" / "Agents decided" still shows per cell under people first once scores show (F-RAT-3 unchanged).
-3. The page tests that killed S600's four mutants still pass on the kit switch.
-- Touches: `ui-src/` (kit copy, App.tsx, tests), `ui/` (rebuilt), CI's attitudes pin. Interfaces: none.
-- Constraints: no logic or WIT change; no visual change beyond the switch now being the kit's (the design is the kit's own page test and Attitudes' page).
-
-
-
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready
