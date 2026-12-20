@@ -210,6 +210,7 @@ async fn indexed_entry(
     };
     let entry = read_entry(id).await?;
     if entry.kind != model::ENTRY
+        || entry.space != space
         || entry.refs.len() != 2
         || entry.refs[0] != scale
         || entry.refs[1] != subject
@@ -2616,6 +2617,40 @@ mod tests {
                 30
             );
         }
+    }
+
+    #[test]
+    fn s609_ac2_f_scl_6_index_hit_checks_entry_space_before_inclusion() {
+        let index = EntryIndex::from([("subject".into(), "entry".into())]);
+        let record = |id: &str, space: &str, refs: Vec<String>| attitudes::SubjectRecord {
+            id: id.into(),
+            space: space.into(),
+            kind: model::ENTRY.into(),
+            title: String::new(),
+            body: String::new(),
+            refs,
+            origin: crate::mods::attitudes::api::Origin {
+                capability: "page".into(),
+                space: space.into(),
+            },
+        };
+        assert_eq!(
+            ready(add_lookup(
+                &index,
+                "scale",
+                "space",
+                "subject",
+                async |_| Ok(record("subject", "space", Vec::new())),
+                async |_| Ok(record(
+                    "entry",
+                    "other",
+                    vec!["scale".into(), "subject".into()]
+                )),
+                async |_| panic!("a foreign entry must not query an inclusion"),
+            ))
+            .err(),
+            Some("invalid_entry".into())
+        );
     }
 
     #[test]
