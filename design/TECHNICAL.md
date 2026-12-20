@@ -363,15 +363,24 @@ Scale facts and ratings remain in C1; aggregates are computed per call.
 `scores` reads each C1 kind once per call, never once per entry, because a
 C1 `current` reads the whole space. An entry's override is its newest `rating.override` by `seq`,
 whatever C1's order; `milli` null clears it.
+`add` keeps a per-scale subject-to-entry index in host state. A newly opened scale starts with an
+empty index; an older scale builds its index once from C1's current inclusions, including removed
+entries. Each add reads the named subject from C1; a known subject also rechecks its entry and
+current inclusion through C1 before deciding whether to reuse or reinclude it. A new subject
+does not walk existing inclusions. The index is only a lookup hint: the entry's kind, refs and
+current inclusion are checked through C1 on a hit. `open-scale` and `allow-kind` keep the last
+declared set of external kinds in host state and call C1 `declare` when that set changes; the
+shared-space joined-member path still declares after C1 returns `not_declared`.
 The local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
 the hard-coded identity is a known deployment limit.
 
 Not protected:
 
-- Adding entries costs more as a space grows: each C1 read and write covers
-  the whole space. The host sets no fuel or time limit on a call (watane
-  host section 6.3), so a large space is slow, not refused.
+- C1 itself can take longer as a space grows: each C1 read and write covers
+  the whole space. Rating's `add` no longer multiplies that cost by the number
+  of existing entries. The host sets no fuel or time limit on a call (watane
+  host section 6.3), so a large space can still be slow, not refused.
 - Ratings still queued in the page are lost if Dana leaves despite the
   browser's leave warning; the page blocks changing scale until
   they are saved.
