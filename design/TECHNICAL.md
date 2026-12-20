@@ -367,9 +367,11 @@ whatever C1's order; `milli` null clears it.
 empty index; an older scale builds its index once from C1's current inclusions, including removed
 entries. Each add reads the named subject from C1; a known subject also rechecks its entry and
 current inclusion through C1 before deciding whether to reuse or reinclude it. A new subject
-does not walk existing inclusions. The index is only a lookup hint: the entry's kind, refs and
-current inclusion are checked through C1 on a hit. `open-scale` and `allow-kind` keep the last
-declared set of external kinds in host state and call C1 `declare` when that set changes; the
+does not walk existing inclusions. A batch saves the new lookups once before writing any
+inclusions, so a failed later write can retry through the same entries. The index is complete for
+a scale after creation or a one-time migration; it supplies candidate entry IDs, while the entry's
+kind, refs and current inclusion are checked through C1 on a hit. `open-scale` and `allow-kind`
+keep the last declared set of external kinds in host state and call C1 `declare` when that set changes; the
 shared-space joined-member path still declares after C1 returns `not_declared`.
 The local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;

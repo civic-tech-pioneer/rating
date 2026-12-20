@@ -1699,8 +1699,7 @@ impl api::Guest for Mod {
     }
     async fn add(scale: String, subjects: Vec<String>) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        let scale_for_index = scale.clone();
-        let updated = model::in_share(&space, async move |changes| {
+        model::in_share(&space, async move |changes| {
             let (scale_record, frame, _) = frame_of(&scale).await?;
             if shared::is_shared(&scale_record.space) {
                 // Entries in a shared space are the creator's (TECHNICAL 6, Shared spaces).
@@ -1710,6 +1709,8 @@ impl api::Guest for Mod {
             }
             let mut index = entry_index(&scale, &scale_record.space).await?;
             let mut added = std::collections::BTreeSet::new();
+            let mut inclusions = Vec::new();
+            let mut new_entries = false;
             for subject in subjects {
                 if !added.insert(subject.clone()) {
                     continue;
@@ -1741,8 +1742,17 @@ impl api::Guest for Mod {
                     )
                     .await?;
                     index.insert(subject, id.clone());
+                    new_entries = true;
                     id
                 };
+                inclusions.push(entry);
+            }
+            // Save the batch lookup before C1 includes any new entry. A failed inclusion can
+            // retry through the same ID; one host state commit covers the whole batch.
+            if new_entries {
+                save_entry_index(&scale, &index)?;
+            }
+            for entry in inclusions {
                 model::write(
                     &scale_record.space,
                     &entry,
@@ -1753,10 +1763,9 @@ impl api::Guest for Mod {
                 .await?;
             }
             changed(&scale).await;
-            Ok(index)
+            Ok(())
         })
-        .await?;
-        save_entry_index(&scale_for_index, &updated)
+        .await
     }
     async fn allow_kind(scale: String, kind: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;
