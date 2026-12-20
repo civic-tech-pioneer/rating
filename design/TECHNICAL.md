@@ -371,7 +371,7 @@ does not walk existing inclusions. A batch saves the new lookups once before wri
 inclusions, so a failed later write can retry through the same entries. The index is complete for
 a scale after creation or a one-time migration; it supplies candidate entry IDs, while the entry's
 kind, space, refs and current inclusion are checked through C1 on a hit. `open-scale` and `allow-kind`
-keep the last declared set of external kinds in host state and call C1 `declare` when that set changes; the
+keep the last full declared read and write kind sets in host state and call C1 `declare` when they change; the
 shared-space joined-member path still declares after C1 returns `not_declared`.
 The local deployment uses `local/rating` as its C1 kind owner and role
 identity. A published identity needs canonical kinds derived at deployment;
@@ -379,6 +379,11 @@ the hard-coded identity is a known deployment limit.
 
 Not protected:
 
+- A stale entry index can block `add` for that subject until a provider reset if C1 loses or
+  reuses its entry ID; the C1 recheck refuses the stale candidate.
+- The declaration cache can be stale if attitudes forgets a declaration while rating's state
+  survives, or if an `allow-kind` frame write fails after caching its kinds. Recovery needs
+  a provider reset or a later `force_declare` path for the forgotten declaration.
 - C1 itself can take longer as a space grows: each C1 read and write covers
   the whole space. Rating's `add` no longer multiplies that cost by the number
   of existing entries. The host sets no fuel or time limit on a call (watane
@@ -713,7 +718,8 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `inspect` rows, member rows, `scores-changed`) is computed from attitudes that C1's checked reads
    return to the caller: `current`, `drafts`, `state` and C10's `members` and `spaces`
    (`sharing.spaces()` lists only the spaces the caller may read). A space or scale the caller may
-   not read is never named, indexed, counted or hashed into a print. The `changed()` handler reads a
+   not read is never read or emitted from the index, named, counted or hashed into a print.
+   IDs kept in host state from an earlier grant are not output. The `changed()` handler reads a
    print only for a space it obtained through those calls; a scale whose frame or print it cannot read
    emits nothing and holds the marker (section 6), never widening a read. Another member's ratings reach a page or caller only through C10 and only
    once F-RAT-3 lets the person's scores show. Files: `logic/src/c1.rs`, `logic/src/shared.rs`,

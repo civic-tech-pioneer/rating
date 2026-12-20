@@ -18,6 +18,11 @@ pub const WORKLIST: &str = "local/rating#rating.worklist";
 const VOICE: &str = "agent:local/rating";
 
 pub async fn declare(external: &[String]) -> Result<(), String> {
+    let (reads, writes) = declared_kinds(external);
+    attitudes::declare(&reads, &writes).await
+}
+
+pub fn declared_kinds(external: &[String]) -> (Vec<String>, Vec<String>) {
     let mut reads: Vec<String> = [
         SCALE, FRAME, DIMENSION, DIM, ITEM, ENTRY, INCLUDE, CELL, SCORE, OVERRIDE, TODO, WORKLIST,
     ]
@@ -33,7 +38,7 @@ pub async fn declare(external: &[String]) -> Result<(), String> {
     .iter()
     .map(|kind| (*kind).into())
     .collect();
-    attitudes::declare(&reads, &writes).await
+    (reads, writes)
 }
 
 pub async fn subject(

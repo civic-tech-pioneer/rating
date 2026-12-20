@@ -116,14 +116,25 @@ async fn external_kinds() -> Vec<String> {
     kinds
 }
 
+fn cached_declared_kinds() -> Option<(Vec<String>, Vec<String>)> {
+    state_get("rating-declared-kinds").and_then(|bytes| serde_json::from_slice(&bytes).ok())
+}
+
 fn cached_external_kinds() -> Option<Vec<String>> {
     state_get("rating-declared-external-kinds")
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
 }
 
-fn save_declared_kinds(kinds: &[String]) -> Result<(), String> {
+fn save_external_kinds(kinds: &[String]) -> Result<(), String> {
     state_put(
         "rating-declared-external-kinds",
+        &serde_json::to_vec(kinds).map_err(|_| "encode_error".to_string())?,
+    )
+}
+
+fn save_declared_kinds(kinds: &(Vec<String>, Vec<String>)) -> Result<(), String> {
+    state_put(
+        "rating-declared-kinds",
         &serde_json::to_vec(kinds).map_err(|_| "encode_error".to_string())?,
     )
 }
@@ -132,26 +143,29 @@ async fn force_declare(mut kinds: Vec<String>) -> Result<(), String> {
     kinds.sort();
     kinds.dedup();
     model::declare(&kinds).await?;
-    save_declared_kinds(&kinds)
+    save_declared_kinds(&model::declared_kinds(&kinds))?;
+    save_external_kinds(&kinds)
 }
 
 async fn declare_if_changed(mut kinds: Vec<String>) -> Result<(), String> {
     kinds.sort();
     kinds.dedup();
-    let cached = cached_external_kinds();
-    if declare_changed(cached.as_deref(), &kinds, async || {
+    let payload = model::declared_kinds(&kinds);
+    let cached = cached_declared_kinds();
+    if declare_changed(cached.as_ref(), &payload, async || {
         model::declare(&kinds).await
     })
     .await?
     {
-        save_declared_kinds(&kinds)?;
+        save_declared_kinds(&payload)?;
+        save_external_kinds(&kinds)?;
     }
     Ok(())
 }
 
 async fn declare_changed(
-    cached: Option<&[String]>,
-    kinds: &[String],
+    cached: Option<&(Vec<String>, Vec<String>)>,
+    kinds: &(Vec<String>, Vec<String>),
     declare: impl AsyncFnOnce() -> Result<(), String>,
 ) -> Result<bool, String> {
     if cached == Some(kinds) {
@@ -162,6 +176,10 @@ async fn declare_changed(
 }
 
 type EntryIndex = std::collections::BTreeMap<String, String>;
+
+fn record_created_entry(index: &mut EntryIndex, subject: &str, entry: &str) {
+    index.insert(subject.into(), entry.into());
+}
 
 fn entry_index_key(scale: &str) -> String {
     format!("rating-entry-index:{scale}")
@@ -182,17 +200,48 @@ async fn entry_index(scale: &str, space: &str) -> Result<EntryIndex, String> {
     }
     // Older scales have no index. Build it from checked C1 records once, including removed
     // entries so a re-add keeps the entry ID and its ratings.
-    let mut index = EntryIndex::new();
-    for inclusion in model::current(space, model::INCLUDE).await? {
-        let entry = model::ensure_kind(&inclusion.subject, model::ENTRY).await?;
+    let index = rebuild_entry_index(
+        scale,
+        space,
+        model::current(space, model::INCLUDE).await?,
+        async |id| model::ensure_kind(id, model::ENTRY).await,
+    )
+    .await?;
+    save_entry_index(scale, &index)?;
+    Ok(index)
+}
+
+async fn rebuild_entry_index(
+    scale: &str,
+    space: &str,
+    inclusions: Vec<attitudes::Attitude>,
+    read_entry: impl AsyncFn(&str) -> Result<attitudes::SubjectRecord, String>,
+) -> Result<EntryIndex, String> {
+    let mut found = std::collections::BTreeMap::<String, (String, bool)>::new();
+    for inclusion in inclusions {
+        if !shared::frames(space, scale, &inclusion.author) {
+            continue;
+        }
+        let entry = read_entry(&inclusion.subject).await?;
+        if entry.space != space {
+            continue;
+        }
         if let [owner, subject] = entry.refs.as_slice()
             && owner == scale
         {
-            index.insert(subject.clone(), entry.id);
+            let included = model::decode(&inclusion.value)?["in"] == true;
+            let slot = found
+                .entry(subject.clone())
+                .or_insert((entry.id.clone(), included));
+            if included && !slot.1 {
+                *slot = (entry.id, true);
+            }
         }
     }
-    save_entry_index(scale, &index)?;
-    Ok(index)
+    Ok(found
+        .into_iter()
+        .map(|(subject, (id, _))| (subject, id))
+        .collect())
 }
 
 /// A cache miss needs no C1 inclusion read. A hit is checked against C1 before it can suppress
@@ -490,6 +539,9 @@ async fn create_shared(
             vec![scale.into(), item.clone()],
         )
         .await?;
+        let mut index = entry_index(scale, space).await?;
+        record_created_entry(&mut index, &item, &entry);
+        save_entry_index(scale, &index)?;
         model::write(
             space,
             &entry,
@@ -2569,23 +2621,120 @@ mod tests {
     use super::*;
 
     #[test]
-    fn regress_S609_shared_create_then_readd_finds_its_entry() {
-        let index_after_shared_create = EntryIndex::new();
+    fn regress_s609_shared_create_then_readd_finds_its_entry() {
+        let scale = "local/rating#rating.scale:maker.1";
+        let space = "shared:space";
+        let mut index_after_shared_create = EntryIndex::new();
+        record_created_entry(&mut index_after_shared_create, "item-1", "entry-1");
         let c1_entry = attitudes::SubjectRecord {
-            id: "entry-1".into(), space: "space".into(), kind: model::ENTRY.into(),
-            title: "Idea".into(), body: String::new(),
-            refs: vec!["scale".into(), "item-1".into()],
+            id: "entry-1".into(),
+            space: space.into(),
+            kind: model::ENTRY.into(),
+            title: "Idea".into(),
+            body: String::new(),
+            refs: vec![scale.into(), "item-1".into()],
             origin: crate::mods::attitudes::api::Origin {
-                capability: "local/rating".into(), space: "space".into() },
+                capability: "local/rating".into(),
+                space: space.into(),
+            },
         };
         let (_, known) = ready(add_lookup(
-            &index_after_shared_create, "scale", "space", "item-1",
-            async |id| Ok(attitudes::SubjectRecord { id: id.into(), kind: model::ITEM.into(),
-                refs: vec!["scale".into()], ..c1_entry.clone() }),
+            &index_after_shared_create,
+            scale,
+            space,
+            "item-1",
+            async |id| {
+                Ok(attitudes::SubjectRecord {
+                    id: id.into(),
+                    kind: model::ITEM.into(),
+                    refs: vec![scale.into()],
+                    ..c1_entry.clone()
+                })
+            },
+            async |_| Ok(c1_entry.clone()),
+            async |_| {
+                Ok(vec![attitudes::Attitude {
+                    subject: "entry-1".into(),
+                    space: space.into(),
+                    author: "maker".into(),
+                    kind: model::INCLUDE.into(),
+                    value: json!({"in": true}).to_string().into_bytes(),
+                    ..attitude("self", "opinion", "stated", b"5")
+                }])
+            },
+        ))
+        .unwrap();
+        assert_eq!(known, Some(("entry-1".into(), true)));
+        // Removing the inclusion leaves the index and its entry (and therefore its cells) intact.
+        let (_, known) = ready(add_lookup(
+            &index_after_shared_create,
+            scale,
+            space,
+            "item-1",
+            async |id| {
+                Ok(attitudes::SubjectRecord {
+                    id: id.into(),
+                    kind: model::ITEM.into(),
+                    refs: vec![scale.into()],
+                    ..c1_entry.clone()
+                })
+            },
             async |_| Ok(c1_entry.clone()),
             async |_| Ok(Vec::new()),
-        )).unwrap();
-        assert_eq!(known.map(|(id, _)| id), Some("entry-1".to_string()));
+        ))
+        .unwrap();
+        assert_eq!(known, Some(("entry-1".into(), false)));
+    }
+
+    #[test]
+    fn s609_r1_rebuild_keeps_removed_entry_and_prefers_included_maker_entry() {
+        let scale = "local/rating#rating.scale:maker.1";
+        let space = "shared:space";
+        let record = |id: &str, owner: &str, subject: &str| attitudes::SubjectRecord {
+            id: id.into(),
+            space: space.into(),
+            kind: model::ENTRY.into(),
+            title: String::new(),
+            body: String::new(),
+            refs: vec![owner.into(), subject.into()],
+            origin: crate::mods::attitudes::api::Origin {
+                capability: "local/rating".into(),
+                space: space.into(),
+            },
+        };
+        let records = [
+            record("removed", scale, "old"),
+            record("included", scale, "subject"),
+            record("duplicate", scale, "subject"),
+            record("hostile", scale, "hostile"),
+            record("foreign", "other", "foreign"),
+        ];
+        let inclusion = |id: &str, author: &str, included: bool| attitudes::Attitude {
+            subject: id.into(),
+            author: author.into(),
+            space: space.into(),
+            kind: model::INCLUDE.into(),
+            value: json!({"in": included}).to_string().into_bytes(),
+            ..attitude("self", "opinion", "stated", b"5")
+        };
+        let inclusions = vec![
+            inclusion("removed", "maker", false),
+            inclusion("included", "maker", true),
+            inclusion("duplicate", "maker", false),
+            inclusion("hostile", "attacker", true),
+            inclusion("foreign", "maker", true),
+        ];
+        let index = ready(rebuild_entry_index(scale, space, inclusions, async |id| {
+            records
+                .iter()
+                .find(|record| record.id == id)
+                .cloned()
+                .ok_or("not_found".into())
+        }))
+        .unwrap();
+        assert_eq!(index.len(), 2);
+        assert_eq!(index["old"], "removed");
+        assert_eq!(index["subject"], "included");
     }
 
     #[test]
@@ -2675,7 +2824,9 @@ mod tests {
 
     #[test]
     fn s609_ac3_f_scl_1_f_api_1_declares_only_when_kinds_change() {
-        let cached = vec!["local/other#subject.item".to_string()];
+        let cached = model::declared_kinds(&["local/other#subject.item".to_string()]);
+        assert!(cached.0.contains(&model::SCALE.to_string()));
+        assert!(cached.1.contains(&model::SCALE.to_string()));
         let declarations = std::cell::Cell::new(0);
         let declare = async || {
             declarations.set(declarations.get() + 1);
@@ -2686,7 +2837,7 @@ mod tests {
             Ok(false)
         );
         assert_eq!(declarations.get(), 0);
-        let changed = vec!["local/new#subject.item".to_string()];
+        let changed = model::declared_kinds(&["local/new#subject.item".to_string()]);
         assert_eq!(
             ready(declare_changed(Some(&cached), &changed, declare)),
             Ok(true)
