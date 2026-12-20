@@ -105,3 +105,17 @@ Sketched 2026-12-19 ~21:10 UTC by Deputy Rock. Upkeep lane: S600 (R1) accepted a
 - Touches: `ui-src/` (kit copy, App.tsx, tests), `ui/` (rebuilt), CI's attitudes pin. Interfaces: none.
 - Constraints: no logic or WIT change; no visual change beyond the switch now being the kit's (the design is the kit's own page test and Attitudes' page).
 - Done 2026-12-20 (rating#142, 870924dd): rating's page Voices switch is the shared kit's LensSwitch, offering People first exactly as Attitudes does. Builder Codex, reviewer Claude, 1 round (0/1). ~12 h in flight (2026-12-19 21:20 to 12-20 09:20 UTC). Polish rating#143.
+
+### S609: adding items costs reads for the items added, not for the whole scale
+Main line. Sketched 2026-12-20 by Deputy Scissors, no separate spec-check: it changes cost, no FUNCTIONAL text, and C2 is unchanged. Builder Codex, reviewer Claude.
+Initiative part: collective-stack / P36 ([ledger](https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/collective-stack.md), line P36). Ledger verbatim: "P36: adding items to a scale costs attitudes reads in proportion to the items added, not to the items already on it; opening a scale or allowing a kind declares to attitudes only when its declared kinds change; scores identical (D29; C2 unchanged)". Story ST14: "Alice imports a 30-item backlog into triage on an app she has used for weeks (16 or more spaces with boards and imports), and it finishes about as fast as on a fresh app: work in her other spaces does not slow it". Builds on P34 (triage S607 spike, triage#161: `rating.add` makes ~1,900 `attitudes.get` for 30 subjects; `matching_entry` walks `entries()` per subject, `ensure_kind` loops INCLUDEs again; `open_scale` and `allow_kind` re-declare each time). Contracts: C2 unchanged; C1 as consumer. The demo also needs attitudes P35 (later slice).
+
+Outcomes:
+1. Adding 30 new items to a scale that already holds 30 makes attitudes reads in proportion to the 30 added, not to the 60 on the scale; a kept test counts the attitudes calls of `add` at two scale sizes and fails when the count grows with the existing entries (V4).
+2. Adding an existing subject still finds its entry (no duplicate), and every score, quadrant and `scores-changed` is identical to main's for the same attitudes (V7, F-RAT ids the change touches).
+3. Opening a scale or allowing a kind whose declared kinds did not change makes no `attitudes.declare` call; a change still declares.
+4. The PR body gives `add`'s attitudes call count and time for 30 items fresh, before and after.
+
+Touches: rating `logic/` (add, entries lookup, ensure_kind, open_scale, allow_kind), `tests/`, `design/TECHNICAL.md` (the add cost line).
+Constraints: no C2 change; edit no provider file; an attitudes bug goes to attitudes as an issue.
+- Done 2026-12-20 (rating#145, ce075139): adding items to a scale costs attitudes reads for the items added, not the whole scale (93 calls for 30 items, was 1,458 / 4,158 on main), and opening a scale or allowing a kind declares only when its kinds change. Builder Codex, reviewer Claude, 2 rounds (r1 1/3, r2 0/2). Accepted R1.1-R1.3 (TECHNICAL 6, 8.1). Polish #146-#148. ~10 h in flight.
