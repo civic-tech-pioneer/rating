@@ -34,6 +34,7 @@ if [ -f wit/world.wit ]; then
   step watane-dev test --dir tests/consumer --json
   step python3 tests/role_flow.py  # slow: only a live provider and P12 session prove distinct verified voices.
   step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
+  step python3 tests/add_cost_flow.py  # slow: real C1 checks batch add on fresh and established scales.
   step python3 tests/fuel_flow.py  # four full backlogs plus an unrated neighbor.
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
   step python3 tests/changed_spaces_flow.py  # slow: real C1-SP events and 17 spaces compare scoped and failed-read full walks.

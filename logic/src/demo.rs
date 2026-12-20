@@ -433,7 +433,11 @@ pub async fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRu
     let mut progress = match kept {
         Some(progress) => progress,
         None => {
-            model::declare(&super::external_kinds().await).await?;
+            super::declare_if_changed(match super::cached_external_kinds() {
+                Some(kinds) => kinds,
+                None => super::external_kinds().await,
+            })
+            .await?;
             // Declared before any grant check, so the owner can enable them on attitudes.
             for role in &ROLES {
                 attitudes::declare_role(

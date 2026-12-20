@@ -62,6 +62,14 @@ pub async fn current(space: &str, kind: &str) -> Result<Vec<attitudes::Attitude>
     attitudes::current(space, &[kind.into()], None).await
 }
 
+pub async fn current_for_subject(
+    space: &str,
+    kind: &str,
+    subject: &str,
+) -> Result<Vec<attitudes::Attitude>, String> {
+    attitudes::current(space, &[kind.into()], Some(&[subject.into()])).await
+}
+
 pub type ShareChanges = Vec<sharing::ShareChange>;
 
 async fn collect_changes<T>(

@@ -116,6 +116,130 @@ async fn external_kinds() -> Vec<String> {
     kinds
 }
 
+fn cached_external_kinds() -> Option<Vec<String>> {
+    state_get("rating-declared-external-kinds")
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+}
+
+fn save_declared_kinds(kinds: &[String]) -> Result<(), String> {
+    state_put(
+        "rating-declared-external-kinds",
+        &serde_json::to_vec(kinds).map_err(|_| "encode_error".to_string())?,
+    )
+}
+
+async fn force_declare(mut kinds: Vec<String>) -> Result<(), String> {
+    kinds.sort();
+    kinds.dedup();
+    model::declare(&kinds).await?;
+    save_declared_kinds(&kinds)
+}
+
+async fn declare_if_changed(mut kinds: Vec<String>) -> Result<(), String> {
+    kinds.sort();
+    kinds.dedup();
+    let cached = cached_external_kinds();
+    if declare_changed(cached.as_deref(), &kinds, async || {
+        model::declare(&kinds).await
+    })
+    .await?
+    {
+        save_declared_kinds(&kinds)?;
+    }
+    Ok(())
+}
+
+async fn declare_changed(
+    cached: Option<&[String]>,
+    kinds: &[String],
+    declare: impl AsyncFnOnce() -> Result<(), String>,
+) -> Result<bool, String> {
+    if cached == Some(kinds) {
+        return Ok(false);
+    }
+    declare().await?;
+    Ok(true)
+}
+
+type EntryIndex = std::collections::BTreeMap<String, String>;
+
+fn entry_index_key(scale: &str) -> String {
+    format!("rating-entry-index:{scale}")
+}
+
+fn save_entry_index(scale: &str, index: &EntryIndex) -> Result<(), String> {
+    state_put(
+        &entry_index_key(scale),
+        &serde_json::to_vec(index).map_err(|_| "encode_error".to_string())?,
+    )
+}
+
+async fn entry_index(scale: &str, space: &str) -> Result<EntryIndex, String> {
+    if let Some(index) =
+        state_get(&entry_index_key(scale)).and_then(|bytes| serde_json::from_slice(&bytes).ok())
+    {
+        return Ok(index);
+    }
+    // Older scales have no index. Build it from checked C1 records once, including removed
+    // entries so a re-add keeps the entry ID and its ratings.
+    let mut index = EntryIndex::new();
+    for inclusion in model::current(space, model::INCLUDE).await? {
+        let entry = model::ensure_kind(&inclusion.subject, model::ENTRY).await?;
+        if let [owner, subject] = entry.refs.as_slice()
+            && owner == scale
+        {
+            index.insert(subject.clone(), entry.id);
+        }
+    }
+    save_entry_index(scale, &index)?;
+    Ok(index)
+}
+
+/// A cache miss needs no C1 inclusion read. A hit is checked against C1 before it can suppress
+/// a write; the cache never grants authority or supplies entry data to the caller.
+async fn indexed_entry(
+    index: &EntryIndex,
+    scale: &str,
+    space: &str,
+    subject: &str,
+    read_entry: impl AsyncFnOnce(&str) -> Result<attitudes::SubjectRecord, String>,
+    read_inclusions: impl AsyncFnOnce(&str) -> Result<Vec<attitudes::Attitude>, String>,
+) -> Result<Option<(String, bool)>, String> {
+    let Some(id) = index.get(subject) else {
+        return Ok(None);
+    };
+    let entry = read_entry(id).await?;
+    if entry.kind != model::ENTRY
+        || entry.refs.len() != 2
+        || entry.refs[0] != scale
+        || entry.refs[1] != subject
+    {
+        return Err("invalid_entry".into());
+    }
+    let included = read_inclusions(id).await?.into_iter().any(|inclusion| {
+        model::decode(&inclusion.value).is_ok_and(|value| value["in"] == true)
+            && shared::frames(space, scale, &inclusion.author)
+    });
+    Ok(Some((id.clone(), included)))
+}
+
+async fn add_lookup(
+    index: &EntryIndex,
+    scale: &str,
+    space: &str,
+    subject: &str,
+    read_target: impl AsyncFnOnce(&str) -> Result<attitudes::SubjectRecord, String>,
+    read_entry: impl AsyncFnOnce(&str) -> Result<attitudes::SubjectRecord, String>,
+    read_inclusions: impl AsyncFnOnce(&str) -> Result<Vec<attitudes::Attitude>, String>,
+) -> Result<(attitudes::SubjectRecord, Option<(String, bool)>), String> {
+    let target = read_target(subject).await?;
+    if target.space != space {
+        return Err("wrong_space".into());
+    }
+    let known = indexed_entry(index, scale, space, subject, read_entry, read_inclusions).await?;
+    Ok((target, known))
+}
+
 fn role_name(_scale: &str, name: &str) -> Result<String, String> {
     if name.is_empty()
         || !name
@@ -1421,7 +1545,7 @@ impl api::Guest for Mod {
     async fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
         declared_on_need(
             shared::is_shared(&space),
-            async || model::declare(&external_kinds().await).await,
+            async || force_declare(external_kinds().await).await,
             async || scale_rows(&space, archived).await,
         )
         .await
@@ -1449,7 +1573,11 @@ impl api::Guest for Mod {
             {
                 return Err("invalid_dimension".into());
             }
-            model::declare(&external_kinds().await).await?;
+            declare_if_changed(match cached_external_kinds() {
+                Some(kinds) => kinds,
+                None => external_kinds().await,
+            })
+            .await?;
             let creator = if shared::is_shared(&space) {
                 shared::home_key(&space).await?
             } else {
@@ -1469,6 +1597,7 @@ impl api::Guest for Mod {
             }
             model::write(&space, &id, model::FRAME, &stored_frame, Some(changes)).await?;
             track_scale(&id, &space)?;
+            save_entry_index(&id, &EntryIndex::new())?;
             if frame.preset.as_deref() == Some("eisenhower") {
                 for name in ["importance", "urgency"] {
                     let dim = api::Dimension {
@@ -1496,7 +1625,7 @@ impl api::Guest for Mod {
         // A shared scale's id carries its maker's key; C1 resolves it from the maker's batch.
         let (subject, value, frame) = declared_on_need(
             shared::maker(&scale).is_some(),
-            async || model::declare(&external_kinds().await).await,
+            async || force_declare(external_kinds().await).await,
             async || frame_of(&scale).await,
         )
         .await?;
@@ -1570,7 +1699,8 @@ impl api::Guest for Mod {
     }
     async fn add(scale: String, subjects: Vec<String>) -> Result<(), String> {
         let space = scale_space(&scale).await?;
-        model::in_share(&space, async move |changes| {
+        let scale_for_index = scale.clone();
+        let updated = model::in_share(&space, async move |changes| {
             let (scale_record, frame, _) = frame_of(&scale).await?;
             if shared::is_shared(&scale_record.space) {
                 // Entries in a shared space are the creator's (TECHNICAL 6, Shared spaces).
@@ -1578,36 +1708,40 @@ impl api::Guest for Mod {
             } else if frame["creator"] != model::creator()? && frame["open_entries"] != true {
                 return Err("creator_only".into());
             }
+            let mut index = entry_index(&scale, &scale_record.space).await?;
+            let mut added = std::collections::BTreeSet::new();
             for subject in subjects {
-                let target = model::get(&subject).await?;
-                if target.space != scale_record.space {
-                    return Err("wrong_space".into());
-                }
-                if matching_entry(&scale, &subject, &scale_record.space)
-                    .await
-                    .is_ok()
-                {
+                if !added.insert(subject.clone()) {
                     continue;
                 }
-                let mut previous = None;
-                for inclusion in model::current(&scale_record.space, model::INCLUDE).await? {
-                    let entry = model::ensure_kind(&inclusion.subject, model::ENTRY).await?;
-                    if entry.refs == [scale.clone(), subject.clone()] {
-                        previous = Some(entry.id);
-                        break;
+                let (target, known) = add_lookup(
+                    &index,
+                    &scale,
+                    &scale_record.space,
+                    &subject,
+                    async |id| model::get(id).await,
+                    async |id| model::get(id).await,
+                    async |id| {
+                        model::current_for_subject(&scale_record.space, model::INCLUDE, id).await
+                    },
+                )
+                .await?;
+                let entry = if let Some((id, included)) = known {
+                    if included {
+                        continue;
                     }
-                }
-                let entry = if let Some(id) = previous {
                     id
                 } else {
-                    model::subject(
+                    let id = model::subject(
                         &scale_record.space,
                         model::ENTRY,
                         &target.title,
                         "",
-                        vec![scale.clone(), subject],
+                        vec![scale.clone(), subject.clone()],
                     )
-                    .await?
+                    .await?;
+                    index.insert(subject, id.clone());
+                    id
                 };
                 model::write(
                     &scale_record.space,
@@ -1619,9 +1753,10 @@ impl api::Guest for Mod {
                 .await?;
             }
             changed(&scale).await;
-            Ok(())
+            Ok(index)
         })
-        .await
+        .await?;
+        save_entry_index(&scale_for_index, &updated)
     }
     async fn allow_kind(scale: String, kind: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;
@@ -1629,11 +1764,14 @@ impl api::Guest for Mod {
         if kind.is_empty() || kind.len() > 256 || !kind.contains('#') {
             return Err("invalid_kind".into());
         }
-        let mut kinds = external_kinds().await;
+        let mut kinds = match cached_external_kinds() {
+            Some(kinds) => kinds,
+            None => external_kinds().await,
+        };
         if !kinds.contains(&kind) {
             kinds.push(kind.clone());
         }
-        model::declare(&kinds).await?;
+        declare_if_changed(kinds).await?;
         let mut current = frame["external_kinds"]
             .as_array()
             .cloned()
@@ -2419,6 +2557,83 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s609_ac1_v4_f_scl_6_add_lookup_reads_only_the_subjects_added() {
+        for existing in [0, 30] {
+            let index: EntryIndex = (0..existing)
+                .map(|n| (format!("old-{n}"), format!("entry-{n}")))
+                .collect();
+            let c1_target_reads = std::cell::Cell::new(0);
+            let c1_entry_reads = std::cell::Cell::new(0);
+            let c1_inclusion_reads = std::cell::Cell::new(0);
+            for n in 0..30 {
+                let (target, known) = ready(add_lookup(
+                    &index,
+                    "scale",
+                    "space",
+                    &format!("new-{n}"),
+                    async |id| {
+                        c1_target_reads.set(c1_target_reads.get() + 1);
+                        Ok(attitudes::SubjectRecord {
+                            id: id.into(),
+                            space: "space".into(),
+                            kind: model::ITEM.into(),
+                            title: id.into(),
+                            body: String::new(),
+                            refs: Vec::new(),
+                            origin: crate::mods::attitudes::api::Origin {
+                                capability: "page".into(),
+                                space: "space".into(),
+                            },
+                        })
+                    },
+                    async |_| {
+                        c1_entry_reads.set(c1_entry_reads.get() + 1);
+                        Err("unexpected entry read".into())
+                    },
+                    async |_| {
+                        c1_inclusion_reads.set(c1_inclusion_reads.get() + 1);
+                        Err("unexpected inclusion read".into())
+                    },
+                ))
+                .unwrap();
+                assert_eq!(target.id, format!("new-{n}"));
+                assert_eq!(known, None);
+            }
+            // C1 get/current imports made by add's lookup stay at one per added item.
+            assert_eq!(
+                c1_target_reads.get() + c1_entry_reads.get() + c1_inclusion_reads.get(),
+                30
+            );
+        }
+    }
+
+    #[test]
+    fn s609_ac3_f_scl_1_f_api_1_declares_only_when_kinds_change() {
+        let cached = vec!["local/other#subject.item".to_string()];
+        let declarations = std::cell::Cell::new(0);
+        let declare = async || {
+            declarations.set(declarations.get() + 1);
+            Ok(())
+        };
+        assert_eq!(
+            ready(declare_changed(Some(&cached), &cached, declare)),
+            Ok(false)
+        );
+        assert_eq!(declarations.get(), 0);
+        let changed = vec!["local/new#subject.item".to_string()];
+        assert_eq!(
+            ready(declare_changed(Some(&cached), &changed, declare)),
+            Ok(true)
+        );
+        assert_eq!(declarations.get(), 1);
+        assert_eq!(
+            ready(declare_changed(Some(&changed), &changed, declare)),
+            Ok(false)
+        );
+        assert_eq!(declarations.get(), 1);
+    }
 
     #[test]
     fn s593_ac5_c5_session_limit_keeps_c2_code_and_no_score_change() {
