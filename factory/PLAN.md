@@ -5,6 +5,19 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 ## In flight
 
 ## Sketched
+
+### S609: adding items costs reads for the items added, not for the whole scale
+Main line. Sketched 2026-12-20 by Deputy Scissors, no separate spec-check: it changes cost, no FUNCTIONAL text, and C2 is unchanged. Builder Codex, reviewer Claude.
+Initiative part: collective-stack / P36 ([ledger](https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/collective-stack.md), line P36). Ledger verbatim: "P36: adding items to a scale costs attitudes reads in proportion to the items added, not to the items already on it; opening a scale or allowing a kind declares to attitudes only when its declared kinds change; scores identical (D29; C2 unchanged)". Story ST14: "Alice imports a 30-item backlog into triage on an app she has used for weeks (16 or more spaces with boards and imports), and it finishes about as fast as on a fresh app: work in her other spaces does not slow it". Builds on P34 (triage S607 spike, triage#161: `rating.add` makes ~1,900 `attitudes.get` for 30 subjects; `matching_entry` walks `entries()` per subject, `ensure_kind` loops INCLUDEs again; `open_scale` and `allow_kind` re-declare each time). Contracts: C2 unchanged; C1 as consumer. The demo also needs attitudes P35 (later slice).
+
+Outcomes:
+1. Adding 30 new items to a scale that already holds 30 makes attitudes reads in proportion to the 30 added, not to the 60 on the scale; a kept test counts the attitudes calls of `add` at two scale sizes and fails when the count grows with the existing entries (V4).
+2. Adding an existing subject still finds its entry (no duplicate), and every score, quadrant and `scores-changed` is identical to main's for the same attitudes (V7, F-RAT ids the change touches).
+3. Opening a scale or allowing a kind whose declared kinds did not change makes no `attitudes.declare` call; a change still declares.
+4. The PR body gives `add`'s attitudes call count and time for 30 items fresh, before and after.
+
+Touches: rating `logic/` (add, entries lookup, ensure_kind, open_scale, allow_kind), `tests/`, `design/TECHNICAL.md` (the add cost line).
+Constraints: no C2 change; edit no provider file; an attitudes bug goes to attitudes as an issue.
 ## Done
 
 ### Initiative part: async-first / M3b (copied 2026-12-08 by Deputy Rock): not ready
