@@ -748,4 +748,5 @@ Realises: F-SCO-6, F-RAT-3
 
 ## Not designed yet
 
+- F-AGT-6: not designed yet; the slice that builds it designs it, once attitudes `F-AGT-6` is built, with how a call says whose rating it is (a change of C2's shape). Today the page and other mods only draft, and `draft=false` returns `caller_requires_draft` (sections 5, 6 and 8).
 - A member's own entry on an open scale in a shared space (section 6, Shared spaces): not designed yet; the slice that needs it designs it.

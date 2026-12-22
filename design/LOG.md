@@ -1,5 +1,16 @@
 # Rating: spec log
 
+## 2026-12-22: page and mod ratings count without a confirm
+
+The human (Merlijn, in the project thread, on a voice call; "bot" is most likely "mod"): "a bot is in essence just a small application. You don't need a kind of generalized principle that is enforced across all bots that it has to prove that it is my voice. That could be a later addition, maybe, um, but for the most part, every mod should just offer an API or tool API so that um, mods can interact with each other. They can integrate, and it is to a human being evaluate whether a particular integration is or not." And: "so the general notion of voice is not necessary." And, earlier the same call: "why should agent evaluation be a draft state? It's just what the agent thinks, and that's fine."
+
+- F-AGT-6 added (must, said): what a person rates on the page, and what an approved mod states as a person or an agent, counts at once.
+- F-AGT-2 changed: another mod's assessment is no longer a draft; the creator's choice of judges still decides whether it counts.
+- FUNCTIONAL Later: the line on an outside caller's voice narrowed to the person's coding agent, without the signature condition.
+- unchanged: F-AGT-3 and the VISION trade-off "V5 beats V6", a coding agent still drafts through the toolset. The human's words do not name it.
+- deferred: F-AGT-6 in TECHNICAL, Not designed yet.
+- split check: none (no requirement moved).
+
 ## 2026-12-19: F-PF-1 to F-PF-4, people-first rating
 
 The dogfood-triage R1 contract adds a people-first lens. Each cell gives
