@@ -60,10 +60,11 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.4 People and agents (serves V5, V6)
 
 - **F-AGT-1** The rater role rates in its own agent voice, as opinions, through one awaited turn that returns its rating or a refused, unavailable, failed, claim-held or session-limit result. Claim-held means a turn in flight already holds the role's claim on that entry, without taking a second claim. Session-limit means the participant has reached the live-session cap, apart from other unavailability. Each ask shows it the scale's title, one entry and the dimensions; never another entry, rating or score.
-- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. An outside caller of C2 submits assessments only as drafts the participant confirms on attitudes; those become the person's ratings.
+- **F-AGT-2** The creator enables judges per scale and names the dimensions each judge rates. A C1 role judge rates in its own voice as an assessment under the same blind ask as F-AGT-1. Another mod's assessment as an agent counts only on a dimension the creator gave that voice to judge.
 - **F-AGT-3** A person's own coding agent rates through the toolset only as drafts; the person confirms each on attitudes, and it then counts as their rating, shown as agent-assisted. A request to state in the agent's own voice is refused and writes nothing.
 - **F-AGT-4** Two people's agents on one model are two authors.
 - **F-AGT-5** An agent outside the space's roles uses the interface's calls as tools (attitudes `F-AGT-5`), within the participant's consent: it lists scales, adds or creates entries, drafts ratings with a basis, reads scores and takes work. A call outside that consent is refused, and so is a creator's call on a scale the agent did not open; neither writes anything.
+- **F-AGT-6** A rating a person gives on rating's page counts at once as theirs. Another mod the participant approved states ratings through the interface as the person's or as an agent's, as it says; each counts at once and names that mod (attitudes `F-AGT-6`). In a shared space, F-SHA-2 holds.
 
 ### 2.5 Worklist and interface (serves V6)
 
@@ -126,6 +127,6 @@ agent-assisted; the tenth stays empty. The page shows each as it arrives.
 
 ## 4. Later
 
-- An outside caller rates in its own agent voice, once the caller's signature reaches attitudes (attitudes `F-AGT-6`).
+- A person's own coding agent rates through the toolset in its own agent voice.
 - A cell opens to superseded and retracted ratings and its full history.
 - A person retracts a confirmed rating on rating's own page.
