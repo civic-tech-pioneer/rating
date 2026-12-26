@@ -5,7 +5,7 @@ SPACE = 'rating-consumer-flow'
 
 
 def main():
-    with served('rating-consumer-', 'tests/consumer') as (env, preview):
+    with served('rating-consumer-', 'tests/consumer-network') as (env, preview):
         frame = {'title': 'Peer scale', 'purpose': '', 'open-entries': True,
                  'preset': 'eisenhower', 'archived': False, 'muted': []}
         assert page(preview, 'rating', 'api.open-scale', {'space': SPACE,
@@ -67,9 +67,21 @@ def main():
         assert cell()['count'] == 0  # F-AGT-2: taking judge grant back excludes assessment
         ok(preview, 'rating', 'api.configure-agent-judge', {'scale': scale,
             'mod': 'local/rating-consumer', 'dimension': dim, 'on': True})
+        other = dict(peer, basis='opinion', milli=4000)
+        other_id = ok(preview, 'rating-consumer-two', 'api.try-rate-as', other)
+        assert cell()['count'] == 1  # assessments lens keeps the first mod's judge only
+        agent_lens_all = {'population': 'agents', 'basis': 'both'}
+        agents = next(row for row in ok(preview, 'rating', 'api.cells',
+            {'scale': scale, 'lens': agent_lens_all})
+            if row['subject'] == item and row['dimension'] == dim)
+        assert agents['count'] == 2 and {row['id'] for row in agents['ratings']} == {agent_id, other_id}, agents  # F-AGT-6: two mods' agent voices stay side by side
         peer['milli'] = 5000
         replaced = ok(preview, 'rating-consumer', 'api.try-rate-as', peer)
         assert cell()['ratings'][0]['id'] == replaced and replaced != agent_id  # F-AGT-6: same mod's agent voice replaces its prior rating
+        agents = next(row for row in ok(preview, 'rating', 'api.cells',
+            {'scale': scale, 'lens': agent_lens_all})
+            if row['subject'] == item and row['dimension'] == dim)
+        assert agents['count'] == 2 and {row['id'] for row in agents['ratings']} == {other_id, replaced}, agents  # F-AGT-6: the other mod's agent rating remains current
         ok(preview, 'rating-consumer', 'api.try-draft',
             {'scale': scale, 'subject': item, 'dimension': dim})
         drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})

@@ -1,0 +1,66 @@
+package mods:rating@0.3.0;
+
+interface api {
+  use mods:attitudes/api@0.2.0.{role-failure-detailed, statement-attribution};
+  enum direction { value, factor, cost }
+  enum population { people, agents, both, people-first }
+  enum basis-filter { opinions, assessments, both }
+  record lens { population: population, basis: basis-filter }
+  record frame { title: string, purpose: string, open-entries: bool, preset: option<string>, archived: bool, muted: list<string> }
+  record dimension { id: string, name: string, description: string, low: string, high: string, direction: direction, weight: u32, dropped: bool }
+  record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32 }
+  record entry { id: string, subject: string, title: string, body: string, link: option<string>, origin: string }
+  record role-config { name: string, profile: string, dimension: string, judge: bool }
+  record agent-judge { mod: string, dimension: string }
+  record scale-view { id: string, space: string, creator: string, frame: frame, dimensions: list<dimension>, entries: list<entry>, roles: list<role-config> }
+  variant rating-value { milli(u32), declined }
+  record rating-history { id: string, author: string, voice: string, basis: string, state: string, value: option<u32>, source: string, seq: u64 }
+  record cell-row { subject: string, dimension: string, count: u32, mean: option<f64>, spread: f64, split: bool, divergence: bool, ratings: list<rating-history>, lens: lens, decided-by: option<population> }
+  record dimension-part { dimension: string, count: u32, mean: option<f64>, spread: f64, part: option<f64>, decided-by: option<population> }
+  record score-row { subject: string, score: option<f64>, override-value: option<u32>, place: option<u32>, value: option<f64>, factor: option<f64>, cost: option<f64>, parts: list<dimension-part>, missing: list<string>, splits: list<string>, divergences: list<string>, quadrant: option<string>, lens: lens }
+  record work-item { subject: string, dimension: string, need: string, reason: string, priority: u32, lens: lens, decided-by: option<population> }
+  record demo-answer { idea: string, role: string, value: list<u8> }
+  record demo-run { scale: string, done: u32, total: u32 }
+  record member-row { key: string, convener: bool, this-home: bool, state: string, seq: option<u64>, seen: option<u64>, reason: option<string> }
+  record share-result { seq: u64, ratings: u32, written: bool }
+  scales: async func(space: string, archived: bool) -> result<list<scale-row>, string>;
+  open-scale: async func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
+  get: async func(scale: string) -> result<scale-view, string>;
+  set-frame: async func(scale: string, frame: frame) -> result<_, string>;
+  archive: async func(scale: string, on: bool) -> result<_, string>;
+  set-dim: async func(scale: string, dimension: dimension) -> result<string, string>;
+  add: async func(scale: string, subjects: list<string>) -> result<_, string>;
+  allow-kind: async func(scale: string, kind: string) -> result<_, string>;
+  create: async func(scale: string, title: string, body: string, link: option<string>) -> result<string, string>;
+  remove: async func(scale: string, subjects: list<string>) -> result<_, string>;
+  rate: async func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, draft: bool, source: option<string>) -> result<string, string>;
+  rate-as: async func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, voice: string, source: option<string>) -> result<string, string>;
+  configure-agent-judge: async func(scale: string, mod: string, dimension: string, on: bool) -> result<_, string>;
+  agent-judges: async func(scale: string) -> result<list<agent-judge>, string>;
+  retract: async func(scale: string, subject: string, dimension: string) -> result<_, string>;
+  override: async func(scale: string, subject: string, milli: option<u32>) -> result<_, string>;
+  scores: async func(scale: string, lens: lens) -> result<list<score-row>, string>;
+  cells: async func(scale: string, lens: lens) -> result<list<cell-row>, string>;
+  worklist: async func(scale: string, lens: lens, taker: option<string>) -> result<list<work-item>, string>;
+  inspect: async func(scale: string, subject: string, dimension: option<string>) -> result<list<rating-history>, string>;
+  attributions: async func(scale: string, ids: list<string>) -> result<list<statement-attribution>, string>;
+  configure-role: async func(scale: string, name: string, profile: string, dimension: string, judge: bool) -> result<_, string>;
+  prepare-role-item: async func(scale: string, name: string, subject: string, dimension: string) -> result<string, string>;
+  role-turn: async func(scale: string, name: string, subject: string, dimension: string) -> result<string, role-failure-detailed>;
+  run-demo: async func(space: string, answers: list<demo-answer>) -> result<demo-run, string>;
+  members: async func(space: string) -> result<list<member-row>, string>;
+  share: async func(space: string) -> result<share-result, string>;
+}
+interface changes {
+  use watane:host/refusal@0.2.0.{code};
+  scores-changed: async func(scale: string) -> result<_, code>;
+}
+world rating {
+  import watane:host/state@0.2.0;
+  import watane:host/caller@0.2.0;
+  import mods:attitudes/api@0.2.0;
+  import mods:attitudes/sharing@0.2.0;
+  export mods:attitudes/changes@0.2.0;
+  import changes;
+  export api;
+}

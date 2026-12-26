@@ -1,0 +1,9 @@
+package mods:rating-consumer-two@0.2.0;
+interface api {
+  use mods:attitudes/api@0.2.0.{role-failure-detailed};
+  try-rate-as: async func(scale: string, subject: string, dimension: string, voice: string, basis: string, milli: u32) -> result<string, string>;
+}
+world rating-consumer-two {
+  import mods:rating/api@0.3.0;
+  export api;
+}

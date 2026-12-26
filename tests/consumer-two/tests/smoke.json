@@ -1,0 +1,25 @@
+{
+  "fakes": {
+    "mods:rating/api": {
+      "rate-as": {
+        "err": "test"
+      }
+    }
+  },
+  "steps": [
+    {
+      "call": "api.try-rate-as",
+      "args": {
+        "scale": "s",
+        "subject": "i",
+        "dimension": "d",
+        "voice": "agent",
+        "basis": "opinion",
+        "milli": 5000
+      },
+      "returns": {
+        "err": "test"
+      }
+    }
+  ]
+}

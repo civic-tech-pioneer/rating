@@ -1,0 +1,8 @@
+{
+  "local_providers": {
+    "rating-consumer": "../consumer",
+    "rating-consumer-two": "../consumer-two",
+    "rating": "../..",
+    "attitudes": "../../../attitudes"
+  }
+}
