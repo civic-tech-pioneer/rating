@@ -569,6 +569,43 @@ fn rate_refusal(shared: bool, identity: &str, draft: bool) -> Option<&'static st
     None
 }
 
+/// Direct C2 statements belong to pages and authenticated mod callers, never MCP toolset agents.
+fn direct_rate_refusal(shared: bool, identity: &str, voice: &str) -> Option<&'static str> {
+    if shared {
+        return Some("shared_page_only");
+    }
+    if identity.starts_with("agent:") {
+        return Some("caller_requires_draft");
+    }
+    if voice != "self" && voice != "agent" {
+        return Some("invalid_voice");
+    }
+    if identity == "page" && voice == "agent" {
+        return Some("caller_requires_draft");
+    }
+    if identity != "page" && !valid_mod_identity(identity) {
+        return Some("caller_unavailable");
+    }
+    None
+}
+
+fn valid_mod_identity(identity: &str) -> bool {
+    identity.split_once('/').is_some_and(|(publisher, name)| {
+        !publisher.is_empty()
+            && !name.is_empty()
+            && !name.contains('/')
+            && !identity.chars().any(char::is_control)
+    })
+}
+
+fn agent_judge(frame: &Value, identity: &str, dimension: &str) -> bool {
+    frame["agent_judges"].as_array().is_some_and(|judges| {
+        judges
+            .iter()
+            .any(|row| row["mod"] == identity && row["dimension"] == dimension)
+    })
+}
+
 async fn frame_of(scale: &str) -> Result<(attitudes::SubjectRecord, Value, api::Frame), String> {
     let (subject, value) = model::scale_frame(scale).await?;
     let frame = model::read_frame(&value)?;
@@ -820,7 +857,11 @@ fn accepted(
                 })
             })
         });
-        if !judge {
+        let external_judge = item
+            .voice
+            .strip_prefix("agent:local/rating/for:")
+            .is_some_and(|identity| agent_judge(frame, identity, dimension));
+        if !judge && !external_judge {
             return false;
         }
     }
@@ -1988,6 +2029,111 @@ impl api::Guest for Mod {
         changed(&scale).await;
         Ok(result)
     }
+    async fn rate_as(
+        scale: String,
+        subject: String,
+        dimension: String,
+        value: api::RatingValue,
+        basis: String,
+        voice: String,
+        source: Option<String>,
+    ) -> Result<String, String> {
+        let identity = caller::identity()?;
+        let frame = frame_of(&scale).await;
+        let shared = frame
+            .as_ref()
+            .is_ok_and(|(record, _, _)| shared::is_shared(&record.space));
+        if let Some(code) = direct_rate_refusal(shared, &identity, &voice) {
+            return Err(code.into());
+        }
+        let (record, frame_value, _) = frame?;
+        let entry = matching_entry(&scale, &subject, &record.space).await?;
+        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
+        if dim.refs.first() != Some(&scale) {
+            return Err("dimension_missing".into());
+        }
+        if !matches!(basis.as_str(), "opinion" | "assessment") {
+            return Err("invalid_basis".into());
+        }
+        if voice == "agent"
+            && basis == "assessment"
+            && !agent_judge(&frame_value, &identity, &dimension)
+        {
+            return Err("judge_not_configured".into());
+        }
+        let bytes = match value {
+            api::RatingValue::Milli(milli) if (1000..=9000).contains(&milli) => {
+                milli.to_string().into_bytes()
+            }
+            api::RatingValue::Declined => b"declined".to_vec(),
+            _ => return Err("invalid_rating".into()),
+        };
+        let cell = match cell_subject(&record.space, &entry.id, &dimension).await? {
+            Some(id) => id,
+            None => {
+                let id = model::subject(
+                    &record.space,
+                    model::CELL,
+                    &format!("{} / {}", entry.title, dim.title),
+                    "",
+                    vec![entry.id.clone(), dimension.clone()],
+                )
+                .await?;
+                let mut index = cell_index(&record.space);
+                index.insert(id.clone(), (entry.id.clone(), dimension.clone()));
+                if let Ok(bytes) = serde_json::to_vec(&index) {
+                    state_put(&format!("rating-cell-index:{}", record.space), &bytes)?;
+                }
+                id
+            }
+        };
+        // The host gives the immediate caller. No C2 argument can choose the mod named to C1.
+        let named_mod = (identity != "page").then_some(identity.as_str());
+        let provenance = attitudes::SourceProvenance {
+            source: source.unwrap_or_else(|| "rating".into()),
+        };
+        let result = attitudes::state_as(
+            &record.space,
+            &cell,
+            model::SCORE,
+            &bytes,
+            &basis,
+            &provenance,
+            &voice,
+            named_mod,
+        )
+        .await?;
+        changed(&scale).await;
+        Ok(result)
+    }
+    async fn configure_agent_judge(
+        scale: String,
+        mod_: String,
+        dimension: String,
+        on: bool,
+    ) -> Result<(), String> {
+        local_only(&scale_space(&scale).await?)?;
+        let (record, mut frame) = model::ensure_creator(&scale).await?;
+        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
+        if dim.space != record.space || dim.refs.first() != Some(&scale) {
+            return Err("dimension_missing".into());
+        }
+        if !valid_mod_identity(&mod_) {
+            return Err("invalid_mod".into());
+        }
+        let mut judges = frame["agent_judges"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        judges.retain(|row| row["mod"] != mod_ || row["dimension"] != dimension);
+        if on {
+            judges.push(json!({"mod":mod_,"dimension":dimension}));
+        }
+        frame["agent_judges"] = json!(judges);
+        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
+        changed(&scale).await;
+        Ok(())
+    }
     async fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;
         if caller::identity()? == "page" {
@@ -2186,6 +2332,13 @@ impl api::Guest for Mod {
         }
         result.sort_by_key(|item| item.seq);
         Ok(result)
+    }
+    async fn attributions(
+        scale: String,
+        ids: Vec<String>,
+    ) -> Result<Vec<attitudes::StatementAttribution>, String> {
+        let space = scale_space(&scale).await?;
+        attitudes::attributions(&space, &ids).await
     }
     async fn configure_role(
         scale: String,
@@ -3107,6 +3260,31 @@ mod tests {
         );
         assert_eq!(rate_refusal(false, "agent:laptop", true), None);
         assert_eq!(rate_refusal(false, "local/rating", false), None);
+    }
+
+    #[test]
+    fn s628_ac3_direct_calls_refuse_toolset_and_shared_space() {
+        assert_eq!(
+            direct_rate_refusal(false, "agent:laptop", "self"),
+            Some("caller_requires_draft")
+        );
+        assert_eq!(
+            direct_rate_refusal(true, "local/triage", "agent"),
+            Some("shared_page_only")
+        );
+        assert_eq!(
+            direct_rate_refusal(false, "page", "agent"),
+            Some("caller_requires_draft")
+        );
+        assert_eq!(direct_rate_refusal(false, "local/triage", "self"), None);
+    }
+
+    #[test]
+    fn s628_ac2_agent_assessment_needs_creator_judge_dimension() {
+        let frame = json!({"agent_judges":[{"mod":"local/triage","dimension":"effort"}]});
+        assert!(agent_judge(&frame, "local/triage", "effort"));
+        assert!(!agent_judge(&frame, "local/triage", "importance"));
+        assert!(!agent_judge(&frame, "local/other", "effort"));
     }
 
     #[test]

@@ -3,7 +3,8 @@
 pub mod api {
     use crate::mods::attitudes::api as raw;
     pub use crate::mods::attitudes::api::{
-        Attitude, ChangeSet, RoleFailureDetailed, SourceProvenance, SubjectRecord,
+        Attitude, ChangeSet, RoleFailureDetailed, SourceProvenance, StatementAttribution,
+        SubjectRecord,
     };
     #[cfg(test)]
     pub use raw::Provenance;
@@ -65,6 +66,38 @@ pub mod api {
             voice.into(),
         )
         .await
+    }
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches the provider WIT call exactly"
+    )]
+    pub async fn state_as(
+        space: &str,
+        subject: &str,
+        kind: &str,
+        value: &[u8],
+        basis: &str,
+        prov: &SourceProvenance,
+        voice: &str,
+        named_mod: Option<&str>,
+    ) -> Result<String, String> {
+        raw::state_as(
+            space.into(),
+            subject.into(),
+            kind.into(),
+            value.to_vec(),
+            basis.into(),
+            prov.clone(),
+            voice.into(),
+            named_mod.map(str::to_string),
+        )
+        .await
+    }
+    pub async fn attributions(
+        space: &str,
+        ids: &[String],
+    ) -> Result<Vec<raw::StatementAttribution>, String> {
+        raw::attributions(space.into(), ids.to_vec()).await
     }
     pub async fn draft(
         space: &str,
