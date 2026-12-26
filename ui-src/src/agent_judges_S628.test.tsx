@@ -2,10 +2,14 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
-import App from './App';
+import App, { readable } from './App';
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
+
+test('s628_r1_invalid_mod_explains_the_accepted_identity', () => {
+  expect(readable('invalid_mod')).toContain('local/triage');
+});
 
 test('s628_ac3_creator_grants_mutes_and_removes_a_mod_agent_judge', async () => {
   const calls: { name: string; args: any }[] = [];
@@ -18,6 +22,7 @@ test('s628_ac3_creator_grants_mutes_and_removes_a_mod_agent_judge', async () => 
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'Effort', description: '', low: 'low', high: 'high', direction: 'cost', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 7, spread: 0, split: false, divergence: false, ratings: [rating], lens: args.lens, 'decided-by': 'agents' }] };
     if (name === 'api.attributions') return { ok: [{ id: 'a1', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] };
+    if (name === 'api.inspect') return { ok: [rating] };
     if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     if (name === 'api.agent-judges') return { ok: judges };
     if (name === 'api.configure-agent-judge') { judges = args.on ? [{ mod: args.mod, dimension: args.dimension }] : []; return { ok: null }; }
@@ -41,4 +46,6 @@ test('s628_ac3_creator_grants_mutes_and_removes_a_mod_agent_judge', async () => 
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-frame' && call.args.frame.muted.includes('agent:local/rating/for:local/triage'))).toBe(true)); // F-AGT-2
   root.querySelector<HTMLButtonElement>('.remove-agent-judge')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.configure-agent-judge' && call.args.on === false)).toBe(true)); // F-AGT-2
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.querySelector('.inspect-row')?.textContent).toContain('not counted')); // P1.10: a past de-judged assessment remains inspectable but does not count
 });

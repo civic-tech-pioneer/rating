@@ -590,12 +590,16 @@ fn direct_rate_refusal(shared: bool, identity: &str, voice: &str) -> Option<&'st
 }
 
 fn valid_mod_identity(identity: &str) -> bool {
-    identity.split_once('/').is_some_and(|(publisher, name)| {
-        !publisher.is_empty()
-            && !name.is_empty()
-            && !name.contains('/')
-            && !identity.chars().any(char::is_control)
-    })
+    identity.len() <= 256
+        && identity.split_once('/').is_some_and(|(publisher, name)| {
+            !name.contains('/')
+                && [publisher, name].into_iter().all(|part| {
+                    let mut chars = part.chars();
+                    chars.next().is_some_and(|ch| ch.is_ascii_alphanumeric())
+                        && chars
+                            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+                })
+        })
 }
 
 fn agent_judge(frame: &Value, identity: &str, dimension: &str) -> bool {
@@ -753,6 +757,58 @@ async fn matching_entry(scale: &str, subject: &str, space: &str) -> Result<api::
         .into_iter()
         .find(|e| e.subject == subject)
         .ok_or("entry_missing".into())
+}
+
+/// Shared validation for legacy `rate` and direct `rate-as`; a shared rating stages before a
+/// cell is needed, while a local rating passes the same prepared value to C1.
+async fn rating_target(
+    scale: &str,
+    space: &str,
+    subject: &str,
+    dimension: &str,
+    value: api::RatingValue,
+    basis: &str,
+) -> Result<(api::Entry, attitudes::SubjectRecord, Vec<u8>), String> {
+    let entry = matching_entry(scale, subject, space).await?;
+    let dim = model::ensure_kind(dimension, model::DIMENSION).await?;
+    if dim.refs.first().is_none_or(|id| id != scale) {
+        return Err("dimension_missing".into());
+    }
+    if !matches!(basis, "opinion" | "assessment") {
+        return Err("invalid_basis".into());
+    }
+    let bytes = match value {
+        api::RatingValue::Milli(milli) if (1000..=9000).contains(&milli) => {
+            milli.to_string().into_bytes()
+        }
+        api::RatingValue::Declined => b"declined".to_vec(),
+        _ => return Err("invalid_rating".into()),
+    };
+    Ok((entry, dim, bytes))
+}
+
+async fn rating_cell(
+    space: &str,
+    entry: &api::Entry,
+    dim: &attitudes::SubjectRecord,
+) -> Result<String, String> {
+    if let Some(id) = cell_subject(space, &entry.id, &dim.id).await? {
+        return Ok(id);
+    }
+    let id = model::subject(
+        space,
+        model::CELL,
+        &format!("{} / {}", entry.title, dim.title),
+        "",
+        vec![entry.id.clone(), dim.id.clone()],
+    )
+    .await?;
+    let mut index = cell_index(space);
+    index.insert(id.clone(), (entry.id.clone(), dim.id.clone()));
+    if let Ok(bytes) = serde_json::to_vec(&index) {
+        state_put(&format!("rating-cell-index:{space}"), &bytes)?;
+    }
+    Ok(id)
 }
 
 async fn cell_subject(space: &str, entry: &str, dimension: &str) -> Result<Option<String>, String> {
@@ -1957,44 +2013,13 @@ impl api::Guest for Mod {
             return Err(code.into());
         }
         let (record, _, _) = frame?;
-        let entry = matching_entry(&scale, &subject, &record.space).await?;
-        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
-        if dim.refs.first() != Some(&scale) {
-            return Err("dimension_missing".into());
-        }
-        if !matches!(basis.as_str(), "opinion" | "assessment") {
-            return Err("invalid_basis".into());
-        }
-        let bytes = match value {
-            api::RatingValue::Milli(milli) if (1000..=9000).contains(&milli) => {
-                milli.to_string().into_bytes()
-            }
-            api::RatingValue::Declined => b"declined".to_vec(),
-            _ => return Err("invalid_rating".into()),
-        };
+        let (entry, dim, bytes) =
+            rating_target(&scale, &record.space, &subject, &dimension, value, &basis).await?;
         if shared::is_shared(&record.space) {
             return stage_rating(&scale, &record.space, &entry.id, &dimension, &bytes, &basis)
                 .await;
         }
-        let cell = match cell_subject(&record.space, &entry.id, &dimension).await? {
-            Some(id) => id,
-            None => {
-                let id = model::subject(
-                    &record.space,
-                    model::CELL,
-                    &format!("{} / {}", entry.title, dim.title),
-                    "",
-                    vec![entry.id.clone(), dimension.clone()],
-                )
-                .await?;
-                let mut index = cell_index(&record.space);
-                index.insert(id.clone(), (entry.id.clone(), dimension.clone()));
-                if let Ok(bytes) = serde_json::to_vec(&index) {
-                    state_put(&format!("rating-cell-index:{}", record.space), &bytes)?;
-                }
-                id
-            }
-        };
+        let cell = rating_cell(&record.space, &entry, &dim).await?;
         let caller_identity = caller::identity()?;
         let source = source.unwrap_or_else(|| "rating".into());
         let provenance = attitudes::SourceProvenance {
@@ -2048,50 +2073,20 @@ impl api::Guest for Mod {
             return Err(code.into());
         }
         let (record, frame_value, _) = frame?;
-        let entry = matching_entry(&scale, &subject, &record.space).await?;
-        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
-        if dim.refs.first() != Some(&scale) {
-            return Err("dimension_missing".into());
-        }
-        if !matches!(basis.as_str(), "opinion" | "assessment") {
-            return Err("invalid_basis".into());
-        }
+        let (entry, dim, bytes) =
+            rating_target(&scale, &record.space, &subject, &dimension, value, &basis).await?;
         if voice == "agent"
             && basis == "assessment"
             && !agent_judge(&frame_value, &identity, &dimension)
         {
             return Err("judge_not_configured".into());
         }
-        let bytes = match value {
-            api::RatingValue::Milli(milli) if (1000..=9000).contains(&milli) => {
-                milli.to_string().into_bytes()
-            }
-            api::RatingValue::Declined => b"declined".to_vec(),
-            _ => return Err("invalid_rating".into()),
-        };
-        let cell = match cell_subject(&record.space, &entry.id, &dimension).await? {
-            Some(id) => id,
-            None => {
-                let id = model::subject(
-                    &record.space,
-                    model::CELL,
-                    &format!("{} / {}", entry.title, dim.title),
-                    "",
-                    vec![entry.id.clone(), dimension.clone()],
-                )
-                .await?;
-                let mut index = cell_index(&record.space);
-                index.insert(id.clone(), (entry.id.clone(), dimension.clone()));
-                if let Ok(bytes) = serde_json::to_vec(&index) {
-                    state_put(&format!("rating-cell-index:{}", record.space), &bytes)?;
-                }
-                id
-            }
-        };
+        let cell = rating_cell(&record.space, &entry, &dim).await?;
         // The host gives the immediate caller. No C2 argument can choose the mod named to C1.
         let named_mod = (identity != "page").then_some(identity.as_str());
+        let source = source.unwrap_or_else(|| "rating".into());
         let provenance = attitudes::SourceProvenance {
-            source: source.unwrap_or_else(|| "rating".into()),
+            source: named_mod.map_or_else(|| source.clone(), |mod_| caller_source(mod_, &source)),
         };
         let result = attitudes::state_as(
             &record.space,
@@ -2352,8 +2347,60 @@ impl api::Guest for Mod {
         scale: String,
         ids: Vec<String>,
     ) -> Result<Vec<attitudes::StatementAttribution>, String> {
-        let space = scale_space(&scale).await?;
-        attitudes::attributions(&space, &ids).await
+        let view = Self::get(scale).await?;
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted: std::collections::BTreeSet<&str> = ids.iter().map(String::as_str).collect();
+        let pairs: std::collections::BTreeSet<(String, String)> = view
+            .entries
+            .iter()
+            .flat_map(|entry| {
+                view.dimensions
+                    .iter()
+                    .map(move |dimension| (entry.id.clone(), dimension.id.clone()))
+            })
+            .collect();
+        let mut allowed = std::collections::BTreeSet::new();
+        for (pair, records) in all_cell_records(&view.space).await? {
+            if pairs.contains(&pair) {
+                allowed.extend(
+                    records
+                        .iter()
+                        .filter(|record| wanted.contains(record.id.as_str()))
+                        .map(|record| record.id.clone()),
+                );
+            }
+        }
+        if !shared::is_shared(&view.space) {
+            for draft in attitudes::drafts(&view.space)
+                .await?
+                .into_iter()
+                .filter(|draft| draft.kind == model::SCORE && wanted.contains(draft.id.as_str()))
+            {
+                if let Ok(subject) = model::get(&draft.subject).await
+                    && subject.kind == model::CELL
+                    && let [entry, dimension] = subject.refs.as_slice()
+                    && pairs.contains(&(entry.clone(), dimension.clone()))
+                    && cell_subject(&view.space, entry, dimension)
+                        .await
+                        .ok()
+                        .flatten()
+                        == Some(subject.id)
+                {
+                    allowed.insert(draft.id);
+                }
+            }
+        }
+        if allowed.is_empty() {
+            return Ok(Vec::new());
+        }
+        let requested: Vec<String> = ids.into_iter().filter(|id| allowed.contains(id)).collect();
+        Ok(attitudes::attributions(&view.space, &requested)
+            .await?
+            .into_iter()
+            .filter(|row| allowed.contains(&row.id))
+            .collect())
     }
     async fn configure_role(
         scale: String,
@@ -3292,6 +3339,38 @@ mod tests {
             Some("caller_requires_draft")
         );
         assert_eq!(direct_rate_refusal(false, "local/triage", "self"), None);
+        assert_eq!(direct_rate_refusal(false, "page", "self"), None);
+        assert_eq!(
+            direct_rate_refusal(false, "agent:laptop", "agent"),
+            Some("caller_requires_draft")
+        );
+        assert_eq!(
+            direct_rate_refusal(false, "local/triage", "forged"),
+            Some("invalid_voice")
+        );
+        assert_eq!(
+            direct_rate_refusal(false, "unverified", "self"),
+            Some("caller_unavailable")
+        );
+    }
+
+    #[test]
+    fn s628_r1_mod_identity_follows_c1_named_mod_grammar() {
+        for identity in ["local/rating", "civic-tech/triage_2.0", "A1/b-2"] {
+            assert!(valid_mod_identity(identity), "{identity}");
+        }
+        for identity in [
+            "local/a b",
+            "local/-bad",
+            "-local/mod",
+            "local/x/y",
+            "local/é",
+            "local/",
+            "/mod",
+        ] {
+            assert!(!valid_mod_identity(identity), "{identity}");
+        }
+        assert!(!valid_mod_identity(&format!("local/{}", "x".repeat(251))));
     }
 
     #[test]

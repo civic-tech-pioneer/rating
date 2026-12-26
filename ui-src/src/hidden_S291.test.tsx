@@ -62,7 +62,7 @@ test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async
 });
 
 test('s628_ac2_self_state_refusal_keeps_the_chosen_number_and_approval_link', async () => {
-  const root = mount({ rate: async () => ({ err: 'not_granted' }) });
+  const root = mount({ rate: async () => ({ err: 'self_state_not_granted' }) });
   await open(root);
   const panel = root.querySelector('.rate-panel')!;
   (Array.from(panel.querySelectorAll('button')).find(button => button.textContent === '7') as HTMLButtonElement).click();
@@ -70,6 +70,14 @@ test('s628_ac2_self_state_refusal_keeps_the_chosen_number_and_approval_link', as
   expect(panel.querySelector('button[aria-pressed="true"]')?.textContent).toBe('7'); // F-AGT-6: the choice remains ready to retry
   expect(panel.querySelector('a')?.href).toContain('attitudes');
   expect(root.querySelector('.progress-count')?.textContent).toContain('3 of 12 entries rated'); // F-RAT-3: refusal never counts
+});
+
+test('s628_r1_plain_missing_grant_keeps_its_kind_approval_message', async () => {
+  const root = mount({ rate: async () => ({ err: 'not_granted' }) });
+  await open(root);
+  (Array.from(root.querySelectorAll('.rate-panel button')).find(button => button.textContent === '7') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('approve rating’s kinds'));
+  expect(root.querySelector('.approval-note')).toBeNull();
 });
 
 test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {

@@ -65,7 +65,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: 2cb31b1297a5ffbee6607e22771aca9e98c74c79 # S626 direct state provider; move to attitudes main before merge
+          ref: c7d575e7be730dfe5f3ab790412a6b9111f7a9a1 # attitudes main, S626 merged
           persist-credentials: false
           path: attitudes
           fetch-depth: 0

@@ -525,6 +525,16 @@
       }
     },
     {
+      "call": "api.rate-as",
+      "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "subject": "not-an-entry", "dimension": "d", "value": {"milli": 5000}, "basis": "opinion", "voice": "self", "source": null},
+      "returns": {"err": "shared_page_only"}
+    },
+    {
+      "call": "api.rate-as",
+      "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "subject": "not-an-entry", "dimension": "d", "value": {"milli": 5000}, "basis": "opinion", "voice": "agent", "source": null},
+      "returns": {"err": "shared_page_only"}
+    },
+    {
       "call": "api.cells",
       "args": {"scale": "local/rating#rating.scale:8iybxo9eeqriirizbkuw4g56z1qjomgxf5njpdgy3ik9nkzwcagy.1", "lens": {"population": "people-first", "basis": "both"}},
       "returns": {"err": "wrong_kind"}

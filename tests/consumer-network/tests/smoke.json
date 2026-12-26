@@ -1,12 +1,18 @@
 {
   "fakes": {
     "mods:rating-consumer/api": {"count-scales": {"ok": 0}},
-    "mods:rating-consumer-two/api": {"try-rate-as": {"err": "fixture"}}
+    "mods:rating-consumer-two/api": {"try-rate-as": {"err": "fixture"}},
+    "mods:rating/api": {"rate-as": {"err": "fixture"}}
   },
   "steps": [
     {
       "call": "api.ping",
       "returns": "network"
+    },
+    {
+      "call": "api.try-rate-as",
+      "args": {"scale": "s", "subject": "i", "dimension": "d", "voice": "self", "basis": "opinion", "milli": 5000},
+      "returns": {"err": "fixture"}
     }
   ]
 }
