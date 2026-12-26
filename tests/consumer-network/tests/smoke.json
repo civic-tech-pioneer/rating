@@ -1,0 +1,12 @@
+{
+  "fakes": {
+    "mods:rating-consumer/api": {"count-scales": {"ok": 0}},
+    "mods:rating-consumer-two/api": {"try-rate-as": {"err": "fixture"}}
+  },
+  "steps": [
+    {
+      "call": "api.ping",
+      "returns": "network"
+    }
+  ]
+}

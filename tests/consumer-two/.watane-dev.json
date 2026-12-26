@@ -1,0 +1,6 @@
+{
+  "local_providers": {
+    "rating": "../..",
+    "attitudes": "../../../attitudes"
+  }
+}

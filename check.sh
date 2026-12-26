@@ -19,7 +19,13 @@ fi
 if [ -f wit/world.wit ]; then
   # The consumer fixture builds against copies of the WIT; they must match the real ones.
   step cmp wit/world.wit tests/consumer/wit/deps/rating/world.wit
+  step cmp wit/world.wit tests/consumer-two/wit/deps/rating/world.wit
+  step cmp wit/world.wit tests/consumer-network/wit/deps/rating/world.wit
+  step cmp tests/consumer-two/wit/world.wit tests/consumer-network/wit/deps/rating-consumer-two/world.wit
+  step cmp tests/consumer/wit/world.wit tests/consumer-network/wit/deps/rating-consumer/world.wit
   step diff -r wit/deps/attitudes/attitudes.wit tests/consumer/wit/deps/attitudes/attitudes.wit
+  step cmp wit/deps/attitudes/attitudes.wit tests/consumer-two/wit/deps/attitudes/attitudes.wit
+  step cmp wit/deps/attitudes/attitudes.wit tests/consumer-network/wit/deps/attitudes/attitudes.wit
   step cmp wit/deps/watane-host/host.wit tests/consumer/wit/deps/watane-host/host.wit
   if [ -f ../attitudes/wit/attitudes.wit ]; then
     step cmp ../attitudes/wit/attitudes.wit wit/deps/attitudes/attitudes.wit
@@ -32,6 +38,8 @@ if [ -f wit/world.wit ]; then
   step watane-dev doctor --json
   step watane-dev test --json
   step watane-dev test --dir tests/consumer --json
+  step watane-dev test --dir tests/consumer-two --json
+  step watane-dev test --dir tests/consumer-network --json
   step python3 tests/role_flow.py  # slow: only a live provider and P12 session prove distinct verified voices.
   step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
   step python3 tests/add_cost_flow.py  # slow: real C1 checks batch add on fresh and established scales.

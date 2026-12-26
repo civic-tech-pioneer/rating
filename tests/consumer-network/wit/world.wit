@@ -1,0 +1,11 @@
+package mods:rating-consumer-network@0.2.0;
+interface api {
+  use mods:rating/api@0.3.0.{rating-value};
+  use mods:attitudes/api@0.2.0.{role-failure-detailed};
+  ping: async func() -> string;
+}
+world rating-consumer-network {
+  import mods:rating-consumer/api@0.2.0;
+  import mods:rating-consumer-two/api@0.2.0;
+  export api;
+}
