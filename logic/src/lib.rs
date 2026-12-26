@@ -1757,6 +1757,7 @@ impl api::Guest for Mod {
             let (subject, value) = model::ensure_creator(&scale).await?;
             let mut next = model::frame_value(&frame, &model::text(&value, "creator")?);
             next["roles"] = value["roles"].clone();
+            next["agent_judges"] = value["agent_judges"].clone();
             next["external_kinds"] = value["external_kinds"].clone();
             if value["demo"] == true {
                 next["demo"] = json!(true);
@@ -2133,6 +2134,20 @@ impl api::Guest for Mod {
         model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
         changed(&scale).await;
         Ok(())
+    }
+    async fn agent_judges(scale: String) -> Result<Vec<api::AgentJudge>, String> {
+        let (_, frame) = model::scale_frame(&scale).await?;
+        Ok(frame["agent_judges"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| {
+                Some(api::AgentJudge {
+                    mod_: row["mod"].as_str()?.to_string(),
+                    dimension: row["dimension"].as_str()?.to_string(),
+                })
+            })
+            .collect())
     }
     async fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;

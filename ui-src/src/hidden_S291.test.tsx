@@ -19,6 +19,7 @@ function mount(opts: { rate?: () => Promise<any>; scales?: unknown[]; self?: Pro
   const ownWork = entries.slice(3).flatMap(entry => dims.filter(dim => !(entry.subject === 's3' && dim.id === 'd1'))
     .map(dim => ({ subject: entry.subject, dimension: dim.id, need: 'rate', reason: '', priority: 1000 })));
   window.watane = { on: () => undefined, call: async (name, args: any) => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: opts.scales ?? [{ id: 'sc', frame, entries: 12, ratings: 30, splits: 4 }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
@@ -28,7 +29,7 @@ function mount(opts: { rate?: () => Promise<any>; scales?: unknown[]; self?: Pro
     if (name === 'api.worklist' && args.taker === 'self' && opts.self) await opts.self;
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? ownWork
       : [{ subject: 's0', dimension: 'd1', need: 'split', reason: 'Spread 3', priority: 700 }, { subject: 's1', dimension: 'd2', need: 'divergence', reason: 'People 2, agents 8', priority: 600 }] };
-    if (name === 'api.rate') return opts.rate ? opts.rate() : { ok: 'draft' };
+    if (name === 'api.rate-as') return opts.rate ? opts.rate() : { ok: 'draft' };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -58,6 +59,17 @@ test('ac2_half_rated_entry_is_unrated_and_a_queued_rating_counts_at_once', async
   (Array.from(root.querySelectorAll('aside button')).find(b => b.textContent === 'Idea 3 · d2') as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
   await vi.waitFor(() => expect(root.querySelector('.progress-count')?.textContent).toContain('4 of 12 entries rated')); // F-RAT-3: progress counts a fully rated entry
+});
+
+test('s628_ac2_self_state_refusal_keeps_the_chosen_number_and_approval_link', async () => {
+  const root = mount({ rate: async () => ({ err: 'not_granted' }) });
+  await open(root);
+  const panel = root.querySelector('.rate-panel')!;
+  (Array.from(panel.querySelectorAll('button')).find(button => button.textContent === '7') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(panel.textContent).toContain("Rating can't state as you yet. Allow it on Attitudes, then rate again.")); // F-AGT-6
+  expect(panel.querySelector('button[aria-pressed="true"]')?.textContent).toBe('7'); // F-AGT-6: the choice remains ready to retry
+  expect(panel.querySelector('a')?.href).toContain('attitudes');
+  expect(root.querySelector('.progress-count')?.textContent).toContain('3 of 12 entries rated'); // F-RAT-3: refusal never counts
 });
 
 test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {

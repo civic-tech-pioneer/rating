@@ -54,15 +54,18 @@ def main():
                 'name': 'rater-one', 'profile': 'personal-rater',
                 'dimension': personal_view['dimensions'][0]['id'], 'judge': False})
             window.keyboard.press('1')
-            drafts = []
+            stated = []
             for _ in range(30):
-                drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
-                if drafts:
+                stated = ok(preview, 'rating', 'api.inspect', {'scale': personal['id'],
+                    'subject': personal_view['entries'][0]['subject'],
+                    'dimension': personal_view['dimensions'][0]['id']})
+                if any(row['voice'] == 'self' and row['value'] == 1000 and row['state'] == 'stated'
+                       for row in stated):
                     break
                 time.sleep(0.1)
-            assert len(drafts) == 1, drafts
-            ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
-                'decisions': [{'id': drafts[0]['id'], 'action': 'confirm', 'value': None}]})
+            assert any(row['voice'] == 'self' and row['value'] == 1000 and row['state'] == 'stated'
+                       for row in stated), stated  # F-AGT-6: the page key counts immediately
+            assert not ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})  # F-AGT-6: no confirmation trip
             window.get_by_role('button', name='Show scores').click()
             window.get_by_text('Value').first.wait_for()
             demo_space = 'rating-demo'

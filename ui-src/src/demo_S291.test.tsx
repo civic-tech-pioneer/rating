@@ -24,8 +24,10 @@ async function mount(handler: (name: string, args: any) => unknown) {
     calls.push(name);
     const answer = await handler(name, args);
     if (answer !== undefined) return answer;
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [] };
     if (name === 'api.get') return { ok: view };
+    if (name === 'api.inspect') return { ok: [] };
     if (['api.cells', 'api.scores', 'api.worklist'].includes(name)) return { ok: [] };
     return { err: 'unexpected call' };
   } };
@@ -98,7 +100,7 @@ test('ac4_a_stopped_run_leaves_no_step_note', async () => {
   expect(root.textContent).not.toContain('Running the demo');
 });
 
-test('ac6_confirm_links_carry_the_space_and_the_drafts_view', async () => {
+test('ac6_inspection_draft_links_carry_the_space_and_the_drafts_view', async () => {
   const one = { ...view, entries: [view.entries[0]] };
   const { root } = await mount((name, args) => {
     if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 1, ratings: 0, splits: 0 }] };
@@ -106,8 +108,10 @@ test('ac6_confirm_links_carry_the_space_and_the_drafts_view', async () => {
     if (name === 'api.worklist' && args.taker === 'self') return { ok: [{ subject: 'item0', dimension: 'importance', need: 'rate', reason: '', priority: 1000 }] };
   });
   Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
-  await vi.waitFor(() => expect(root.textContent).toContain('Confirm them on the attitudes page'));
-  const confirm = Array.from(root.querySelectorAll('a')).find(a => a.textContent === 'Confirm them on the attitudes page') as HTMLAnchorElement;
+  await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Confirm drafts and retract your confirmed ratings on the attitudes page'));
+  const confirm = Array.from(root.querySelectorAll('a')).find(a => a.textContent === 'Confirm drafts and retract your confirmed ratings on the attitudes page') as HTMLAnchorElement;
   expect(new URL(confirm.href).search).toBe('?space=default');
   expect(new URL(confirm.href).hash).toBe('#drafts');
 });

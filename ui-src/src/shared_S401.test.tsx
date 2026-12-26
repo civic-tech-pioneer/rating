@@ -28,6 +28,7 @@ function mount(opts: Opts = {}) {
   const ratings = opts.ratings ?? [row(ME, 7000), row(ME, 3000, 'pending', null), row(BOB, 9000)];
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     calls.push({ name, args });
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 1, ...(opts.listed ?? { ratings: 3, splits: 0 }) }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.members') return { ok: members };

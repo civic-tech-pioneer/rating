@@ -47,21 +47,22 @@ Any other mod can refer to a `rating.item` as a subject.
 
 | Kind | Subject | Value | Counts when |
 |---|---|---|---|
-| `rating.frame` | scale | title, purpose, entry policy, preset, muted voices, archived, creator identity, and role configs stored alongside frame fields | its author is the scale's creator |
+| `rating.frame` | scale | title, purpose, entry policy, preset, muted voices, archived, creator identity, role configs and external agent judge grants stored alongside frame fields | its author is the scale's creator |
 | `rating.dim` | dimension | name, description, low, high, direction, weight (milli > 0), dropped | the creator |
 | `rating.include` | entry | in or out | `add` and `create` allow any granted caller when the entry policy is open; `remove` is creator only |
-| `rating.score` | cell | milli 1000..9000, or `declined` | entry in, dimension live, voice not muted; C1 role assessments count only on the configured judge dimension; outside C2 calls are drafts for participant confirmation |
+| `rating.score` | cell | milli 1000..9000, or `declined` | entry in, dimension live, voice not muted; role and other-mod agent assessments count only on the creator's configured judge dimension; direct local C2 statements count at once and legacy drafts await confirmation |
 | `rating.override` | entry | milli in (0, 9000] | the creator |
 
 Every attitude carries its basis (`../attitudes` TECHNICAL section 3). A
 person's assessment always counts; the judge rule above keeps an outside
 agent from claiming judge weight the creator did not give it. A value from
 elsewhere is a `rating.score` with its source in `prov` (F-RAT-7).
-Outside C2 callers (mods, and agents through the toolset) submit drafts
-only. Their draft source includes the actual `caller::identity()`, and the
-participant confirms it on the attitudes page. The caller's own stated agent voice needs an optional caller
-signature propagated by the capability developer; C1 does not expose it to
-rating.
+The legacy C2 `rate` call still submits drafts for mods and toolset agents.
+Their draft source includes the actual `caller::identity()`, and the
+participant confirms it on the attitudes page. In a local space, `rate-as`
+uses C1 `state-as` for a page self rating or another mod's chosen `self` or
+`agent` rating. A toolset agent cannot use it. C1 names rating as the
+authenticated stater and the immediate mod caller as its unchecked named mod.
 
 ## 3. The aggregates
 
@@ -140,7 +141,7 @@ Rating's worklist takes no claims.
 
 ## 5. Roles and agents
 
-Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4
+Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4, F-AGT-6
 
 - **`rater`** states `rating.score` in its own agent voice, basis
   `opinion`, for `rate` items. It stands in for a participant's view of
@@ -151,20 +152,22 @@ Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4
   for `rate` items on the dims the frame gives it, with the same blind ask.
   The creator enables it per scale in the frame (F-AGT-2).
 - **Outside agents and mods** call C2 under a grant (a mod) or through
-  the toolset (an agent, section 6). Under C1's current
-  caller-voice rule, their calls through rating can submit drafts for the
-  participant to confirm; C1 will not let rating state as the external
-  caller. A requested stated rating returns `caller_requires_draft`; the
-  draft source is prefixed with the caller identity so it cannot pose as
-  rating's page. A future optional caller signature, propagated by the
-  capability developer, can enable their own agent voices without allowing
-  rating to impersonate them (attitudes section 7, Q6).
+  the toolset (an agent, section 6). `rate` stays a draft path; its draft
+  source is prefixed with the host's caller identity. `rate-as` takes a
+  mod's `self` or `agent` choice in a local space, never from a toolset
+  agent. Rating passes the immediate host mod identity as C1 `named-mod`;
+  a C2 argument cannot choose it. C1's self-state approval may refuse an
+  older grant with `not_granted`. That code reaches C2 and creates no draft.
+  An agent assessment needs a creator grant for that mod and dimension;
+  opinions need none. The frame holds these grants as `agent_judges` and
+  preserves them on `set-frame`. Muting uses C1's actual agent voice
+  `agent:local/rating/for:<mod>` in the frame's `muted` list.
 
 ## 6. The interface
 
-Realises: F-API-1, F-API-2, F-AGT-5, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5, F-PF-2
+Realises: F-API-1, F-API-2, F-AGT-2, F-AGT-3, F-AGT-5, F-AGT-6, F-RAT-1, F-RAT-3, F-RAT-6, F-PAG-1, F-PAG-2, F-PAG-3, F-PAG-4, F-PAG-5, F-PAG-6, F-PAG-7, F-PAG-8, F-PAG-9, F-SHA-1, F-SHA-2, F-SHA-3, F-SHA-4, F-SHA-5, F-PF-2
 
-`wit/world.wit` is C2 at `mods:rating@0.3.0`: every callable function is async, as are the matching change outlets. Its `population` adds `people-first`; `cell-row` adds `lens` and `decided-by`, `dimension-part` adds `decided-by`, `score-row` adds `lens`, and `work-item` adds `lens` and `decided-by`. A C2 shape change bumps the minor version and consumers re-pin (triage in T3). All calls except the former role pair retain their values and `result<_, string>` errors. It consumes attitudes C1-async. `role-turn` replaces `run-role` and `complete-role`, and returns the attitude ID or attitudes' `role-failure-detailed` type from C1's `role-turn-detailed`: `refused`, `unavailable`, `failed`, `claim-held`, `session-limit`. A new C1 case needs an explicit C2 change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
+`wit/world.wit` is C2 at `mods:rating@0.3.0`: every callable function is async, as are the matching change outlets. S628 adds `rate-as`, `configure-agent-judge`, `agent-judges` and `attributions`; it changes no existing function or record, so compiled consumers keep working. A C2 shape change bumps the minor version and consumers re-pin. All calls except `role-turn` retain `result<_, string>` errors. It consumes attitudes C1-async. `role-turn` returns the attitude ID or attitudes' `role-failure-detailed` type from C1's `role-turn-detailed`: `refused`, `unavailable`, `failed`, `claim-held`, `session-limit`. A new C1 case needs an explicit C2 change. Dropping the call cancels the turn and releases its C1 claim; rating offers no rejoin.
 Rating's own validation and grant refusal before that C1 call returns `refused`; a local storage failure returns `failed`. The creator rule belongs to the whole turn. `prepare-role-item` is a separate creator call, and `run-demo` advances in bounded steps.
 
 Watane serves C2 to rating's page, to
@@ -186,12 +189,16 @@ its links hand the participant to attitudes for approval and confirmation.
 | `create(scale, title, body, link?)` | subject ID | Creator, or any granted caller when `open-entries` is true. |
 | `remove(scale, subjects)` | unit | Creator only. |
 | `rate(scale, subject, dimension, value, basis, draft, source?)` | attitude ID | Any granted caller may submit a draft. `draft=false` returns `caller_requires_draft` for page and outside callers. A caller cannot select a voice. Outside drafts prefix their source with the actual caller identity. |
+| `rate-as(scale, subject, dimension, value, basis, voice, source?)` | attitude ID | Local space only. The page chooses `self`; a mod chooses `self` or `agent`. The host identity, never an argument, supplies C1's named mod. A toolset agent gets `caller_requires_draft`; an unconfigured agent assessment gets `judge_not_configured`. C1 self-state consent refusal passes through. |
+| `configure-agent-judge(scale, mod, dimension, on)` | unit | Creator only, local space: grant or remove a mod agent's assessment on that dimension. The mod must be a `publisher/slug` or `local/slug` identity. |
+| `agent-judges(scale)` | `list<agent-judge>` | Any granted reader sees the configured mod and dimension pairs. |
 | `retract(scale, subject, dimension)` | unit | No external caller can currently succeed: page gets `use_attitudes_page`; a peer gets `caller_voice_not_supported`. C1 permits only rating's own mod voice, which C2 cannot expose to an outside caller. |
 | `override(scale, subject, milli?)` | unit | Creator only. |
 | `scores(scale, lens)` | `list<score-row>` | Any granted caller. |
 | `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
 | `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, a mod for its derived `agent:<caller identity>`, a toolset agent for its own identity `agent:<handle>`; others get `taker_mismatch` (section 4). |
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only. |
+| `attributions(scale, ids)` | `list<statement-attribution>` | Any granted caller gets C1's authenticated `stated-by` and unchecked `named-mod` for visible rating IDs. The page uses this with `inspect` and cell dots; `rating-history` retains its shape and source. |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure-detailed` (`refused`, `unavailable`, `failed`, `claim-held`, `session-limit`) | Creator only; awaits C1's detailed one-call role turn for the approved role, passing its failure through by type. In a shared space, returns `refused`. |
@@ -201,7 +208,7 @@ its links hand the participant to attitudes for approval and confirmation.
 
 `changes.scores-changed(scale)` is the C2 event. All calls except
 `role-turn` return `result<_, string>`; string error codes include, among others, `not_granted`,
-`creator_only`, `not_found`, `invalid_rating`, `caller_requires_draft`,
+`creator_only`, `not_found`, `invalid_rating`, `invalid_voice`, `invalid_mod`, `judge_not_configured`, `caller_requires_draft`,
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
 `caller_unavailable` and `state_unavailable`,
@@ -225,27 +232,28 @@ rules above hold whatever an entry names: they, not the toolset, keep an
 agent from stating, retracting or governing a scale it did not open.
 
 **Which functions are tools.** The toolset a participant gives a person's
-coding agent names these seventeen:
+coding agent names these twenty:
 
 | Tool | Why |
 |---|---|
-| `scales`, `get`, `scores`, `cells`, `inspect`, `members` | reading, as the page reads |
+| `scales`, `get`, `scores`, `cells`, `inspect`, `attributions`, `agent-judges`, `members` | reading, as the page reads |
 | `worklist` | taking work, with taker `agent:<handle>` (section 4) |
 | `add`, `create` | adding entries, where the scale is open to entries |
 | `rate` | drafts only; `draft=false` is `caller_requires_draft` |
 | `open-scale` | an agent may open a scale for its own work (a backlog to triage); it becomes that scale's creator as `agent:<handle>` |
-| `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
+| `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override`, `configure-agent-judge` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
 
-And leaves these six out:
+And leaves these seven out:
 
 | Not a tool | Why |
 |---|---|
 | `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts on the attitudes page |
+| `rate-as` | a person's coding agent is always `agent:<handle>` and receives `caller_requires_draft`; only an actual mod or page can state directly |
 | `configure-role`, `prepare-role-item`, `role-turn` | role wiring and the one awaited C1 role turn; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
 | `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
 | `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
 
-An entry `rating:api` also serves these six. The three role calls require the
+An entry `rating:api` also serves these seven. The three role calls require the
 scale's creator; `retract` and `share` refuse every outside caller, while
 `run-demo` makes its caller the new scale's creator (tests/toolset_flow.py). A watane preview's
 implicit toolset `preview` holds every function of every enabled mod,
@@ -263,8 +271,9 @@ creator `agent:<handle>`; a draft's source is `caller:agent:<handle>;
 the draft is in voice `agent:local/rating`, and the participant's
 confirmation makes it their `self` rating with source
 `agent-assisted:<draft id>`. Two handles are two callers; rating cannot
-tell which person or model stands behind a handle. An agent's own voice
-needs a caller signature C1 checks (section 5); C1 has none for rating.
+tell which person or model stands behind a handle. The coding agent cannot
+use `rate-as` to state; it still drafts through `rate` and the participant
+confirms it on Attitudes.
 If the host cannot supply caller identity, C2 returns `caller_unavailable`
 instead of recording or accepting an empty creator; a role turn maps it to
 `role-failure-detailed.failed`.
@@ -304,7 +313,8 @@ than `preview` exists only in the app, and watane's own tests cover it.
 Scale, dimension, entry and subject IDs are strings, as in C1. A rating
 `milli` is a `u32` in [1000, 9000]; an override accepts [1, 9000]. A frame
 contains title, purpose, entry policy, optional preset, archived flag and
-muted agent voices. `scale-view.roles` carries each rater or judge's name,
+muted agent voices. `agent-judges` reads the external mod and dimension pairs
+stored alongside it without changing `scale-view`. `scale-view.roles` carries each rater or judge's name,
 profile, dimension and judge flag because C1 role declarations are separate
 from frame facts. A dimension contains name, description, low/high anchors, direction
 (VALUE/FACTOR/COST), positive milli weight and dropped flag. A lens selects
@@ -332,7 +342,10 @@ deciding population or none for an empty cell. `cell-row` has count, mean,
 sample spread, split, divergence, authored dots, lens and deciding population.
 `work-item` has cell, need, reason, priority, lens and deciding population;
 a taker's unrated item has no decider. `inspect` includes current stated ratings and pending drafts,
-including current declines.
+including current declines. `attributions` reads C1's attribution by rating ID
+for cell dots and inspection rows, keeping `stated-by` distinct from the
+unchecked `named-mod`. The page says “You, through <mod>” or “<mod>, agent”
+only when C1 returns a named mod.
 While scores are hidden (F-RAT-3), the page filters `inspect` results to the
 person's ratings and pending page drafts, shows each cell with only the
 person's own dots, mean and count, keeps entry order, leaves out the split and
@@ -394,6 +407,10 @@ Not protected:
 - A mod granted C2 reads every space rating may read; rating does not police
   callers per space. The participant's grant of rating's interface is the
   boundary (R2.1).
+- A mod granted C2 can rate as the person through rating once the person
+  allows rating to state as them. Rating checks the immediate host caller
+  identity but does not check that the person acted. Attitudes authenticates
+  rating as stater; the named mod is rating's claim, not checked by attitudes.
 
 For its own roles, rating uses the C1 role pattern: `declare-role` names an
 approved harness profile, worklist, item kind, `rating.score` output kind,
@@ -695,10 +712,10 @@ Realises: – (what rating relies on from attitudes and watane)
 
 | # | From | Need | How rating uses it |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, basis, lenses, `role-turn-detailed` with five typed failures | through `attitudes.wit` |
+| N1 | attitudes | `current`, `state`, `state-as`, `attributions`, `draft`, basis, lenses, `role-turn-detailed` with five typed failures | through `attitudes.wit` |
 | N2 | attitudes-agg | the contract and recompute engine | the lens rule is copied from attitudes (`copy-agg.py`, checked by the gate); cell statistics and scores are rating's own, in `math.rs`, as attitudes-agg has no engine for them |
 | N3 | attitudes' role pattern | C1 starts a tool-less C5 session for each approved role and writes its verified voice, and distinguishes held claims and session caps | `role-turn`, with the blind ask of section 6 |
-| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | the gate and CI pin watane v0.1.5-rc.9, as attitudes does, and `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (host section 10); rating's toolset is section 6, The toolset |
+| N4 | watane | mod-to-mod calls, and a mod's toolset over MCP at `/mcp/<toolset>` | CI pins watane v0.2.0, and `wit/deps/watane-host/host.wit` is attitudes' byte for byte (`check.sh` compares them) (host section 10); rating's toolset is section 6, The toolset |
 | N5 | attitudes | the UI kit and demo seed (its section 6) | rating copies the kit (`copy-ui-kit.py`, checked by the gate) and replays its cassettes |
 | N6 | attitudes | its page opens on the space a link names (`?space=<space>`) and on its pending drafts (`#drafts`), so rating's confirm link lands where the person confirms | rating's confirm link carries both |
 | N7 | attitudes | a shared space through C10: its members and their state, each member's current attitudes with real authors, a share in one confirmation, and an event when a batch arrives (FUNCTIONAL 2.7) | section 6, Shared spaces |
@@ -728,10 +745,19 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    (C5 session), in a local space (`local_only`), for a role the scale's frame enables
    (F-AGT-1, F-AGT-2), under its blind ask: the scale's title, one entry and the live dimensions,
    never another entry or rating. C1's `refused`, `unavailable`, `failed`, `claim-held` and
-   `session-limit` are passed on as they are. A caller outside the roles can only draft; its
+   `session-limit` are passed on as they are. A toolset caller outside the roles can only draft; its
    source is prefixed with its identity and the person confirms (F-AGT-3). Files:
    `logic/src/lib.rs` (`role_turn`, `ensure_role_item`, `local_only`, the draft path of `rate`),
    `logic/src/c1.rs` (`role_turn_detailed`, `declare_role`, `draft`).
+3. **Direct rating authority.** `rate-as` refuses toolset agents and shared spaces before
+   creating a rating; in a local space it passes only a host mod identity to C1 as `named-mod`,
+   and passes `not_granted` from C1's self-state approval unchanged. A mod agent's
+   assessment needs the creator's current judge grant on that dimension; its
+   opinion does not. C1 `attributions`, not source text, supplies the page's mod
+   labels. The page's hidden state still filters all other voices (F-RAT-3).
+   Files: `wit/world.wit`, `logic/src/lib.rs` (`rate_as`, `direct_rate_refusal`,
+   `accepted`, `configure_agent_judge`, `attributions`), `logic/src/c1.rs`,
+   `ui-src/src/App.tsx`, `tests/consumer_flow.py`, `tests/toolset_flow.py`.
 
 `logic/src/attitudes_agg/` only computes over the attitudes it is handed and reads nothing itself,
 so it is not a boundary.
@@ -748,5 +774,4 @@ Realises: F-SCO-6, F-RAT-3
 
 ## Not designed yet
 
-- F-AGT-6: not designed yet; the slice that builds it designs it, once attitudes `F-AGT-6` is built, with how a call says whose rating it is (a change of C2's shape). Today the page and other mods only draft, and `draft=false` returns `caller_requires_draft` (sections 5, 6 and 8).
 - A member's own entry on an open scale in a shared space (section 6, Shared spaces): not designed yet; the slice that needs it designs it.

@@ -14,6 +14,7 @@ const draft = (seq: number, value: number | null) => ({ id: `a:${seq}`, author: 
 
 function mount() {
   window.watane = { on: () => undefined, call: async name => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 3, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],

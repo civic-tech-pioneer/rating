@@ -44,7 +44,7 @@ test('regress_S272_slider_resets_and_commits_only_chosen_values', async () => {
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
     if (name === 'api.worklist') return { ok: dims.map(dim => ({ subject: 'item', dimension: dim.id, need: 'rate', reason: '', priority: 1000 })) };
-    if (name === 'api.rate') { rates.push(args.value.milli); return { ok: 'draft' }; }
+    if (name === 'api.rate-as') { rates.push(args.value.milli); return { ok: 'draft' }; }
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
