@@ -83,7 +83,7 @@ def main():
                                         'clientInfo': {'name': 'toolset-flow', 'version': '1'}})['result']
         tools = {tool['name']: tool for tool in agent.rpc('tools/list')['result']['tools']}
         functions = wit_functions()
-        assert len(functions) == 23, functions  # S498 F-API-2: the role pair becomes one async turn.
+        assert len(functions) == 26, functions  # F-API-2 F-AGT-6: the three additive C2 calls are available.
         for function in functions:
             tool = tools[f'rating_api_{function}']  # F-API-2: each C2 function is a tool <local>_<interface>_<function>
             assert len(tool['name'].encode()) <= 64, tool['name']  # F-API-2: within the host's 64-byte tool-name limit
@@ -140,6 +140,8 @@ def main():
         before = c1(preview)
         assert agent.call('rate', scale=scale, subject=created, dimension=effort, value={'milli': 3000},
                           basis='assessment', draft=False, source='estimate') == (True, 'caller_requires_draft')
+        assert agent.call('rate-as', scale=scale, subject=created, dimension=effort, value={'milli': 3000},
+                          basis='opinion', voice='self', source='estimate') == (True, 'caller_requires_draft')
         assert c1(preview) == before
 
         # F-AGT-3: a draft arrives with its basis and the agent's identity in its source.
