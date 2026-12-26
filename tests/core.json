@@ -186,6 +186,29 @@
       "returns": {
         "err": "not_found"
       }
+    },
+    {
+      "call": "api.rate-as",
+      "args": {
+        "scale": "missing", "subject": "item", "dimension": "d",
+        "value": {"milli": 5000}, "basis": "opinion", "voice": "self", "source": null
+      },
+      "returns": {"err": "not_found"}
+    },
+    {
+      "call": "api.configure-agent-judge",
+      "args": {"scale": "missing", "mod": "local/peer", "dimension": "d", "on": true},
+      "returns": {"err": "not_found"}
+    },
+    {
+      "call": "api.agent-judges",
+      "args": {"scale": "missing"},
+      "returns": {"err": "not_found"}
+    },
+    {
+      "call": "api.attributions",
+      "args": {"scale": "missing", "ids": ["rating"]},
+      "returns": {"err": "not_found"}
     }
   ],
   "fakes": {
