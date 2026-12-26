@@ -14,6 +14,7 @@ async function open() {
   const calls: Call[] = [];
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     calls.push({ name, args });
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
@@ -23,7 +24,7 @@ async function open() {
     if (name === 'api.scores') return { ok: [] };
     if (name === 'api.worklist') return { ok: args.taker === null ? [] : [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1000 }] };
     if (name === 'api.set-dim') return { ok: 'd' };
-    if (name === 'api.rate') return { ok: 'draft' };
+    if (name === 'api.rate-as') return { ok: 'draft' };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -113,5 +114,5 @@ test('ac6_after_unmount_a_key_rates_nothing', async () => {
   dispose?.(); dispose = undefined;
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
   await new Promise(resolve => setTimeout(resolve, 20));
-  expect(calls.filter(call => call.name === 'api.rate')).toEqual([]); // F-PAG-9: the key listener goes with the page
+  expect(calls.filter(call => call.name === 'api.rate-as')).toEqual([]); // F-PAG-9: the key listener goes with the page
 });

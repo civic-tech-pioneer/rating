@@ -11,6 +11,7 @@ interface api {
   record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32 }
   record entry { id: string, subject: string, title: string, body: string, link: option<string>, origin: string }
   record role-config { name: string, profile: string, dimension: string, judge: bool }
+  record agent-judge { mod: string, dimension: string }
   record scale-view { id: string, space: string, creator: string, frame: frame, dimensions: list<dimension>, entries: list<entry>, roles: list<role-config> }
   variant rating-value { milli(u32), declined }
   record rating-history { id: string, author: string, voice: string, basis: string, state: string, value: option<u32>, source: string, seq: u64 }
@@ -35,6 +36,7 @@ interface api {
   rate: async func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, draft: bool, source: option<string>) -> result<string, string>;
   rate-as: async func(scale: string, subject: string, dimension: string, value: rating-value, basis: string, voice: string, source: option<string>) -> result<string, string>;
   configure-agent-judge: async func(scale: string, mod: string, dimension: string, on: bool) -> result<_, string>;
+  agent-judges: async func(scale: string) -> result<list<agent-judge>, string>;
   retract: async func(scale: string, subject: string, dimension: string) -> result<_, string>;
   override: async func(scale: string, subject: string, milli: option<u32>) -> result<_, string>;
   scores: async func(scale: string, lens: lens) -> result<list<score-row>, string>;

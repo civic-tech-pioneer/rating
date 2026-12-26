@@ -11,6 +11,7 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 
 test('ac1_ac2_the_inspection_says_history_is_not_shown_and_links_to_attitudes', async () => {
   window.watane = { on: () => undefined, call: async name => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],

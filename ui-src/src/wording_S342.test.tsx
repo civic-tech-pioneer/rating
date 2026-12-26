@@ -14,6 +14,7 @@ type Handler = (event: { type: string; function?: string; args?: { scale?: strin
 function mount(state: { ratings: number; confirmed: boolean }) {
   let handler: Handler = () => undefined;
   window.watane = { on: next => { handler = next; }, call: async name => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: state.ratings, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],

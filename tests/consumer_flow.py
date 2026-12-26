@@ -50,6 +50,26 @@ def main():
         assert any(row['id'] == agent_id and row['voice'].endswith('/for:local/rating-consumer')
                    for row in ok(preview, 'rating', 'api.inspect', {'scale': scale,
                        'subject': item, 'dimension': dim}))
+        assert ok(preview, 'rating', 'api.agent-judges', {'scale': scale}) == [
+            {'mod': 'local/rating-consumer', 'dimension': dim}]
+        agent_lens = {'population': 'agents', 'basis': 'assessments'}
+        cell = lambda: next(row for row in ok(preview, 'rating', 'api.cells',
+            {'scale': scale, 'lens': agent_lens}) if row['subject'] == item and row['dimension'] == dim)
+        assert cell()['count'] == 1  # F-AGT-2: configured peer assessment counts
+        frame['muted'] = ['agent:local/rating/for:local/rating-consumer']
+        ok(preview, 'rating', 'api.set-frame', {'scale': scale, 'frame': frame})
+        assert cell()['count'] == 0  # F-AGT-2: creator mute takes effect
+        frame['muted'] = []
+        ok(preview, 'rating', 'api.set-frame', {'scale': scale, 'frame': frame})
+        assert cell()['count'] == 1  # F-AGT-2: judge grant survived frame edits
+        ok(preview, 'rating', 'api.configure-agent-judge', {'scale': scale,
+            'mod': 'local/rating-consumer', 'dimension': dim, 'on': False})
+        assert cell()['count'] == 0  # F-AGT-2: taking judge grant back excludes assessment
+        ok(preview, 'rating', 'api.configure-agent-judge', {'scale': scale,
+            'mod': 'local/rating-consumer', 'dimension': dim, 'on': True})
+        peer['milli'] = 5000
+        replaced = ok(preview, 'rating-consumer', 'api.try-rate-as', peer)
+        assert cell()['ratings'][0]['id'] == replaced and replaced != agent_id  # F-AGT-6: same mod's agent voice replaces its prior rating
         ok(preview, 'rating-consumer', 'api.try-draft',
             {'scale': scale, 'subject': item, 'dimension': dim})
         drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})

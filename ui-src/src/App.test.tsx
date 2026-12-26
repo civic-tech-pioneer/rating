@@ -91,7 +91,7 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
         entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
       if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
       if (name === 'api.worklist') return { ok: dim.map(dimension => ({ subject: 'item', dimension, need: 'rate', reason: '', priority: 1000 })) };
-      if (name === 'api.rate') return new Promise(resolve => releases.push(() => resolve({ ok: 'draft' })));
+      if (name === 'api.rate-as') return new Promise(resolve => releases.push(() => resolve({ ok: 'draft' })));
       return { err: 'unexpected call' };
     },
   };
@@ -114,9 +114,9 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
   releases.shift()?.();
   await vi.waitFor(() => expect(releases.length).toBe(1));
   releases.shift()?.();
-  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate-as').length).toBe(2));
   await vi.waitFor(() => expect(root.textContent).not.toContain('Saving 2 ratings'));
-  expect(new Set(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).size).toBe(2); // F-PAG-9: consecutive keys rate distinct cells
+  expect(new Set(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.dimension)).size).toBe(2); // F-PAG-9: consecutive keys rate distinct cells
 });
 
 test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async () => {
@@ -128,6 +128,7 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'd', count: 3, mean: 5, spread: 2, split: true, divergence: false,
       ratings: [1, 3, 7].map((value, i) => ({ id: `r${i}`, author: `author${i}`, voice: i ? `agent:x${i}` : 'self', basis: 'opinion', state: 'stated', value: value * 1000, source: 'test', seq: i })) }] };
     if (name === 'api.inspect') return { ok: [1, 3, 7].map((value, i) => ({ id: `r${i}`, author: `author${i}`, voice: i ? `agent:x${i}` : 'self', basis: 'opinion', state: 'stated', value: value * 1000, source: 'test', seq: i })) };
+    if (name === 'api.attributions') return { ok: [{ id: 'r0', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }, { id: 'r1', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] };
     if (name === 'api.scores') return { ok: [
       { subject: 'A', score: 0.75, 'override-value': 2000, place: 2, value: 3, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: 'schedule' },
       { subject: 'B', score: 4, 'override-value': null, place: 1, value: 4, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: 'do' },
@@ -152,6 +153,9 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   expect(rows[1]?.querySelectorAll('[data-voice]').length).toBe(3);
   (rows[1]?.querySelector('.cell button') as HTMLButtonElement)?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Lower camp:'));
+  expect(root.textContent).toContain('You, through local/triage'); // F-AGT-6: the C1 attribution names the mod for a self statement
+  expect(root.textContent).toContain('local/triage, agent'); // F-AGT-6: the agent statement names its mod
+  expect(rows[1]?.querySelector('.dot[title*="local/triage"]')).not.toBeNull(); // F-AGT-6: cell dots also name the mod
   expect(root.textContent).toContain('Upper camp:'); // F-PAG-6: the split opens to both camps
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
   expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-6: the lower camp names its authors
@@ -172,7 +176,7 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
     if (name === 'api.worklist') return { ok: args.taker === null
       ? [{ subject: 'item', dimension: 'd3', need: 'split', reason: '', priority: 700 }]
       : ['d1','d2','d3'].map(dimension => ({ subject: 'item', dimension, need: 'rate', reason: '', priority: 1000 })) };
-    if (name === 'api.rate') return { ok: 'draft' };
+    if (name === 'api.rate-as') return { ok: 'draft' };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -186,22 +190,23 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   expect(assessment).toBeTruthy();
   assessment.click();
   assessment.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
-  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(1)); // F-RAT-1: the key commits one rating
-  expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3']);
-  expect(calls.find(call => call.name === 'api.rate')?.args.basis).toBe('assessment'); // F-RAT-5: a person may choose assessment
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate-as').length).toBe(1)); // F-RAT-1: the key commits one rating
+  expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.dimension)).toEqual(['d3']);
+  expect(calls.find(call => call.name === 'api.rate-as')?.args).toMatchObject({ voice: 'self', basis: 'assessment' }); // F-AGT-6: a page key states for the person now
+  expect(calls.find(call => call.name === 'api.rate-as')?.args.basis).toBe('assessment'); // F-RAT-5: a person may choose assessment
   const next = root.querySelector('[role="status"]')?.textContent;
   (Array.from(root.querySelectorAll('[role="status"] button')).find(button => button.textContent === '5') as HTMLButtonElement)?.click();
-  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(2));
-  expect(calls.filter(call => call.name === 'api.rate').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate-as').length).toBe(2));
+  expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.dimension)).toEqual(['d3', next?.match(/d[123]/)?.[0]]);
   // Second looks show only once scores show.
   (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores') as HTMLButtonElement).click();
   (Array.from(root.querySelectorAll('aside button')).filter(button => button.textContent?.includes('d3')).pop() as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
-  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate').length).toBe(3));
-  expect(calls.filter(call => call.name === 'api.rate').at(-1)?.args.dimension).toBe('d3');
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.rate-as').length).toBe(3));
+  expect(calls.filter(call => call.name === 'api.rate-as').at(-1)?.args.dimension).toBe('d3');
   (Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales') as HTMLButtonElement).click();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '7' }));
-  expect(calls.filter(call => call.name === 'api.rate').length).toBe(3);
+  expect(calls.filter(call => call.name === 'api.rate-as').length).toBe(3);
   expect(root.querySelector('[role="status"]')).toBeNull();
 });
 
@@ -368,6 +373,7 @@ test.each([
 test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
@@ -405,6 +411,7 @@ test('r5_second_looks_stay_hidden_until_scores_open', async () => {
 test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
+    if (name === 'api.attributions') return { ok: [] };
     if (name === 'api.scales') return { ok: ['A', 'B'].map(id => ({ id, frame: { ...frame, title: 'Scale ' + id }, entries: 1, ratings: 1, splits: 1 })) };
     if (name === 'api.get') return { ok: { id: args.scale, space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],

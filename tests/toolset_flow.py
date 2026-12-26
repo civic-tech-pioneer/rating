@@ -83,7 +83,7 @@ def main():
                                         'clientInfo': {'name': 'toolset-flow', 'version': '1'}})['result']
         tools = {tool['name']: tool for tool in agent.rpc('tools/list')['result']['tools']}
         functions = wit_functions()
-        assert len(functions) == 26, functions  # F-API-2 F-AGT-6: the three additive C2 calls are available.
+        assert len(functions) == 27, functions  # F-API-2 F-AGT-6: additive C2 calls are available.
         for function in functions:
             tool = tools[f'rating_api_{function}']  # F-API-2: each C2 function is a tool <local>_<interface>_<function>
             assert len(tool['name'].encode()) <= 64, tool['name']  # F-API-2: within the host's 64-byte tool-name limit

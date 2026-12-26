@@ -192,7 +192,7 @@ test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async (
     if (name === 'api.scales') return { ok: [{ id: 's', frame: scaleFrame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's', frame: scaleFrame } };
     if (name === 'api.worklist') return { ok: dims.map(dim => ({ subject: 'item', dimension: dim.id, need: 'rate', reason: '', priority: 1000 })) };
-    if (name === 'api.rate') { rates.push(args.value.milli); return { ok: 'draft' }; }
+    if (name === 'api.rate-as') { rates.push(args.value.milli); return { ok: 'draft' }; }
     return undefined;
   });
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry · 0 ratings'));
