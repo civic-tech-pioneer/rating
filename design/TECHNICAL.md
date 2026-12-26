@@ -156,8 +156,10 @@ Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4, F-AGT-6
   source is prefixed with the host's caller identity. `rate-as` takes a
   mod's `self` or `agent` choice in a local space, never from a toolset
   agent. Rating passes the immediate host mod identity as C1 `named-mod`;
-  a C2 argument cannot choose it. C1's self-state approval may refuse an
-  older grant with `not_granted`. That code reaches C2 and creates no draft.
+  a C2 argument cannot choose it. A mod's source is prefixed with its host
+  identity, as in the draft path. C1's self-state approval may refuse an older
+  write grant with `self_state_not_granted`; a missing write grant returns
+  `not_granted`. Those codes reach C2 and create no draft.
   An agent assessment needs a creator grant for that mod and dimension;
   opinions need none. The frame holds these grants as `agent_judges` and
   preserves them on `set-frame`. Muting uses C1's actual agent voice
@@ -189,7 +191,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `create(scale, title, body, link?)` | subject ID | Creator, or any granted caller when `open-entries` is true. |
 | `remove(scale, subjects)` | unit | Creator only. |
 | `rate(scale, subject, dimension, value, basis, draft, source?)` | attitude ID | Any granted caller may submit a draft. `draft=false` returns `caller_requires_draft` for page and outside callers. A caller cannot select a voice. Outside drafts prefix their source with the actual caller identity. |
-| `rate-as(scale, subject, dimension, value, basis, voice, source?)` | attitude ID | Local space only. The page chooses `self`; a mod chooses `self` or `agent`. The host identity, never an argument, supplies C1's named mod. A toolset agent gets `caller_requires_draft`; an unconfigured agent assessment gets `judge_not_configured`. C1 self-state consent refusal passes through. |
+| `rate-as(scale, subject, dimension, value, basis, voice, source?)` | attitude ID | Local space only. The page chooses `self`; a mod chooses `self` or `agent`. The host identity, never an argument, supplies C1's named mod and prefixes a mod's source. A toolset agent gets `caller_requires_draft`; an unconfigured agent assessment gets `judge_not_configured`. C1 self-state consent refusal passes through as `self_state_not_granted`; `invalid_source` and missing write grant `not_granted` also pass through. |
 | `configure-agent-judge(scale, mod, dimension, on)` | unit | Creator only, local space: grant or remove a mod agent's assessment on that dimension. The mod must be a `publisher/slug` or `local/slug` identity. |
 | `agent-judges(scale)` | `list<agent-judge>` | Any granted reader sees the configured mod and dimension pairs. |
 | `retract(scale, subject, dimension)` | unit | No external caller can currently succeed: page gets `use_attitudes_page`; a peer gets `caller_voice_not_supported`. C1 permits only rating's own mod voice, which C2 cannot expose to an outside caller. |
@@ -198,7 +200,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
 | `worklist(scale, lens, taker?)` | `list<work-item>` | Any granted caller without `taker`; with `taker`, page may ask for `self`, a mod for its derived `agent:<caller identity>`, a toolset agent for its own identity `agent:<handle>`; others get `taker_mismatch` (section 4). |
 | `inspect(scale, subject, dimension?)` | `list<rating-history>` | Any granted caller; current stated ratings and pending drafts only. |
-| `attributions(scale, ids)` | `list<statement-attribution>` | Any granted caller gets C1's authenticated `stated-by` and unchecked `named-mod` for visible rating IDs. The page uses this with `inspect` and cell dots; `rating-history` retains its shape and source. |
+| `attributions(scale, ids)` | `list<statement-attribution>` | Any granted caller gets C1's authenticated `stated-by` and unchecked `named-mod` only for current `rating.score` statements on this scale's cells and pending drafts visible through `inspect`. Other IDs yield no row and no error. The page uses this with `inspect` and cell dots; `rating-history` retains its shape and source. |
 | `configure-role(scale, name, profile, dimension, judge)` | unit | Creator only; declares the C1 role and stores the dimension/role config. |
 | `prepare-role-item(scale, name, subject, dimension)` | item ID | Creator only; writes the blind ask. |
 | `role-turn(scale, name, subject, dimension)` | attitude ID or attitudes' `role-failure-detailed` (`refused`, `unavailable`, `failed`, `claim-held`, `session-limit`) | Creator only; awaits C1's detailed one-call role turn for the approved role, passing its failure through by type. In a shared space, returns `refused`. |
@@ -208,7 +210,7 @@ its links hand the participant to attitudes for approval and confirmation.
 
 `changes.scores-changed(scale)` is the C2 event. All calls except
 `role-turn` return `result<_, string>`; string error codes include, among others, `not_granted`,
-`creator_only`, `not_found`, `invalid_rating`, `invalid_voice`, `invalid_mod`, `judge_not_configured`, `caller_requires_draft`,
+`creator_only`, `not_found`, `invalid_rating`, `invalid_voice`, `invalid_mod`, `invalid_source`, `self_state_not_granted`, `judge_not_configured`, `caller_requires_draft`,
 `use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
 `caller_unavailable` and `state_unavailable`,
@@ -342,8 +344,8 @@ deciding population or none for an empty cell. `cell-row` has count, mean,
 sample spread, split, divergence, authored dots, lens and deciding population.
 `work-item` has cell, need, reason, priority, lens and deciding population;
 a taker's unrated item has no decider. `inspect` includes current stated ratings and pending drafts,
-including current declines. `attributions` reads C1's attribution by rating ID
-for cell dots and inspection rows, keeping `stated-by` distinct from the
+including current declines. `attributions` reads C1's attribution only for
+the current scale's inspected rating IDs, for cell dots and inspection rows, keeping `stated-by` distinct from the
 unchecked `named-mod`. The page says “You, through <mod>” or “<mod>, agent”
 only when C1 returns a named mod.
 While scores are hidden (F-RAT-3), the page filters `inspect` results to the
@@ -726,7 +728,7 @@ judges, own entries.
 
 ## 8. Security boundaries
 
-Realises: F-RAT-3, F-AGT-1, F-AGT-2, F-AGT-3, F-SHA-3, F-SHA-5, F-API-1
+Realises: F-RAT-3, F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-6, F-SHA-3, F-SHA-5, F-API-1
 
 The section `factory/config.toml` `boundaries` names. It restates what the code already does and
 must keep doing; it adds no promise beyond sections 5 and 6.
@@ -751,13 +753,18 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `logic/src/c1.rs` (`role_turn_detailed`, `declare_role`, `draft`).
 3. **Direct rating authority.** `rate-as` refuses toolset agents and shared spaces before
    creating a rating; in a local space it passes only a host mod identity to C1 as `named-mod`,
-   and passes `not_granted` from C1's self-state approval unchanged. A mod agent's
+   and passes `self_state_not_granted` from C1's older-grant self-state refusal unchanged. A mod agent's
    assessment needs the creator's current judge grant on that dimension; its
    opinion does not. C1 `attributions`, not source text, supplies the page's mod
    labels. The page's hidden state still filters all other voices (F-RAT-3).
    Files: `wit/world.wit`, `logic/src/lib.rs` (`rate_as`, `direct_rate_refusal`,
    `accepted`, `configure_agent_judge`, `attributions`), `logic/src/c1.rs`,
    `ui-src/src/App.tsx`, `tests/consumer_flow.py`, `tests/toolset_flow.py`.
+
+Not protected or known limits:
+
+- The external agent voice prefix `agent:local/rating/for:` is tied to this deployment identity; under another identity, judge matching fails closed and mute matching may fail open until the prefix is made canonical.
+- A refused `rate-as` can leave a cell subject and its index entry, while scales, cells, progress and worklists remain unchanged because no `rating.score` was recorded.
 
 `logic/src/attitudes_agg/` only computes over the attitudes it is handed and reads nothing itself,
 so it is not a boundary.

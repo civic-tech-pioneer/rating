@@ -158,7 +158,7 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   expect(rows[1]?.querySelector('.dot[title*="local/triage"]')).not.toBeNull(); // F-AGT-6: cell dots also name the mod
   expect(root.textContent).toContain('Upper camp:'); // F-PAG-6: the split opens to both camps
   const [lower, upper] = Array.from(root.querySelectorAll('.camps p')).map(p => p.textContent ?? '');
-  expect(lower).toContain('author1 (agent:x1)'); expect(lower).not.toContain('author2'); // F-PAG-6: the lower camp names its authors
+  expect(lower).toContain('You, through local/triage'); expect(lower).toContain('local/triage, agent'); expect(lower).not.toContain('author2'); // F-PAG-6 F-AGT-6: the lower camp names the attributed mod
   expect(upper).toContain('author2 (agent:x2)'); expect(upper).not.toContain('author1');
   expect(root.querySelector('svg[aria-label="Eisenhower quadrant plot"]')?.textContent).toMatch(/do.*schedule.*delegate.*drop|schedule.*do.*drop.*delegate/); // F-PAG-8: the quadrants are labelled
 });

@@ -18,7 +18,8 @@ if [ -f logic/Cargo.toml ]; then
 fi
 if [ -f wit/world.wit ]; then
   # The consumer fixture builds against copies of the WIT; they must match the real ones.
-  step cmp wit/world.wit tests/consumer/wit/deps/rating/world.wit
+  # Keep the original consumer on main's C2; the slice must be additive to that WIT.
+  step python3 tests/check_wit_additive.py tests/consumer/wit/deps/rating/world.wit wit/world.wit
   step cmp wit/world.wit tests/consumer-two/wit/deps/rating/world.wit
   step cmp wit/world.wit tests/consumer-network/wit/deps/rating/world.wit
   step cmp tests/consumer-two/wit/world.wit tests/consumer-network/wit/deps/rating-consumer-two/world.wit
@@ -26,9 +27,19 @@ if [ -f wit/world.wit ]; then
   step diff -r wit/deps/attitudes/attitudes.wit tests/consumer/wit/deps/attitudes/attitudes.wit
   step cmp wit/deps/attitudes/attitudes.wit tests/consumer-two/wit/deps/attitudes/attitudes.wit
   step cmp wit/deps/attitudes/attitudes.wit tests/consumer-network/wit/deps/attitudes/attitudes.wit
+  step cmp wit/deps/attitudes/world.wit tests/consumer/wit/deps/attitudes/world.wit
+  step cmp wit/deps/attitudes/world.wit tests/consumer-two/wit/deps/attitudes/world.wit
+  step cmp wit/deps/attitudes/world.wit tests/consumer-network/wit/deps/attitudes/world.wit
+  step cmp wit/deps/wasi-random/random.wit tests/consumer/wit/deps/wasi-random/random.wit
+  step cmp wit/deps/wasi-random/random.wit tests/consumer-two/wit/deps/wasi-random/random.wit
+  step cmp wit/deps/wasi-random/random.wit tests/consumer-network/wit/deps/wasi-random/random.wit
   step cmp wit/deps/watane-host/host.wit tests/consumer/wit/deps/watane-host/host.wit
+  step cmp wit/deps/watane-host/host.wit tests/consumer-two/wit/deps/watane-host/host.wit
+  step cmp wit/deps/watane-host/host.wit tests/consumer-network/wit/deps/watane-host/host.wit
   if [ -f ../attitudes/wit/attitudes.wit ]; then
     step cmp ../attitudes/wit/attitudes.wit wit/deps/attitudes/attitudes.wit
+    step cmp ../attitudes/wit/world.wit wit/deps/attitudes/world.wit
+    step cmp ../attitudes/wit/deps/wasi-random/random.wit wit/deps/wasi-random/random.wit
     # The host WIT must equal attitudes' byte for byte: watane-dev add refuses (or rewrites) a
     # provider whose watane-host differs, and agentic-harness's mock CI compares these copies.
     step cmp ../attitudes/wit/deps/watane-host/host.wit wit/deps/watane-host/host.wit

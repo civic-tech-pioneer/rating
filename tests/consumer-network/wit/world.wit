@@ -3,8 +3,10 @@ interface api {
   use mods:rating/api@0.3.0.{rating-value};
   use mods:attitudes/api@0.2.0.{role-failure-detailed};
   ping: async func() -> string;
+  try-rate-as: async func(scale: string, subject: string, dimension: string, voice: string, basis: string, milli: u32) -> result<string, string>;
 }
 world rating-consumer-network {
+  import mods:rating/api@0.3.0;
   import mods:rating-consumer/api@0.2.0;
   import mods:rating-consumer-two/api@0.2.0;
   export api;

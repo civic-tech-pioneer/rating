@@ -6,7 +6,6 @@ interface api {
   try-retract: async func(scale: string, subject: string, dimension: string) -> result<_, string>;
   try-state: async func() -> result<string, string>;
   try-draft: async func(scale: string, subject: string, dimension: string) -> result<string, string>;
-  try-rate-as: async func(scale: string, subject: string, dimension: string, voice: string, basis: string, milli: u32) -> result<string, string>;
   try-prepare: async func(scale: string) -> result<string, string>;
   try-role-turn: async func(scale: string) -> result<string, role-failure-detailed>;
   received: async func() -> u32;

@@ -65,6 +65,8 @@ export const readable = (code: string, space = '') => {
     not_granted: isShared(space)
       ? `Rating may not read or write in${where} yet. On the attitudes page, find local/rating for${where} and choose Approve all requested: rating may then read the scales, entries and ratings shared there and keep your own ratings, which leave this home only when you share. Then try again.`
       : `Rating may not use${where} yet. On the attitudes page, approve rating’s kinds for${where}, then try again.`,
+    self_state_not_granted: `Rating cannot state as you in${where} yet. On the attitudes page, allow Rating to state as you, then rate again.`,
+    invalid_mod: 'Use a mod identity such as local/triage. Each part must start with a letter or number and contain only letters, numbers, _, - or a period.',
     role_disabled: `The demo roles are not enabled in${where}. On the attitudes page, enable demo-rater-one, demo-rater-two and demo-effort-judge for${where}, then run the demo again.`,
     role_missing: `The demo roles are not declared yet. Run the demo once more; then enable them for${where} on the attitudes page.`,
     live_attitudes_present: `${space ? `Space “${space}”` : 'This space'} already holds live attitudes, so rating cannot replay the recorded demo there. Choose an empty demo space, or use the attitudes page: mark this space as a demo and replay the cassettes listed below.`,
@@ -144,6 +146,7 @@ export default function App() {
   const [inspection, setInspection] = createSignal<{ subject: string; dimension: string; records: History[] } | null>(null);
   const [attributions, setAttributions] = createSignal<Map<string, StatementAttribution>>(new Map());
   const [agentJudges, setAgentJudges] = createSignal<AgentJudge[]>([]);
+  const [agentJudgesKnown, setAgentJudgesKnown] = createSignal(false);
   const [judgeMod, setJudgeMod] = createSignal('');
   const [judgeDimension, setJudgeDimension] = createSignal('');
   const [showScores, setShowScores] = createSignal(false);
@@ -172,6 +175,12 @@ export default function App() {
     const mod = attributions().get(row.id)?.['named-mod'];
     return mod ? row.voice === 'self' ? `You, through ${mod}` : `${mod}, agent` : null;
   };
+  const campLabel = (row: History) => attributionLabel(row) ?? `${row.author} (${row.voice})`;
+  const uncountedExternalAssessment = (row: History, dimension: string) => {
+    const mod = row.voice.startsWith('agent:local/rating/for:') ? row.voice.slice('agent:local/rating/for:'.length) : null;
+    return !!mod && row.state === 'stated' && row.basis === 'assessment' && agentJudgesKnown()
+      && (scale()?.frame.muted.includes(row.voice) || !agentJudges().some(judge => judge.mod === mod && judge.dimension === dimension));
+  };
   const knownAgentMods = createMemo(() => [...new Set(cells().flatMap(cell => cell.ratings)
     .filter(row => row.voice.startsWith('agent:'))
     .map(row => attributions().get(row.id)?.['named-mod'])
@@ -180,9 +189,22 @@ export default function App() {
     const ids = [...new Set(rows.map(row => row.id))];
     const found: StatementAttribution[] = [];
     for (let offset = 0; offset < ids.length; offset += 1024) {
-      found.push(...await call<StatementAttribution[]>('attributions', { scale: id, ids: ids.slice(offset, offset + 1024) }));
+      try {
+        found.push(...await call<StatementAttribution[]>('attributions', { scale: id, ids: ids.slice(offset, offset + 1024) }));
+      } catch {
+        // Labels are optional: keep the actual ratings, scores and worklist on a failed chunk.
+      }
     }
-    setAttributions(previous => new Map([...previous, ...found.map(row => [row.id, row] as const)]));
+    setAttributions(previous => {
+      const next = new Map(previous);
+      ids.forEach(ratingId => next.delete(ratingId));
+      found.forEach(row => next.set(row.id, row));
+      return next;
+    });
+  };
+  const refreshJudgeAnnotations = async (id: string) => {
+    try { setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: id })); setAgentJudgesKnown(true); }
+    catch { setAgentJudgesKnown(false); }
   };
   const [active, setActive] = createSignal<Work | null>(null);
   const [assessment, setAssessment] = createSignal(false);
@@ -273,7 +295,7 @@ export default function App() {
   /** Re-read the open scale; `marks` false for a lens switch, which is not a change (#45). */
   const refresh = async (id = scale()?.id, marks = true) => {
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; setActive(null); setOwnWork([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; setActive(null); setOwnWork([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     // A fresh app has not declared rating's kinds yet: no scales, not a refusal (#39.2).
     const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() })
       .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw new SpaceRefusal(reason instanceof Error ? reason.message : String(reason), space()); });
@@ -316,6 +338,7 @@ export default function App() {
     if (sameScale && open) {
       const records = await call<History[]>('inspect', { scale: id, subject: open.subject, dimension: open.dimension });
       await fetchAttributions(id, records);
+      await refreshJudgeAnnotations(id);
       if (inspection() === open) setInspection({ ...open, records });
     }
     if (view.entries.length > 0 && nextOwn.length === 0) setShowScores(true);
@@ -379,7 +402,7 @@ export default function App() {
           }
           await refresh();
         } catch (reason) {
-          if (!sharedNow() && reason instanceof Error && reason.message === 'not_granted') {
+          if (!sharedNow() && reason instanceof Error && reason.message === 'self_state_not_granted') {
             setRateApprovalNeeded(true);
             setRateChoice(next.digit);
             setError('');
@@ -403,6 +426,7 @@ export default function App() {
     const current = scale(); if (!current) return;
     const records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
     await fetchAttributions(current.id, records.filter(row => showScores() || isOwn(row)));
+    await refreshJudgeAnnotations(current.id);
     setInspection({ subject, dimension, records });
   });
   const demo = async () => {
@@ -525,6 +549,7 @@ export default function App() {
   const loadAgentJudges = async () => run(async () => {
     const current = scale(); if (!current) return;
     setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: current.id }));
+    setAgentJudgesKnown(true);
     if (!judgeMod() && showScores()) setJudgeMod(knownAgentMods()[0] ?? '');
     if (!judgeDimension()) setJudgeDimension(current.dimensions.find(dim => !dim.dropped)?.id ?? '');
   });
@@ -532,6 +557,7 @@ export default function App() {
     const current = scale(); if (!current) return;
     await call('configure-agent-judge', { scale: current.id, mod, dimension, on });
     setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: current.id }));
+    setAgentJudgesKnown(true);
     await refresh();
   });
   const toggleAgentJudgeMute = async (mod: string) => run(async () => {
@@ -636,7 +662,7 @@ export default function App() {
         <div class="form-row"><label>Scale title<input value={current().frame.title} onInput={event => updateFrame({ title: event.currentTarget.value })} /></label><label>Purpose<input value={current().frame.purpose} onInput={event => updateFrame({ purpose: event.currentTarget.value })} /></label><label><input type="checkbox" checked={current().frame['open-entries']} onChange={event => updateFrame({ 'open-entries': event.currentTarget.checked })} /> Anyone may add entries</label><label>Muted agent voices, comma separated<input value={current().frame.muted.join(', ')} onInput={event => updateFrame({ muted: event.currentTarget.value.split(',').map(text => text.trim()).filter(Boolean) })} /></label><button onClick={() => void saveFrame()}>Save frame</button></div>
         <h4>Dimensions</h4><For each={current().dimensions}>{dim => <div class="form-row"><label>Name<input value={dim.name} onInput={event => updateDimension(dim.id, { name: event.currentTarget.value })} /></label><label>Description<input value={dim.description} onInput={event => updateDimension(dim.id, { description: event.currentTarget.value })} /></label><label>1 means<input value={dim.low} onInput={event => updateDimension(dim.id, { low: event.currentTarget.value })} /></label><label>9 means<input value={dim.high} onInput={event => updateDimension(dim.id, { high: event.currentTarget.value })} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dim.weight / 1000} onInput={event => updateDimension(dim.id, { weight: Math.round(Number(event.currentTarget.value) * 1000) })} /></label><label>Direction<select value={dim.direction} onChange={event => updateDimension(dim.id, { direction: event.currentTarget.value as Dimension['direction'] })}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button class="secondary" onClick={() => void saveDimension(current().dimensions.find(item => item.id === dim.id) ?? dim)}>Save dimension</button><button class="secondary" onClick={() => void saveDimension({ ...dim, dropped: !dim.dropped })}>{dim.dropped ? 'Restore' : 'Drop'}</button></div>}</For>
         <h4>Add dimension</h4><div class="form-row"><label>Dimension<input value={dimensionName()} onInput={event => setDimensionName(event.currentTarget.value)} /></label><label>Description<input value={dimensionDescription()} onInput={event => setDimensionDescription(event.currentTarget.value)} /></label><label>1 means<input value={dimensionLow()} onInput={event => setDimensionLow(event.currentTarget.value)} /></label><label>9 means<input value={dimensionHigh()} onInput={event => setDimensionHigh(event.currentTarget.value)} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dimensionWeight() / 1000} onInput={event => setDimensionWeight(Math.round(Number(event.currentTarget.value) * 1000))} /></label><label>Direction<select value={dimensionDirection()} onChange={event => setDimensionDirection(event.currentTarget.value as Dimension['direction'])}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button onClick={() => void addDimension()}>Add dimension</button></div><div class="form-row"><label>Role name<input value={roleName()} onInput={event => setRoleName(event.currentTarget.value)} /></label><label>Approved profile<input value={roleProfile()} onInput={event => setRoleProfile(event.currentTarget.value)} /></label><label>Dimension<select value={roleDimension()} onChange={event => setRoleDimension(event.currentTarget.value)}><option value="">Choose</option><For each={current().dimensions}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><label><input type="checkbox" checked={judge()} onChange={event => setJudge(event.currentTarget.checked)} /> Judge / assessment</label><button onClick={() => void configureRole()}>Declare role</button></div><p>Enable declared roles for this space on the <a href={attitudesUrl(space())} target="_blank" rel="noopener">attitudes page</a>.</p><For each={current().roles}>{role => <p>{role.name} · {role.profile} · {role.judge ? 'assessment' : 'opinion'} · {current().dimensions.find(dim => dim.id === role.dimension)?.name}</p>}</For><Show when={current().creator === 'page' && !sharedNow()}><details class="agent-judges" onToggle={event => { if (event.currentTarget.open) void loadAgentJudges(); }}><summary>Agent judges from other mods</summary><p>Give a mod’s agent a dimension for assessments. Its opinions need no judge grant.</p><div class="form-row"><label>Agent mod<input aria-label="Agent mod" list="rated-agent-mods" value={judgeMod()} onInput={event => setJudgeMod(event.currentTarget.value)} /></label><datalist id="rated-agent-mods"><For each={showScores() ? knownAgentMods() : []}>{mod => <option value={mod} />}</For></datalist><label>Judge dimension<select aria-label="Judge dimension" value={judgeDimension()} onChange={event => setJudgeDimension(event.currentTarget.value)}><For each={current().dimensions.filter(dim => !dim.dropped)}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><button class="allow-agent-judge" disabled={!judgeMod() || !judgeDimension()} onClick={() => void configureAgentJudge(judgeMod(), judgeDimension(), true)}>Allow judge</button></div><For each={agentJudges()}>{item => <div class="agent-judge-row"><span>{item.mod} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</span><button class="secondary mute-agent-judge" onClick={() => void toggleAgentJudgeMute(item.mod)}>{current().frame.muted.includes(`agent:local/rating/for:${item.mod}`) ? 'Unmute' : 'Mute'} agent</button><button class="secondary remove-agent-judge" onClick={() => void configureAgentJudge(item.mod, item.dimension, false)}>Remove judge</button></div>}</For></details></Show><div class="actions"><button onClick={() => void runAllRoles()} disabled={busy() || current().roles.length === 0}>Run all role ratings</button></div></section>
-      <Show when={inspection()}>{detail => <section class="panel"><h3>Ratings behind {label(detail().subject)} · {current().dimensions.find(dim => dim.id === detail().dimension)?.name}</h3><button class="secondary" onClick={() => setInspection(null)}>Close</button><Show when={showScores() && selectedCell(detail().subject, detail().dimension)?.split}><div class="camps"><p>Lower camp: {detail().records.filter(row => row.value !== null && row.value / 1000 < (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => `${row.author} (${row.voice})`).join(', ')}</p><p>Upper camp: {detail().records.filter(row => row.value !== null && row.value / 1000 >= (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(row => `${row.author} (${row.voice})`).join(', ')}</p></div></Show><For each={visibleInspectionRecords()}>{row => <article class="inspect-row"><div class="inspect-author">{row.voice === 'agent:local/rating' && row.state === 'draft' && row.source === 'rating page' ? <>Your draft, pending confirmation<br /></> : null}{row.state === 'pending' ? <>Your rating, pending: on this home until you share it<br /></> : null}<Show when={attributionLabel(row)} fallback={<AuthorVoice author={row.author} voice={row.voice} />}>{label => label()}</Show></div><span class="inspect-facts">{row.basis} · {row.state} · {row.value === null ? 'declined' : row.value / 1000}</span><Show when={sharedNow() && showScores() && row.state !== 'pending' && row.seq !== null}><small class="inspect-batch"> · batch {row.seq}</small></Show><small class="inspect-source">{row.source}</small></article>}</For><Show when={!visibleInspectionRecords().length}><p>{showScores() ? 'No current ratings or pending drafts.' : 'No ratings of yours here yet. Other ratings are hidden until you rate every entry or show scores.'}</p></Show><p>Superseded and retracted ratings are not shown here yet. <a href={attitudesUrl(space(), 'drafts')} target="_blank" rel="noopener">Confirm drafts and retract your confirmed ratings on the attitudes page</a>.</p></section>}</Show>
+      <Show when={inspection()}>{detail => <section class="panel"><h3>Ratings behind {label(detail().subject)} · {current().dimensions.find(dim => dim.id === detail().dimension)?.name}</h3><button class="secondary" onClick={() => setInspection(null)}>Close</button><Show when={showScores() && selectedCell(detail().subject, detail().dimension)?.split}><div class="camps"><p>Lower camp: {detail().records.filter(row => row.value !== null && row.value / 1000 < (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(campLabel).join(', ')}</p><p>Upper camp: {detail().records.filter(row => row.value !== null && row.value / 1000 >= (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(campLabel).join(', ')}</p></div></Show><For each={visibleInspectionRecords()}>{row => <article class="inspect-row"><div class="inspect-author">{row.voice === 'agent:local/rating' && row.state === 'draft' && row.source === 'rating page' ? <>Your draft, pending confirmation<br /></> : null}{row.state === 'pending' ? <>Your rating, pending: on this home until you share it<br /></> : null}<Show when={attributionLabel(row)} fallback={<AuthorVoice author={row.author} voice={row.voice} />}>{label => label()}</Show></div><span class="inspect-facts">{row.basis} · {row.state} · {row.value === null ? 'declined' : row.value / 1000}<Show when={uncountedExternalAssessment(row, detail().dimension)}> · not counted (judge removed or muted)</Show></span><Show when={sharedNow() && showScores() && row.state !== 'pending' && row.seq !== null}><small class="inspect-batch"> · batch {row.seq}</small></Show><small class="inspect-source">{row.source}</small></article>}</For><Show when={!visibleInspectionRecords().length}><p>{showScores() ? 'No current ratings or pending drafts.' : 'No ratings of yours here yet. Other ratings are hidden until you rate every entry or show scores.'}</p></Show><p>Superseded and retracted ratings are not shown here yet. <a href={attitudesUrl(space(), 'drafts')} target="_blank" rel="noopener">Confirm drafts and retract your confirmed ratings on the attitudes page</a>.</p></section>}</Show>
     </>}</Show>
   </main>;
 }
