@@ -24,6 +24,32 @@ def main():
         item = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Peer note',
             'body': '', 'link': None})
         dim = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
+        # F-AGT-6: the page and a granted peer can state immediately in a local space.
+        direct = {'scale': scale, 'subject': item, 'dimension': dim,
+                  'value': {'milli': 6000}, 'basis': 'opinion', 'voice': 'self', 'source': 'test'}
+        # A newly approved grant includes direct self state at S626; legacy grants require
+        # owner.allow-self-state separately.
+        ok(preview, 'rating', 'api.rate-as', direct)
+        assert any(row['voice'] == 'self' and row['value'] == 6000 for row in
+                   ok(preview, 'rating', 'api.inspect', {'scale': scale,
+                       'subject': item, 'dimension': dim}))
+        peer = {'scale': scale, 'subject': item, 'dimension': dim,
+                'voice': 'self', 'basis': 'opinion', 'milli': 8000}
+        peer_id = ok(preview, 'rating-consumer', 'api.try-rate-as', peer)
+        assert any(row['id'] == peer_id and row['voice'] == 'self' and row['value'] == 8000
+                   for row in ok(preview, 'rating', 'api.inspect', {'scale': scale,
+                       'subject': item, 'dimension': dim}))  # F-AGT-6: peer self replaces page self
+        attrs = ok(preview, 'rating', 'api.attributions', {'scale': scale, 'ids': [peer_id]})
+        assert attrs == [{'id': peer_id, 'stated-by': 'local/rating',
+                          'named-mod': 'local/rating-consumer'}], attrs
+        peer.update(voice='agent', basis='assessment')
+        assert page(preview, 'rating-consumer', 'api.try-rate-as', peer) == {'err': 'judge_not_configured'}
+        ok(preview, 'rating', 'api.configure-agent-judge', {'scale': scale,
+            'mod': 'local/rating-consumer', 'dimension': dim, 'on': True})
+        agent_id = ok(preview, 'rating-consumer', 'api.try-rate-as', peer)
+        assert any(row['id'] == agent_id and row['voice'].endswith('/for:local/rating-consumer')
+                   for row in ok(preview, 'rating', 'api.inspect', {'scale': scale,
+                       'subject': item, 'dimension': dim}))
         ok(preview, 'rating-consumer', 'api.try-draft',
             {'scale': scale, 'subject': item, 'dimension': dim})
         drafts = ok(preview, 'attitudes', 'api.drafts', {'space': SPACE})
@@ -31,8 +57,8 @@ def main():
             for draft in drafts), drafts
         own = ok(preview, 'rating', 'api.worklist', {'scale': scale,
             'lens': {'population': 'both', 'basis': 'both'}, 'taker': 'self'})
-        assert {'subject': item, 'dimension': dim} in [
-            {'subject': row['subject'], 'dimension': row['dimension']} for row in own], own
+        assert {'subject': item, 'dimension': dim} not in [
+            {'subject': row['subject'], 'dimension': row['dimension']} for row in own], own  # F-RAT-3: direct self rating counts in progress
         assert page(preview, 'rating', 'api.rate', {'scale': scale, 'subject': item,
             'dimension': dim, 'value': {'milli': 7000}, 'basis': 'opinion',
             'draft': False, 'source': 'page'}) == {'err': 'caller_requires_draft'}

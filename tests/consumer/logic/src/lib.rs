@@ -70,6 +70,20 @@ impl api::Guest for Mod {
         .await
     }
 
+    async fn try_rate_as(
+        scale: String,
+        subject: String,
+        dimension: String,
+        voice: String,
+        basis: String,
+        milli: u32,
+    ) -> Result<String, String> {
+        rating::rate_as(
+            scale, subject, dimension, rating::RatingValue::Milli(milli), basis, voice,
+            Some("peer".into()),
+        ).await
+    }
+
     async fn try_prepare(scale: String) -> Result<String, String> {
         rating::prepare_role_item(scale, "rater-one".into(), "item".into(), "dimension".into())
             .await
