@@ -16,7 +16,7 @@ function mount() {
   const rated = new Map([['look', 7000]]);
   const calls: { name: string; args: any }[] = [];
   let onEvent: (event: unknown) => void = () => undefined;
-  window.watane = { on: handler => { onEvent = handler; }, call: async (name: string, args: any) => {
+  window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: present.length, ratings: rated.size, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [dimension], entries: present, roles: [] } };
@@ -72,7 +72,7 @@ test('d2_1_rating_the_panel_cell_from_inspection_moves_to_next_open_cell', async
 });
 
 test('d2_1_removed_picked_entry_clears_panel_without_choosing_another', async () => {
-  const { root, calls } = mount();
+  const { root, calls, emit } = mount();
   await open(root);
   await showSecondLook(root);
   root.querySelector<HTMLButtonElement>('.work-panel button[data-subject="look"]')!.click();
@@ -80,5 +80,8 @@ test('d2_1_removed_picked_entry_clears_panel_without_choosing_another', async ()
   root.querySelector<HTMLButtonElement>('tr[data-subject="look"] td:first-child button')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.remove')).toBe(true));
   await vi.waitFor(() => expect(root.querySelector('tr[data-subject="look"]')).toBeNull());
+  expect(root.querySelector('.rate-panel')).toBeNull();
+  emit();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBe(3));
   expect(root.querySelector('.rate-panel')).toBeNull();
 });

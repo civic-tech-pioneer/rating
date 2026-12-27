@@ -232,6 +232,7 @@ export default function App() {
     catch { if (version === undefined || version === navigationVersion) setAgentJudgesKnown(false); }
   };
   const [active, setActive] = createSignal<Work | null>(null);
+  let autoPick = true;
   const [assessment, setAssessment] = createSignal(false);
   const [demoSpace, setDemoSpace] = createSignal('rating-demo');
   const [demoNote, setDemoNote] = createSignal('');
@@ -342,7 +343,7 @@ export default function App() {
   const readOnce = async (id: string | undefined, marks: boolean, version: number) => {
     const current = () => version === navigationVersion;
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; setActive(null); setOwnWork([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(false); setScoresHiddenByChoice(false); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setOwnWork([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(false); setScoresHiddenByChoice(false); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     // A fresh app has not declared rating's kinds yet: no scales, not a refusal (#39.2).
     const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() })
       .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw new SpaceRefusal(reason instanceof Error ? reason.message : String(reason), space()); });
@@ -399,7 +400,12 @@ export default function App() {
       if (!current()) return;
       if (inspection() === open) setInspection({ ...open, records });
     }
-    if (!active() || !remaining.some(item => cellKey(item) === cellKey(active()!))) setActive(remaining[0] ?? null);
+    const picked = active();
+    if (picked && (!view.entries.some(entry => entry.subject === picked.subject) ||
+      !view.dimensions.some(dim => dim.id === picked.dimension && !dim.dropped))) {
+      autoPick = false;
+      setActive(null);
+    } else if (!picked && autoPick && remaining.length) setActive(remaining[0]);
   };
   /** Show scores fades the rows in one after another (#45), a fade only so no row's box moves; nothing moves while hidden (F-RAT-3) or under reduced motion. */
   createEffect(on(showScores, (shown, was) => {
@@ -432,6 +438,7 @@ export default function App() {
   const rateVisible = (digit: number) => {
     const item = active();
     if (!item || !scale()) return;
+    autoPick = false;
     setRateApprovalNeeded(false);
     setRateChoice(null);
     const key = cellKey(item);
@@ -477,7 +484,7 @@ export default function App() {
         }
       }
       draining = false;
-      setActive(current => current ?? ownWork()[0] ?? null);
+      if (autoPick) setActive(current => current ?? ownWork()[0] ?? null);
     })();
   };
   const inspect = async (subject: string, dimension: string) => run(async () => {
@@ -514,6 +521,10 @@ export default function App() {
       else await call('rate-as', { ...args, voice: 'self' });
       await refresh();
       if (choiceVersion === inspectionChoiceVersion && scale()?.id === current.id && inspection()?.subject === open.subject && inspection()?.dimension === open.dimension) {
+        if (active()?.subject === open.subject && active()?.dimension === open.dimension) {
+          autoPick = false;
+          setActive(ownWork()[0] ?? null);
+        }
         setInspectionDigit(digit);
         setInspectionNote(staged ? 'Saved on this home. Share to count.' : 'Counts now.');
       }
@@ -808,7 +819,7 @@ export default function App() {
   /** The shared space's rating note and share button (F-SHA-2). */
   const ShareBox = () => <div class="share-box"><p>Your ratings stay on this home until you share them.</p><p>{plural(pendingOwn(), 'rating')} waiting to be shared.</p><button onClick={() => void shareMine()} disabled={busy() || pendingSaves() > 0}>Share my ratings</button><Show when={shareNote()}><p role="status">{shareNote()}</p></Show></div>;
   /** Pick a worklist item; on a phone the panel above takes focus, which brings it into view. */
-  const pick = (item: Work) => { setActive(item); if (phone()) requestAnimationFrame(() => ratePanelEl?.focus()); };
+  const pick = (item: Work) => { autoPick = false; setActive(item); if (phone()) requestAnimationFrame(() => ratePanelEl?.focus()); };
   /** The inside view, in a row under the entry that opened it; it takes focus and gives it back on close (outcome 3). */
   const InsidePanel = (props: { subject: string }) => {
     let el: HTMLElement | undefined;
