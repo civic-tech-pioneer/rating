@@ -83,13 +83,14 @@ def main():
                                         'clientInfo': {'name': 'toolset-flow', 'version': '1'}})['result']
         tools = {tool['name']: tool for tool in agent.rpc('tools/list')['result']['tools']}
         functions = wit_functions()
-        assert len(functions) == 27, functions  # F-API-2 F-AGT-6: additive C2 calls are available.
+        assert len(functions) == 28, functions  # F-API-2 F-AGT-6: additive C2 calls are available.
         for function in functions:
             tool = tools[f'rating_api_{function}']  # F-API-2: each C2 function is a tool <local>_<interface>_<function>
             assert len(tool['name'].encode()) <= 64, tool['name']  # F-API-2: within the host's 64-byte tool-name limit
             assert tool['inputSchema']['type'] == 'object' and tool['inputSchema']['properties'], tool
         assert set(tools['rating_api_rate']['inputSchema']['required']) == {
             'scale', 'subject', 'dimension', 'value', 'basis', 'draft'}
+        assert agent.call('page-scales', space=SPACE, archived=False, opened=[]) == (True, 'page_only')  # F-RAT-3: an agent cannot claim page list visibility.
 
         # F-AGT-5: outside the participant's consent nothing is written. Rating is not yet
         # approved in the space, so C1 refuses it; the host refuses a call outside the toolset.
