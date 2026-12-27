@@ -64,15 +64,21 @@ test('ac1_F-SHA-4_members_listed_in_words_for_a_shared_space_only', async () => 
   const text = root.querySelector('.members-panel')!.textContent!;
   expect(calls.find(c => c.name === 'api.members')?.args).toEqual({ space: 'shared:team' });
   expect(text).toContain('you');
-  expect(text).toContain(`shared, batch 2, received ${new Date(Date.UTC(2026, 0, 1, 12)).toLocaleTimeString()}`);
+  expect(text).toContain('shared'); // F-SHA-4: reachability remains visible.
+  expect(text).not.toContain('batch 2'); // F-RAT-3: hidden scores disclose no batch detail.
+  expect(text).not.toContain('received');
   expect(text).toContain('convener');
-  expect(text).toContain('missing: not shared yet');
-  expect(text).toContain('silent: no batch for 3 days');
-  expect(text).toContain('excluded: left the space');
+  expect(text).toContain('missing');
+  expect(text).toContain('silent');
+  expect(text).toContain('excluded');
+  expect(text).not.toContain('3 days'); // F-RAT-3: reason text can reveal timing too.
   expect(root.querySelector('.members-panel code')?.getAttribute('title')).toBe(ME);
   const before = calls.filter(c => c.name === 'api.members').length;
   await open(root);
   expect(calls.filter(c => c.name === 'api.members').length).toBeGreaterThan(before);
+  click(root, 'Show scores');
+  expect(root.querySelector('.members-panel')!.textContent).toContain('batch 2, received'); // F-SHA-4
+  expect(root.querySelector('.members-panel')!.textContent).toContain('silent: no batch for 3 days');
 });
 
 test('ac1_F-SHA-4_a_local_space_calls_no_members', async () => {

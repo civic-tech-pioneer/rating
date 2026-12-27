@@ -399,7 +399,7 @@ including the page body, makes the digit do nothing. Opening a scale puts focus 
 when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
-Picking a worklist item focuses the rating panel and brings it into view at every width. Demo and opening a scale focus the rating panel or scale heading after loading; All scales focuses the list heading. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
+Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale and browser Back focus the rating panel or scale heading after loading; All scales and Back to the list focus its heading. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
 Scores show after the person finishes or chooses Show scores for that scale; that choice holds in the list and when the scale reopens until Hide scores or a reload. Hide scores holds for that scale until Show scores or a reload. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
