@@ -141,3 +141,20 @@ Outcomes:
 - Constraints: additive to C2, so triage's compiled copy keeps working until T10; changing `rate`, `role-config` or `scale-view` breaks it, so add calls instead. How a caller says whose rating it is, is yours to design, as small as it can be and close to attitudes' `state-as`. Until attitudes#237 merges, pin its branch commit; the last commit before merge pins attitudes' `main`. No proof that the person acted, no per-action prompt. Leaves out: retract from another mod, and any change in attitudes, ranking or triage.
 - Done 2026-12-26 (PR #151, rebase 819694d7; builder Codex, reviewer Claude; 2 rounds: r1 1/11, r2 0/6; gate about 20 minutes; 4.9 hours in flight).
 Digest: a rating on rating's page counts at once; another mod can rate as you or as its own agent, and is named; you can let a mod's agent judge one dimension, take that back or mute it.
+
+### S633: a person changes a rating on rating's page, and a link opens the right cell (#154, #155, #153, #152) — done
+Main line: gaps in F-RAT-1, F-AGT-6 and F-API-1 that the first weeks of dogfooding meet, one of them asked for by triage. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. No spec-check of its own: no requirement changes. The adversary runs on one question: does a link or a re-rate show a score that F-RAT-3 hides?
+Story: Merlijn follows "from triage: rating score" to the item it came from, sees his own rating there, and changes it on the spot.
+
+Outcomes:
+1. On rating's page a person changes or takes back their own rating of any cell they rated, where they see it, by number key, button or slider; it counts at once and replaces the old one, with no visit to Attitudes (F-RAT-1, F-AGT-6).
+2. An address with a space, a scale and an entry opens that scale at that entry; with a dimension too, that cell. An unknown or unreadable space, scale or entry says so in one line, without telling which exist, and leaves the page usable. The address follows what the person opens, so it can be copied (F-API-1).
+3. Neither shows anything F-RAT-3 hides: for a person who has not finished rating, the link lands on their own rating or on the empty cell, never on scores, counts or other people's ratings, and opening them stays a choice (F-RAT-3).
+4. The creator mutes any mod or voice that has rated the scale, also one with opinions only, from the page (#152, F-AGT-2).
+5. The points of #153, its two accepted risks recorded in TECHNICAL 8 included.
+
+- Design (`deputy compares`; the page's existing panel, inspection, kit and tokens, no new layout). Who: a person who changed their mind about one number. The inspection of a cell opens with "Your rating: 7" and the same 1 to 9 control as the worklist, set to that value, with a quiet Retract; after a change the row reads the new value and "Counts now." stands by the control until the next action. A linked entry is scrolled into view, marked with the kit's focus ring and has focus. Works at 375 px and by keyboard.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`. `wit/` only if the page cannot learn something it needs, and then as an added call.
+- Constraints: C2 stays as it is for its callers (triage compiles against it). The address form follows the one attitudes and deliberation use (`?space=…`); say in the PR body what triage should link to. Leaves out: any change in triage or attitudes.
+- PR body: `Fixes #154`, `Fixes #155`, `Fixes #153`, `Fixes #152`; `Refs` with what is open for one fixed in part.
+- Done 2026-12-27 (PR #157, rebase e0105770; builder Codex, reviewer Claude; 5 rounds: r1 4/11, r2 1/8, r3 1/8, r4 1/4, r5 0/6; gate 16 minutes; 9 hours from PR to merge). Digest: a person changes or takes back a rating on rating's page, a link opens the right cell, any mod that rated can be muted, and a whole scale can be rated by number keys while others rate too.
