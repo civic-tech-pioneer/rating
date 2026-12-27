@@ -302,6 +302,16 @@ test('s637_r1_cleared_weight_explains_the_error_without_discarding_input', async
   await new Promise(resolve => setTimeout(resolve, 20));
   expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(0);
   expect(weight.value).toBe('');
+  type(weight, '-1');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(0); // F-SCL-2: a negative weight cannot be stored.
+  expect(root.textContent).toContain('Weight must be greater than 0.');
+  const newWeight = Array.from(root.querySelectorAll('label')).filter(label => label.textContent?.startsWith('Weight'))[1].querySelector('input')!;
+  type(newWeight, '-2');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Add dimension')!.click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(0); // F-SCL-2
 });
 
 test('s637_r1_direction_conflict_uses_the_visible_option_label', async () => {
