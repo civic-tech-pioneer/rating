@@ -4,24 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S637: a creator can edit a scale while others rate it, and the list of scales gives nothing away (#160, #158, #159, #133)
-Main line: gaps in F-SCL-3, F-SCL-8, F-PAG-2 and F-RAT-3 that dogfooding meets as soon as agents rate beside a person. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs on one question: does the list, or any event or reply behind it, tell a person who has not finished a scale that others rated it (F-RAT-3)?
-Story: Merlijn rewords a dimension while two agents are rating his scale. What he typed is still there when he presses save. In the list he sees how far he is on each scale, and nothing about the others until he is done.
-
-Outcomes:
-1. While ratings of others arrive every second, a person types in any field of the frame editor, an existing dimension or the entry form, and neither text, choice, caret nor focus is lost; saving stores exactly what the field shows. A field they did not change still takes a new value from elsewhere. When someone else changed the same field meanwhile, the person's text stays and the page says so in one line before it is overwritten (#160, F-SCL-3, F-PAG-2).
-2. The list shows ratings and split cells only for a scale the person finished or opened on purpose; for any other it shows "3 of 12 entries rated", their own progress. The page does not receive more than it shows if C2 can leave it out without changing for its other callers (#158, F-RAT-3).
-3. Opening a scale by link puts focus on the rate panel, as opening it from the list does, except when the link names an entry (#159 P5.1). A person who rates with the slider keeps it after each rating (P5.3).
-4. `scores-changed` names only scales a caller was given (#133).
-5. The other points of #159; its accepted risk R5.1 is fixed by hiding before the call, not recorded.
-
-- Ruling: F-PAG-1 (the list shows counts) and F-RAT-3 (nothing reveals others' ratings) contradict each other for an unfinished scale. F-RAT-3 wins, as the page of the scale already does; this slice words F-PAG-1 to match.
-- Design (`deputy compares`; the page as it is, no new layout). Who: a creator who edits in the middle of traffic. The only new text is the progress in a list row, in the same place and style as the counts, and one hint line under a field that changed elsewhere: "Changed elsewhere to <value>. Saving replaces it." Works at 375 px and by keyboard.
-- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/FUNCTIONAL.md` (F-PAG-1), `design/TECHNICAL.md`. `wit/` only as an added field or call.
-- Constraints: C2 stays as it is for its callers (triage compiles against it). One rule for all fields, not a guard per field; the digit rule of S633 stays as it is: a digit rates only where focus is. The test of outcome 1 runs on the real page with events in every order against the replies. Leaves out: #134 and any change in triage or attitudes.
-- PR body: `Fixes #160`, `Fixes #158`, `Fixes #159`, `Fixes #133`; `Refs` with what is open for one fixed in part.
-
-
 ## Sketched
 
 ## Done
@@ -35,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-27 (Deputy Scissors) S637 merged on r2 approve (r1 7/11, r2 0/7; adversary BREACHED r1, HELD r2). The r2 user-sim REJECTED (1) rests only on R2.1, accepted at r1 as R1.5: two of the same creator's tabs that save different fields within about 0.12 s lose one. Decided: F-RAT-3 wins over F-PAG-1, the list shows others' counts only for a finished scale or after Show scores; a save lays only the changed fields over the newest stored copy, and a conflict on the same field needs a second press. Accepted R1.2 to R1.5, R2.2. Leftovers #164, #163. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S633 merged on r5 approve (r1 4/11, r2 1/8, r3 1/8, r4 1/4, r5 0/6; adversary BREACHED r1 to r4, all fixed, HELD r5; user-sim ACCEPTED at r5). A digit rated the wrong cell in four rounds; decided after r4: a digit rates only from a focused cell, worklist button, inspection or rate panel, never with focus elsewhere, and the page focuses the panel after the person opened a scale or rated. F-RAT-6 amended: a person takes a rating back on rating's page or in Attitudes. "Hide scores" holds until shown again or another scale. Accepted: the short flicker of scores when a dropped dimension is restored; R5.1 until S637. Leftovers #159, #160. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S628 merged on r2 approve (r1 1/11, r2 0/6; adversary HELD twice; user-sim REJECTED r1 (1), ACCEPTED r2). `attributions` answers only for what `inspect` shows on that scale (R1.1 fixed). Accepted and recorded: R1.3, R1.4, R1.5. Accepted, still to record: R2.1 (a read can rebuild the cell index), R2.2 (a drafted rating has no named mod), both in #153. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S628: a mod's agent rating counts in the worklist as one agent rating and never marks the entry rated by the person; new calls are added beside C2's, so triage keeps working until T10; rating names the calling mod from the host, not from an argument. Undo: cheap.
