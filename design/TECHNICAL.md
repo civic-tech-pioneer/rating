@@ -375,9 +375,12 @@ an earlier save reply cannot replace a choice made while it was in flight. One r
 at a time, with at most one waiting read that coalesces change events. The waiting read targets
 the scale last requested by navigation. Events never cancel a read; a later navigation alone
 prevents an old scale's reply from changing the page. A digit key acts on the focused inspection
-or cell control, otherwise on the open worklist cell. Scores show after the person finishes or
-chooses Show scores for that scale; they hide again, including in an open inspection, when the
-worklist becomes unfinished and the person did not choose to show them.
+or cell control, including the rate panel and worklist button. With an inspection open, a digit
+outside it does nothing unless a cell, worklist button or rate panel has focus. Without an inspection, a digit
+with focus nowhere acts on the panel's cell only if a read did not remove the focused control.
+Scores show after the person finishes or chooses Show scores for that scale; Hide scores holds
+until the person chooses Show scores again or opens another scale. Scores hide again, including
+in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
 the rows in their new order, each 30 ms after the one above; a lens switch

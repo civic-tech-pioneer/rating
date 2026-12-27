@@ -14,7 +14,7 @@ const row = (subject: string, place: number, score: number) => ({ subject, score
   parts: [{ dimension: 'i', count: 2, mean: score, spread: 0, part: score }], missing: [], splits: [], divergences: [], quadrant: null });
 
 /** Three entries; Alice rated A only. The people lens reads other numbers than both; with `swap` it also trades A's and B's places. */
-function mount(reduced = false, swap = false) {
+function mount(reduced = false, swap = false, finishOnNext = false) {
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   let round = 0;
   const animated: { el: Element; keyframes: unknown; options: KeyframeAnimationOptions }[] = [];
@@ -29,7 +29,7 @@ function mount(reduced = false, swap = false) {
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'i', count: 2, mean: 6 + bump, spread: 0, split: false, divergence: false, ratings: [] }] };
     if (name === 'api.scores') return { ok: swap && people ? [row('B', 1, 4 + bump), row('A', 2, 2), row('C', 3, 1)] : [row('A', 1, 6 + bump), row('B', 2, 4), row('C', 3, 2)] };
-    if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 'B', dimension: 'i', need: 'rate', reason: '', priority: 1 }, { subject: 'C', dimension: 'i', need: 'rate', reason: '', priority: 1 }] : [] };
+    if (name === 'api.worklist') return { ok: args.taker === 'self' && !(finishOnNext && round > 0) ? [{ subject: 'B', dimension: 'i', need: 'rate', reason: '', priority: 1 }, { subject: 'C', dimension: 'i', need: 'rate', reason: '', priority: 1 }] : [] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -87,6 +87,16 @@ test('ac3_reduced_motion_reveals_at_once', async () => {
   const { root, animated } = mount(true); await open(root);
   await show(root);
   expect(animated).toHaveLength(0);
+});
+
+test('r3_automatic_score_reveal_fades_without_change_marks_or_glide', async () => {
+  const { root, animated, next } = mount(false, false, true);
+  await open(root);
+  next();
+  await vi.waitFor(() => expect(root.querySelector('.score')).not.toBeNull());
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.querySelectorAll('.moved, .changed').length).toBe(0);
+  expect(animated.filter(item => JSON.stringify(item.keyframes).includes('translateY'))).toHaveLength(0);
 });
 
 test('ac4_a_lens_switch_marks_no_change_but_an_event_still_does', async () => {
