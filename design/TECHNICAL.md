@@ -384,7 +384,7 @@ The frame and existing dimension editors keep each changed field with its last
 read baseline while refreshes merge untouched fields from the latest `get`.
 When a changed field also changes elsewhere, its field shows the new remote
 value and "Saving replaces it." The first Save press after a fresh conflict
-says "Not saved" beside that button, names and focuses the field; a second
+says "Not saved" beside that button and field, names and focuses the field; a second
 press replaces it. Every frame and dimension editor write reads the newest
 record before writing and reads back the changed fields after writing. A
 competing write found before the reply also says "Not saved" and leaves the
@@ -399,7 +399,7 @@ including the page body, makes the digit do nothing. Opening a scale puts focus 
 when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
-Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale and browser Back focus the rating panel or scale heading after loading; All scales and Back to the list focus its heading. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
+Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale and browser Back focus the rating panel or scale heading after loading; All scales and Back to the list focus its heading only if focus is on the body, the control that started navigation, or an element that left the page. The focused panel is scrolled into view. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
 Scores show after the person finishes or chooses Show scores for that scale; that choice holds in the list and when the scale reopens until Hide scores or a reload. Hide scores holds for that scale until Show scores or a reload. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
@@ -810,6 +810,9 @@ must keep doing; it adds no promise beyond sections 5 and 6.
 Not protected or known limits:
 
 - The old C2 `scales` response still includes rating and split counts for a shared scale for any granted C2 caller; the page uses `page-scales` for its hidden list.
+- C2 `members` also carries each member's batch seq and received time to any granted caller; the page masks these until scores show inside a scale.
+- Back accepts typed frame and dimension text loss as All scales does; while a rating is saving, Back waits for that save.
+- Member batch detail is space-wide: with scores shown on one scale, it may change when a member shares only on another scale.
 - A scale with every dimension dropped counts as finished, and a “You, through <mod>” rating counts as the person's own; both match the open view's progress rule.
 - The demo path still checks the old C2 `scales` count of at least 36 ratings to recognize a completed demo in the demo space.
 - A frame or dimension save reads the newest record immediately before writing and checks its changed fields afterward, but C1 has no compare-and-set. A competing write after that check can still replace it without this page seeing the race until an event arrives.

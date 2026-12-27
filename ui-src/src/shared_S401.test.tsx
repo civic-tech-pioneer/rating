@@ -64,12 +64,13 @@ test('ac1_F-SHA-4_members_listed_in_words_for_a_shared_space_only', async () => 
   const text = root.querySelector('.members-panel')!.textContent!;
   expect(calls.find(c => c.name === 'api.members')?.args).toEqual({ space: 'shared:team' });
   expect(text).toContain('you');
-  expect(text).toContain('shared'); // F-SHA-4: reachability remains visible.
+  expect(text).toContain('What members shared shows with the scores.'); // F-SHA-4: C2 cannot separate reachability from rating.
+  expect(text).not.toContain('shared, batch');
   expect(text).not.toContain('batch 2'); // F-RAT-3: hidden scores disclose no batch detail.
   expect(text).not.toContain('received');
   expect(text).toContain('convener');
-  expect(text).toContain('missing');
-  expect(text).toContain('silent');
+  expect(text).not.toContain('missing');
+  expect(text).not.toContain('silent');
   expect(text).toContain('excluded');
   expect(text).not.toContain('3 days'); // F-RAT-3: reason text can reveal timing too.
   expect(root.querySelector('.members-panel code')?.getAttribute('title')).toBe(ME);

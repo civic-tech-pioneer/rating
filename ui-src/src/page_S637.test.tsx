@@ -278,6 +278,40 @@ test('s637_r1_dimension_fresh_conflict_needs_a_second_press', async () => {
   expect(calls.find(call => call.name === 'api.set-dim')!.args.dimension).toMatchObject({ name: 'My impact', description: 'Their description' });
 });
 
+test('s642_r1_dimension_not_saved_stays_beside_its_field', async () => {
+  const { root, changeDim } = mount();
+  await open(root);
+  type(input(root, 'Name'), 'My impact');
+  changeDim({ name: 'Their impact' });
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.querySelector('.save-hint')?.textContent).toContain('Not saved: Name'));
+  expect(document.activeElement).toBe(input(root, 'Name'));
+});
+
+test('s642_r1_save_dimension_does_not_restore_a_remote_drop', async () => {
+  const { root, calls, changeDim } = mount();
+  await open(root);
+  type(input(root, 'Name'), 'My impact');
+  changeDim({ dropped: true });
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-dim')).toBe(true));
+  expect(calls.find(call => call.name === 'api.set-dim')!.args.dimension.dropped).toBe(true);
+});
+
+test('s642_r1_back_waits_while_a_rating_saves', async () => {
+  const rate = deferred();
+  const { root, calls } = mount({ rate });
+  await open(root);
+  root.querySelector<HTMLButtonElement>('.rate-panel .actions button')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as')).toBe(true));
+  history.back();
+  await vi.waitFor(() => expect(root.textContent).toContain('Wait for your rating to finish saving'));
+  expect(location.search).toContain('scale=s');
+  expect(root.querySelector('.scale-heading')).not.toBeNull();
+  rate.release();
+  await vi.waitFor(() => expect(root.textContent).not.toContain('Saving 1 rating'));
+});
+
 test('s637_r1_typing_during_own_save_keeps_text_without_a_false_conflict', async () => {
   const save = deferred();
   const { root, calls } = mount({ save });
