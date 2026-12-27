@@ -20,12 +20,21 @@ def main():
             'writes': grant['declared-writes']})
         scale = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
             'frame': frame, 'dimensions': []})
+        private = ok(preview, 'rating', 'api.page-scales', {'space': SPACE,
+            'archived': False, 'opened': []})[0]
+        assert private['id'] == scale and private['ratings'] is None and private['splits'] is None  # F-RAT-3 F-PAG-1: the page list receives no other counts.
         assert ok(preview, 'rating-consumer', 'api.count-scales', {'space': SPACE}) == 1  # F-API-2: a granted peer mod can call C2
         assert page(preview, 'rating-consumer', 'api.try-state', {}) == {'err': 'caller_requires_draft'}
         assert page(preview, 'rating-consumer', 'api.try-prepare', {'scale': scale}) == {'err': 'creator_only'}
         assert page(preview, 'rating-consumer', 'api.try-role-turn', {'scale': scale}) == {'err': 'refused'}
         item = ok(preview, 'rating', 'api.create', {'scale': scale, 'title': 'Peer note',
             'body': '', 'link': None})
+        private = ok(preview, 'rating', 'api.page-scales', {'space': SPACE,
+            'archived': False, 'opened': []})[0]
+        assert private['own-rated'] == 0 and private['entries'] == 1, private  # F-RAT-3: progress is own only.
+        revealed = ok(preview, 'rating', 'api.page-scales', {'space': SPACE,
+            'archived': False, 'opened': [scale]})[0]
+        assert revealed['ratings'] is not None, revealed  # F-PAG-1: opening deliberately reveals list counts.
         dim = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
         # F-AGT-6: the page and a granted peer can state immediately in a local space.
         direct = {'scale': scale, 'subject': item, 'dimension': dim,
@@ -141,12 +150,15 @@ def main():
                    for row in stated), stated  # F-AGT-3 F-RAT-7: the confirmed agent draft retains its source
         other_scale = ok(preview, 'rating', 'api.open-scale', {'space': SPACE,
             'frame': frame, 'dimensions': []})
+        before_events = len(page(preview, 'rating-consumer', 'api.received-scales', {}))
         other_item = ok(preview, 'rating', 'api.create', {'scale': other_scale,
             'title': 'Other scale', 'body': '', 'link': None})
         other_dim = ok(preview, 'rating', 'api.get', {'scale': other_scale})['dimensions'][0]['id']
         other_scale_id = ok(preview, 'rating', 'api.rate-as', {'scale': other_scale,
             'subject': other_item, 'dimension': other_dim, 'value': {'milli': 3000},
             'basis': 'opinion', 'voice': 'self', 'source': 'other scale'})
+        events = page(preview, 'rating-consumer', 'api.received-scales', {})[before_events:]
+        assert events and set(events) <= {scale, other_scale}, events  # F-API-1: two scales and a write emit no unreturned third id (#133).
         visible_ids = {row['id'] for row in stated}
         visible_ids.update(row['id'] for row in ok(preview, 'rating', 'api.inspect',
             {'scale': scale, 'subject': agent_only, 'dimension': dim}))

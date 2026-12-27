@@ -87,13 +87,28 @@ impl api::Guest for Mod {
             .and_then(|bytes| serde_json::from_slice(bytes).ok())
             .unwrap_or(0)
     }
+    async fn received_scales() -> Vec<String> {
+        state::get("score-event-scales")
+            .ok()
+            .flatten()
+            .as_deref()
+            .and_then(|bytes| serde_json::from_slice(bytes).ok())
+            .unwrap_or_default()
+    }
 }
 
 impl changes::Guest for Mod {
-    async fn scores_changed(_scale: String) -> Result<(), changes::Code> {
+    async fn scores_changed(scale: String) -> Result<(), changes::Code> {
         let count = <Mod as api::Guest>::received().await.saturating_add(1);
         if let Ok(bytes) = serde_json::to_vec(&count) {
             if state::put("score-events", &bytes).is_ok() {
+                let _ = state::commit();
+            }
+        }
+        let mut scales = <Mod as api::Guest>::received_scales().await;
+        scales.push(scale);
+        if let Ok(bytes) = serde_json::to_vec(&scales) {
+            if state::put("score-event-scales", &bytes).is_ok() {
                 let _ = state::commit();
             }
         }
