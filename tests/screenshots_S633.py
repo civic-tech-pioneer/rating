@@ -19,13 +19,14 @@ const agentRating = {id:'agent',author:'self',voice:'agent:local/rating/for:loca
 window.watane = {on: () => undefined, call: async (name,args) => {
   if (name === 'api.scales') return {ok:[{id:'s',frame,entries:2,ratings:2,splits:0}]};
   if (name === 'api.get') return args.scale === 's' ? {ok:{id:'s',space:'default',creator:'page',frame,dimensions:[dim],entries,roles:[]}} : {err:'not_found'};
-  if (name === 'api.cells') return {ok:[{subject:'item',dimension:'d',count:2,mean:(own/1000+2)/2,spread:0,split:false,divergence:false,ratings:[selfRating(),agentRating],lens:args.lens,'decided-by':'both'},
+  if (name === 'api.cells') return {ok:[{subject:'item',dimension:'d',count:own === null ? 1 : 2,mean:own === null ? 2 : (own/1000+2)/2,spread:0,split:false,divergence:false,ratings:own === null ? [agentRating] : [selfRating(),agentRating],lens:args.lens,'decided-by':'both'},
     {subject:'later',dimension:'d',count:0,mean:null,spread:0,split:false,divergence:false,ratings:[],lens:args.lens,'decided-by':null}]};
   if (name === 'api.worklist') return {ok:args.taker === 'self' ? [{subject:'later',dimension:'d',need:'rate',reason:'unrated',priority:1000,lens:args.lens,'decided-by':null}] : []};
-  if (name === 'api.inspect') return {ok:[selfRating(),agentRating]};
+  if (name === 'api.inspect') return {ok:own === null ? [agentRating] : [selfRating(),agentRating]};
   if (name === 'api.attributions') return {ok:[{id:'agent','stated-by':'local/rating','named-mod':'local/triage'}]};
   if (name === 'api.agent-judges' || name === 'api.scores') return {ok:[]};
   if (name === 'api.rate-as') { if (window.refuseSelf) return {err:'self_state_not_granted'}; own = args.value.milli; return {ok:'new'}; }
+  if (name === 'api.retract') { own = null; return {ok:null}; }
   if (name === 'api.set-frame') { frame.muted = args.frame.muted; return {ok:null}; }
   return {err:'not_found'};
 }};
@@ -50,6 +51,9 @@ def main():
                 view.locator('.inspect-rate button[data-digit="4"]').click()
                 view.get_by_text('Counts now.').wait_for()
                 view.locator('section').filter(has=view.get_by_role('heading', name='Ratings behind Safer crossing · Impact')).screenshot(path=str(OUT / f'inspect-{width}.png'), animations='disabled')
+                view.locator('.retract-own').click()
+                view.get_by_text('Taken back.').wait_for()
+                view.locator('section').filter(has=view.get_by_role('heading', name='Ratings behind Safer crossing · Impact')).screenshot(path=str(OUT / f'retract-{width}.png'), animations='disabled')
                 view.close()
 
                 view = browser.new_page(viewport={'width': width, 'height': 850})
@@ -82,7 +86,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print('screenshots_S633: ten page captures at 375 and 1280 px')
+    print('screenshots_S633: twelve page captures at 375 and 1280 px')
 
 
 if __name__ == '__main__':

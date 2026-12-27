@@ -121,8 +121,14 @@ def main():
         assert page(preview, 'rating', 'api.rate', {'scale': scale, 'subject': item,
             'dimension': dim, 'value': {'milli': 7000}, 'basis': 'opinion',
             'draft': False, 'source': 'page'}) == {'err': 'caller_requires_draft'}
-        assert page(preview, 'rating', 'api.retract', {'scale': scale,
-            'subject': item, 'dimension': dim}) == {'err': 'use_attitudes_page'}  # F-RAT-6: the person's retraction belongs on attitudes
+        before_retract = ok(preview, 'rating', 'api.inspect', {'scale': scale,
+            'subject': item, 'dimension': dim})
+        self_ids = {row['id'] for row in before_retract if row['voice'] == 'self' and row['state'] == 'stated'}
+        ok(preview, 'rating', 'api.retract', {'scale': scale,
+            'subject': item, 'dimension': dim})  # F-RAT-6: the page retracts the person's own local rating
+        after_retract = ok(preview, 'rating', 'api.inspect', {'scale': scale,
+            'subject': item, 'dimension': dim})
+        assert self_ids.isdisjoint(row['id'] for row in after_retract), after_retract
         assert page(preview, 'rating-consumer', 'api.try-retract', {'scale': scale,
             'subject': item, 'dimension': dim}) == {'err': 'caller_voice_not_supported'}  # F-RAT-6: a peer cannot retract another voice
         ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,

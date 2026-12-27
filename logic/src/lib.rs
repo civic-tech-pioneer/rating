@@ -2158,10 +2158,8 @@ impl api::Guest for Mod {
     }
     async fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
         local_only(&scale_space(&scale).await?)?;
-        if caller::identity()? == "page" {
-            return Err("use_attitudes_page".into());
-        }
-        if caller::identity()? != "local/rating" {
+        let identity = caller::identity()?;
+        if identity != "page" && identity != "local/rating" {
             return Err("caller_voice_not_supported".into());
         }
         let (record, _, _) = frame_of(&scale).await?;
@@ -2169,7 +2167,11 @@ impl api::Guest for Mod {
         let cell = cell_subject(&record.space, &entry.id, &dimension)
             .await?
             .ok_or("cell_missing")?;
-        attitudes::retract(&record.space, &cell, model::SCORE, "agent:local/rating").await?;
+        if identity == "page" {
+            attitudes::retract_as(&record.space, &cell, model::SCORE, "self", None).await?;
+        } else {
+            attitudes::retract(&record.space, &cell, model::SCORE, "agent:local/rating").await?;
+        }
         changed(&scale).await;
         Ok(())
     }

@@ -127,6 +127,22 @@ pub mod api {
     ) -> Result<(), String> {
         raw::retract(space.into(), subject.into(), kind.into(), voice.into()).await
     }
+    pub async fn retract_as(
+        space: &str,
+        subject: &str,
+        kind: &str,
+        voice: &str,
+        named_mod: Option<&str>,
+    ) -> Result<(), String> {
+        raw::retract_as(
+            space.into(),
+            subject.into(),
+            kind.into(),
+            voice.into(),
+            named_mod.map(str::to_string),
+        )
+        .await
+    }
     pub async fn drafts(space: &str) -> Result<Vec<Attitude>, String> {
         raw::drafts(space.into()).await
     }

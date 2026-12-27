@@ -41,7 +41,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-RAT-3** Until an author has rated every entry, their page shows their own ratings and not the scores, unless they open them on purpose. Meanwhile it shows their own progress, "N of M entries rated": an entry counts as rated once the author rated or declined every live dimension of it; an empty rating (F-RAT-2) leaves it unrated. Nothing else on the page reveals another author's rating while scores are hidden: no other number, dot, mean, spread, count, split or divergence mark, order or motion.
 - **F-RAT-4** An agent may decline to rate. The rating stays empty and the decline shows.
 - **F-RAT-5** Every rating has a basis. A person's ratings are opinions unless they mark one an assessment; an agent's basis follows section 2.4.
-- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. A person retracts a confirmed rating on the attitudes page, reached by a link from rating; rating can retract its own mod voice.
+- **F-RAT-6** An author retracts their own rating; the cell then counts it as empty. A person does so on rating's page or on Attitudes; rating can retract its own mod voice.
 - **F-RAT-7** A value worked out elsewhere (an estimate, another tool's number) enters only as a rating some author states, a person or an agent voice, with its source in the provenance (attitudes `F-AGG-4`).
 
 ### 2.3 Scores (serves V3, V6, V7)
