@@ -346,7 +346,7 @@ sample spread, split, divergence, authored dots, lens and deciding population.
 a taker's unrated item has no decider. `inspect` includes current stated ratings and pending drafts,
 including current declines. `attributions` reads C1's attribution only for
 the current scale's inspected rating IDs, for cell dots and inspection rows, keeping `stated-by` distinct from the
-unchecked `named-mod`. The page sends one request; rating parses the cell index once, filters and deduplicates IDs against current cells and checked draft subjects, then asks C1 in batches of 1024. The page says “You, through <mod>” or “<mod>, agent”
+unchecked `named-mod`. The page sends one request; rating reads the cell index before and after resolving legacy cells, filters and deduplicates IDs against current cells and checked draft subjects, then asks C1 in batches of 1024. The page says “You, through <mod>” or “<mod>, agent”
 only when C1 returns a named mod.
 While scores are hidden (F-RAT-3), the page filters `inspect` results to the
 person's ratings and pending page drafts, shows each cell with only the

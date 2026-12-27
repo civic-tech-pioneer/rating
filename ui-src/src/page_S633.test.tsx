@@ -10,7 +10,7 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 const rating = (value: number) => ({ id: `a${value}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: value });
-function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; retractError?: string } = {}) {
+function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; cellsGate?: { enabled: boolean; promise: Promise<void> }; retractError?: string } = {}) {
   let value = options.initial ?? 7000;
   let retracted = false;
   let eventHandler: (event: { type: string; function: string; args: { scale: string } }) => void = () => undefined;
@@ -20,6 +20,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }, ...(options.secondScale ? [{ id: 's2', frame: { ...frame, title: 'Second' }, entries: 0, ratings: 0, splits: 0 }] : [])] };
     if (name === 'api.get') { await options.getGate; if (options.getError?.current) return { err: options.getError.current }; return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: options.targetSpace ?? (options.shared ? 'shared:home' : 'default'), creator: 'page', frame: args.scale === 's2' ? { ...frame, title: 'Second' } : frame, dimensions: [{ ...dimension, dropped: options.dropped ?? false }], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' }; }
     if (name === 'api.cells') {
+      if (options.cellsGate?.enabled) await options.cellsGate.promise;
       const slow = options.slowCells;
       if (slow?.enabled) { slow.started++; slow.inFlight++; slow.max = Math.max(slow.max, slow.inFlight); await new Promise(resolve => setTimeout(resolve, 100)); slow.inFlight--; }
       return { ok: [{ subject: 'item', dimension: 'd', count: retracted ? 0 : 1, mean: retracted ? null : value / 1000 + (slow?.enabled ? slow.started / 10 : 0), spread: 0, split: false, divergence: false, ratings: retracted ? [] : [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
@@ -252,6 +253,27 @@ test('r1_temporary_link_failure_shows_retry_and_keeps_the_address', async () => 
   expect(root.querySelector('.retry-link')).toBeNull();
 });
 
+test('r2_try_again_goes_away_after_navigation', async () => {
+  history.replaceState(null, '', '/?space=default&scale=s&entry=item&dimension=d');
+  const { root } = mount({ getError: { current: 'state_unavailable' } });
+  await vi.waitFor(() => expect(root.querySelector('.retry-link')).not.toBeNull());
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scales')!.click();
+  expect(root.querySelector('.retry-link')).toBeNull();
+  expect(new URL(location.href).searchParams.has('scale')).toBe(false);
+});
+
+test('r2_failed_link_reply_does_not_undo_a_later_scale_click', async () => {
+  history.replaceState(null, '', '/?space=default&scale=missing&entry=item');
+  let release!: () => void;
+  const getGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls } = mount({ secondScale: true, getGate });
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get' && call.args.scale === 'missing')).toBe(true));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Second ·'))!.click();
+  release();
+  await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Second'));
+  expect(root.textContent).not.toContain('That rating link cannot be opened here.');
+});
+
 test('r1_address_follows_inspect_close_and_all_scales_and_focus_returns', async () => {
   const { root } = mount();
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
@@ -280,6 +302,83 @@ test('r1_latest_scale_request_wins_a_waiting_refresh', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Second ·'))!.click();
   release();
   await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Second'));
+});
+
+test('r2_waiting_read_follows_the_last_scale_click', async () => {
+  let release!: () => void;
+  const cellsGate = { enabled: false, promise: new Promise<void>(resolve => { release = resolve; }) };
+  const { root, calls, emit } = mount({ secondScale: true, cellsGate });
+  await vi.waitFor(() => expect(root.textContent).toContain('Second'));
+  const backlog = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Backlog ·'))!;
+  backlog.click();
+  await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Backlog'));
+  cellsGate.enabled = true;
+  emit();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBe(2));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Second ·'))!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Backlog ·'))!.click();
+  cellsGate.enabled = false;
+  release();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBe(3));
+  await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Backlog'));
+  expect(calls.filter(call => call.name === 'api.get').at(-1)?.args.scale).toBe('s');
+});
+
+test('r2_hide_scores_stays_hidden_across_event_reads_until_show_or_another_scale', async () => {
+  const { root, emit } = mount({ secondScale: true });
+  await vi.waitFor(() => expect(root.textContent).toContain('Backlog ·'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Backlog ·'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.score')).not.toBeNull());
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores')!.click();
+  emit();
+  await vi.waitFor(() => expect(root.querySelector('.hidden-score')).not.toBeNull());
+  expect(root.querySelector('.score')).toBeNull();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')!.click();
+  expect(root.querySelector('.score')).not.toBeNull();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Second ·'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Second'));
+});
+
+test('r2_waiting_lens_read_stays_unmarked_when_an_event_joins_it', async () => {
+  const slowCells = { enabled: false, started: 0, inFlight: 0, max: 0 };
+  const { root, emit } = mount({ slowCells });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.score')).not.toBeNull());
+  slowCells.enabled = true;
+  emit();
+  await vi.waitFor(() => expect(slowCells.inFlight).toBe(1));
+  const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
+  voices.value = 'people'; voices.dispatchEvent(new Event('change', { bubbles: true }));
+  emit();
+  await vi.waitFor(() => expect(slowCells.started).toBe(2));
+  await vi.waitFor(() => expect(slowCells.inFlight).toBe(0));
+  expect(root.querySelector('.changed')).toBeNull();
+});
+
+test('r2_modifier_digit_does_not_rate', async () => {
+  const { root, calls } = mount({ unfinished: true });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const)
+    root.querySelector('.cell button')!.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true, [modifier]: true }));
+  expect(calls.some(call => call.name === 'api.rate-as')).toBe(false);
+});
+
+test('r2_retract_shows_a_choice_prompt_and_a_muted_mod_stays_available_to_unmute', async () => {
+  const { root } = mount({ outside: true });
+  await openCell(root);
+  const details = root.querySelector<HTMLDetailsElement>('.agent-judges')!;
+  details.open = true; details.dispatchEvent(new Event('toggle'));
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Unmute'));
+  root.querySelector<HTMLButtonElement>('.retract-own')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Taken back.'));
+  expect(root.querySelector('.chosen-rating')?.textContent).toBe('Choose a rating');
 });
 
 test('r1_local_refusal_is_at_the_control_and_retract_resets_an_unsaved_choice', async () => {
@@ -350,4 +449,43 @@ test('r1_linked_inspection_reads_annotations_and_ignores_a_stale_reply', async (
   release();
   await vi.waitFor(() => expect(root.textContent).toContain('Your scales'));
   expect(root.querySelector('.inspect-rate')).toBeNull();
+});
+
+test('r2_cell_inspection_reply_cannot_reopen_after_navigation_back_to_same_scale', async () => {
+  let release!: () => void;
+  const inspectGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls } = mount({ inspectGate });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.cell button')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.inspect')).toBe(true));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.attributions').length).toBeGreaterThanOrEqual(2));
+  const attributionsBefore = calls.filter(call => call.name === 'api.attributions').length;
+  release();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(calls.filter(call => call.name === 'api.attributions').length).toBe(attributionsBefore);
+  expect(root.querySelector('.inspection')).toBeNull();
+  expect(new URL(location.href).searchParams.has('entry')).toBe(false);
+});
+
+test('r2_linked_inspection_reply_cannot_reopen_after_navigation_back_to_same_scale', async () => {
+  history.replaceState(null, '', '/?space=default&scale=s&entry=item&dimension=d');
+  let release!: () => void;
+  const inspectGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls } = mount({ inspectGate });
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.inspect')).toBe(true));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.attributions').length).toBeGreaterThanOrEqual(2));
+  const attributionsBefore = calls.filter(call => call.name === 'api.attributions').length;
+  release();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(calls.filter(call => call.name === 'api.attributions').length).toBe(attributionsBefore);
+  expect(root.querySelector('.inspection')).toBeNull();
+  expect(new URL(location.href).searchParams.has('entry')).toBe(false);
 });
