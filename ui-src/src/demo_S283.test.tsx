@@ -202,11 +202,11 @@ test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async (
   slider().focus();
   slider().dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([3000]));
-  await vi.waitFor(() => expect(document.activeElement).toBe(slider()));
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.rate-panel')));
   slider().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([3000, 5000])); // F-RAT-1: Enter commits the chosen slider value
-  await vi.waitFor(() => expect(root.textContent).toContain('effort · press 1–9'));
-  expect(document.activeElement).toBe(slider());
+  await vi.waitFor(() => expect(root.textContent).toContain('effort · Select this panel to press 1–9'));
+  expect(document.activeElement).toBe(root.querySelector('.rate-panel'));
 });
 
 test('p24_quadrant_plot_names_its_axes', async () => {
@@ -238,7 +238,7 @@ test('p7_weight_in_units_entry_link_shown_inspector_names_dimension_role_buttons
   const weight = Array.from(root.querySelectorAll('label')).find(label => label.textContent === 'Weight')?.querySelector('input') as HTMLInputElement;
   expect(weight.value).toBe('1');
   expect(root.querySelector('a[href="https://example.org/bus"]')?.textContent).toBe('link');
-  await vi.waitFor(() => expect(root.textContent).toContain('urgency · press 1–9'));
+  await vi.waitFor(() => expect(root.textContent).toContain('urgency · Select this panel to press 1–9'));
   expect(root.textContent).not.toContain('Start rater-one role');
   Array.from(root.querySelectorAll('td .cell button'))[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await vi.waitFor(() => expect(root.textContent).toContain('Ratings behind Better bus stops · urgency'));

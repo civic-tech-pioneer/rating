@@ -59,7 +59,7 @@ test('regress_S272_slider_resets_and_commits_only_chosen_values', async () => {
   expect(rates).toEqual([]);
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([7000]));
-  await vi.waitFor(() => expect(root.textContent).toContain('urgency · press 1–9'));
+  await vi.waitFor(() => expect(root.textContent).toContain('urgency · Select this panel to press 1–9'));
   expect(slider()).not.toBe(first);
   expect(slider().value).toBe('5');
   slider().dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));

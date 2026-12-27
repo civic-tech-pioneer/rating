@@ -374,10 +374,12 @@ The inspection holds its typed choice and “Counts now.” note independently o
 an earlier save reply cannot replace a choice made while it was in flight. One refresh read runs
 at a time, with at most one waiting read that coalesces change events. The waiting read targets
 the scale last requested by navigation. Events never cancel a read; a later navigation alone
-prevents an old scale's reply from changing the page. A digit key acts on the focused inspection
-or cell control, including the rate panel and worklist button. With an inspection open, a digit
-outside it does nothing unless a cell, worklist button or rate panel has focus. Without an inspection, a digit
-with focus nowhere acts on the panel's cell only if a read did not remove the focused control.
+prevents an old scale's reply from changing the page. A digit rates only from a focused cell,
+worklist button, inspection or rate panel, and rates that control's cell. Focus anywhere else,
+including the page body, makes the digit do nothing. Opening a scale puts focus on the rate panel
+when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
+or to the scale heading when no work remains. Reads never move focus to the panel; when a read
+reorders a focused row, it restores focus to that same control if it is still on the page.
 Scores show after the person finishes or chooses Show scores for that scale; Hide scores holds
 until the person chooses Show scores again or opens another scale. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
