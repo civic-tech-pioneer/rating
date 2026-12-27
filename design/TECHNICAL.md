@@ -181,6 +181,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | C2 call | Return | Caller rule |
 |---|---|---|
 | `scales(space, archived)` | `list<scale-row>` | Any granted C2 caller; rating's C1 read grant governs the space. |
+| `page-scales(space, archived, opened)` | `list<page-scale-row>` | Page only. The page names scales it opened deliberately. Each row has own-rated entries; ratings and splits are absent until the person finished or deliberately opened that scale. The ordinary `scales` call is unchanged for other callers. |
 | `open-scale(space, frame, dimensions)` | scale ID | Any granted caller with rating's C1 write approval becomes the creator, whether page or mod. Preset is in `frame`; custom dimensions are supplied in the list. |
 | `get(scale)` | `scale-view` | Any granted caller. |
 | `set-frame(scale, frame)` | unit | Scale creator only; changes title, purpose, entry policy, preset, archived flag and muted voices, preserving role configs and external kinds. |
@@ -324,6 +325,10 @@ people/agents/both/people-first and opinions/assessments/both.
 
 `scale-row` has id, frame, entry count, rating count and split count. A C2
 shape change bumps the minor version; consumers re-pin (triage in T3).
+`page-scale-row` adds own-rated and optional rating and split counts. It is
+computed from the same self worklist as the open scale's progress. An unopened
+unfinished scale has neither aggregate field in the reply; the list displays
+"N of M entries rated". Opening a scale adds its id to the page's opened set.
 The recorded seed writes `demo: true`
 inside rating's C1 frame value. The page opens a live-space handoff with the
 private `rating-demo-handoff` preset; `open-scale` stores the same internal
@@ -374,7 +379,14 @@ The inspection holds its typed choice and “Counts now.” note independently o
 an earlier save reply cannot replace a choice made while it was in flight. One refresh read runs
 at a time, with at most one waiting read that coalesces change events. The waiting read targets
 the scale last requested by navigation. Events never cancel a read; a later navigation alone
-prevents an old scale's reply from changing the page. A digit rates only from a focused cell,
+prevents an old scale's reply from changing the page.
+The frame and existing dimension editors keep each changed field with its last
+read baseline while refreshes merge untouched fields from the latest `get`.
+When a changed field also changes elsewhere, its field shows the new remote
+value and "Saving replaces it." Saving uses the displayed values, and clears
+only fields whose values the person has not changed again while the call ran.
+The entry form is local until submission, so refresh never replaces it.
+A digit rates only from a focused cell,
 worklist button, inspection or rate panel, and rates that control's cell. Focus anywhere else,
 including the page body, makes the digit do nothing. Opening a scale puts focus on the rate panel
 when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
@@ -391,9 +403,9 @@ and it drops any mark of the change before it.
 Under reduced motion nothing animates.
 On `scores-changed` for the open scale the page re-reads it, and an open
 inspection with it, so a draft confirmed on the attitudes page shows as
-stated; with no scale open, any `scores-changed` re-reads the scale list
-and its counts; in a shared space the list shows no rating
-or split counts, which are other members' ratings, and a scale's own view
+stated; with no scale open, any `scores-changed` re-reads the page scale list
+and its own progress. An unopened unfinished scale's list row receives no rating
+or split counts; a scale's own view
 shows them once its scores show (F-RAT-3). Each inspection row reads author, then
 basis, state and value, then provenance, each on its own line.
 The calls still return every voice; this is a bias guard in the page, not a

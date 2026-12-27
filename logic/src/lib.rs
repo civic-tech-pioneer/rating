@@ -1726,6 +1726,44 @@ impl api::Guest for Mod {
         )
         .await
     }
+    async fn page_scales(
+        space: String,
+        archived: bool,
+        opened: Vec<String>,
+    ) -> Result<Vec<api::PageScaleRow>, String> {
+        if caller::identity()? != "page" {
+            return Err("page_only".into());
+        }
+        let rows = Self::scales(space, archived).await?;
+        let mut result = Vec::with_capacity(rows.len());
+        for row in rows {
+            let missing = Self::worklist(
+                row.id.clone(),
+                api::Lens {
+                    population: api::Population::Both,
+                    basis: api::BasisFilter::Both,
+                },
+                Some("self".into()),
+            )
+            .await?;
+            let unrated = missing
+                .iter()
+                .map(|item| item.subject.as_str())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len() as u32;
+            let finished = row.entries > 0 && unrated == 0;
+            let revealed = finished || opened.contains(&row.id);
+            result.push(api::PageScaleRow {
+                id: row.id,
+                frame: row.frame,
+                entries: row.entries,
+                own_rated: row.entries.saturating_sub(unrated),
+                ratings: revealed.then_some(row.ratings),
+                splits: revealed.then_some(row.splits),
+            });
+        }
+        Ok(result)
+    }
     async fn open_scale(
         space: String,
         mut frame: api::Frame,
@@ -2700,11 +2738,24 @@ impl changes::Guest for Mod {
             if state_get(&key).as_deref() == Some(print.as_bytes()) {
                 continue;
             }
+            // Only current frames can appear in either archived or active `scales` reply.
+            // The operational index may retain ids from a prior frame or a failed write.
+            let listed = match model::current(&space, model::FRAME).await {
+                Ok(frames) => frames
+                    .into_iter()
+                    .filter(|frame| shared::frames(&space, &frame.subject, &frame.author))
+                    .map(|frame| frame.subject)
+                    .collect::<std::collections::BTreeSet<_>>(),
+                Err(_) => {
+                    complete = false;
+                    continue;
+                }
+            };
             state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
             let mut scales = scales;
             scales.sort();
             scales.dedup();
-            for id in scales {
+            for id in scales.into_iter().filter(|id| listed.contains(id)) {
                 changed(&id).await;
             }
         }

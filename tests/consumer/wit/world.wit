@@ -9,6 +9,7 @@ interface api {
   try-prepare: async func(scale: string) -> result<string, string>;
   try-role-turn: async func(scale: string) -> result<string, role-failure-detailed>;
   received: async func() -> u32;
+  received-scales: async func() -> list<string>;
 }
 world rating-consumer {
   import watane:host/state@0.2.0;

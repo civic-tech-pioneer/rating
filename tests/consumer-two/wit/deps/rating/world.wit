@@ -9,6 +9,7 @@ interface api {
   record frame { title: string, purpose: string, open-entries: bool, preset: option<string>, archived: bool, muted: list<string> }
   record dimension { id: string, name: string, description: string, low: string, high: string, direction: direction, weight: u32, dropped: bool }
   record scale-row { id: string, frame: frame, entries: u32, ratings: u32, splits: u32 }
+  record page-scale-row { id: string, frame: frame, entries: u32, own-rated: u32, ratings: option<u32>, splits: option<u32> }
   record entry { id: string, subject: string, title: string, body: string, link: option<string>, origin: string }
   record role-config { name: string, profile: string, dimension: string, judge: bool }
   record agent-judge { mod: string, dimension: string }
@@ -24,6 +25,7 @@ interface api {
   record member-row { key: string, convener: bool, this-home: bool, state: string, seq: option<u64>, seen: option<u64>, reason: option<string> }
   record share-result { seq: u64, ratings: u32, written: bool }
   scales: async func(space: string, archived: bool) -> result<list<scale-row>, string>;
+  page-scales: async func(space: string, archived: bool, opened: list<string>) -> result<list<page-scale-row>, string>;
   open-scale: async func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
   get: async func(scale: string) -> result<scale-view, string>;
   set-frame: async func(scale: string, frame: frame) -> result<_, string>;
