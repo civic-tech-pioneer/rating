@@ -162,6 +162,16 @@ test('s642_f_pag_9_desktop_pick_scrolls_the_rating_panel_into_view', async () =>
   expect(document.activeElement).toBe(panel);
 });
 
+test('s642_f_pag_9_browser_back_restores_the_scale_and_rating_focus', async () => {
+  const { root } = mount();
+  await open(root);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h2')));
+  history.back();
+  await vi.waitFor(() => expect(root.querySelector('.scale-heading')?.textContent).toBe('Backlog'));
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.rate-panel'))); // F-PAG-9
+});
+
 test('s637_f_rat_3_restore_hides_scores_before_a_refused_save', async () => {
   const { root, calls } = mount({ finished: true, dropped: true, restoreFailure: true });
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));

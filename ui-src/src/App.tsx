@@ -130,7 +130,7 @@ export default function App() {
     if (id) url.searchParams.set('scale', id);
     if (subject) url.searchParams.set('entry', subject);
     if (dimension) url.searchParams.set('dimension', dimension);
-    window.history.replaceState(null, '', url);
+    if (url.toString() !== window.location.href) window.history.pushState(null, '', url);
   };
   const [scales, setScales] = createStore<PageScaleRow[]>([]);
   const [openedScales, setOpenedScales] = createSignal<string[]>([]);
@@ -915,11 +915,18 @@ export default function App() {
     await refresh();
     if (failures.length) throw new Error(`${failures.length} role ${failures.length === 1 ? 'turn' : 'turns'} did not finish: ${Array.from(new Set(failures)).join(' ')}`);
   });
-  const openInitialAddress = async () => {
-    const id = initialAddress.get('scale');
-    const subject = initialAddress.get('entry');
-    const dimension = initialAddress.get('dimension');
-    if (!id && !subject && !dimension) { await run(() => refresh()); return; }
+  const openInitialAddress = async (fromHistory = false) => {
+    const address = new URLSearchParams(window.location.search);
+    const id = address.get('scale');
+    const subject = address.get('entry');
+    const dimension = address.get('dimension');
+    setSpace(address.get('space') || 'default');
+    if (!id && !subject && !dimension) {
+      if (fromHistory) { clearSelection(); setScale(null); setActive(null); setInspection(null); setLinked(null); }
+      await run(() => refresh());
+      if (fromHistory) queueMicrotask(() => listHeadingEl?.focus());
+      return;
+    }
     setRetryLink(false);
     try {
       if (!id || (dimension && !subject)) throw new Error('bad_link');
@@ -946,7 +953,7 @@ export default function App() {
           target?.focus(); target?.scrollIntoView?.({ block: 'center' });
         });
       }
-      else queueMicrotask(() => { if (document.activeElement === document.body) focusRating(); });
+      else queueMicrotask(() => { if (fromHistory || document.activeElement === document.body) focusRating(); });
       setLinkError(false); setError('');
     } catch (reason) {
       if (requestedScale !== undefined && requestedScale !== id) return;
@@ -962,6 +969,8 @@ export default function App() {
   onMount(() => {
     void openInitialAddress();
     let disposed = false;
+    const onBack = () => { void openInitialAddress(true); };
+    window.addEventListener('popstate', onBack);
     window.watane.on(event => { if (!disposed && event.type === 'event' && event.function === 'scores-changed' && (!event.args?.scale || !requestedScale || event.args.scale === requestedScale)) {
       void refresh().catch(failWith);
     } });
@@ -996,7 +1005,7 @@ export default function App() {
     window.addEventListener('keydown', keyRate);
     const onPhone = (event: MediaQueryListEvent) => setPhone(event.matches);
     phoneQuery?.addEventListener('change', onPhone);
-    onCleanup(() => { phoneQuery?.removeEventListener('change', onPhone); disposed = true; window.removeEventListener('beforeunload', warnUnsaved); window.removeEventListener('keydown', keyRate); });
+    onCleanup(() => { phoneQuery?.removeEventListener('change', onPhone); disposed = true; window.removeEventListener('popstate', onBack); window.removeEventListener('beforeunload', warnUnsaved); window.removeEventListener('keydown', keyRate); });
   });
   let ratePanelEl: HTMLElement | undefined;
   let scaleHeadingEl: HTMLHeadingElement | undefined;
