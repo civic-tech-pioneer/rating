@@ -1,4 +1,4 @@
 /** Build settings for the rating page, owned by design/TECHNICAL.md section 6. */
 import { defineConfig } from 'vitest/config';
 import solid from 'vite-plugin-solid';
-export default defineConfig({ plugins: [solid()], base: './', build: { emptyOutDir: true }, test: { environment: 'node', css: { include: /\.css(\?|$)/ } } });
+export default defineConfig({ plugins: [solid()], base: './', build: { emptyOutDir: true }, test: { environment: 'node', setupFiles: ['./src/test_location.ts'], css: { include: /\.css(\?|$)/ } } });
