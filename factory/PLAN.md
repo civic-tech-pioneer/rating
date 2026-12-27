@@ -4,22 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S633: a person changes a rating on rating's page, and a link opens the right cell (#154, #155, #153, #152)
-Main line: gaps in F-RAT-1, F-AGT-6 and F-API-1 that the first weeks of dogfooding meet, one of them asked for by triage. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. No spec-check of its own: no requirement changes. The adversary runs on one question: does a link or a re-rate show a score that F-RAT-3 hides?
-Story: Merlijn follows "from triage: rating score" to the item it came from, sees his own rating there, and changes it on the spot.
-
-Outcomes:
-1. On rating's page a person changes or takes back their own rating of any cell they rated, where they see it, by number key, button or slider; it counts at once and replaces the old one, with no visit to Attitudes (F-RAT-1, F-AGT-6).
-2. An address with a space, a scale and an entry opens that scale at that entry; with a dimension too, that cell. An unknown or unreadable space, scale or entry says so in one line, without telling which exist, and leaves the page usable. The address follows what the person opens, so it can be copied (F-API-1).
-3. Neither shows anything F-RAT-3 hides: for a person who has not finished rating, the link lands on their own rating or on the empty cell, never on scores, counts or other people's ratings, and opening them stays a choice (F-RAT-3).
-4. The creator mutes any mod or voice that has rated the scale, also one with opinions only, from the page (#152, F-AGT-2).
-5. The points of #153, its two accepted risks recorded in TECHNICAL 8 included.
-
-- Design (`deputy compares`; the page's existing panel, inspection, kit and tokens, no new layout). Who: a person who changed their mind about one number. The inspection of a cell opens with "Your rating: 7" and the same 1 to 9 control as the worklist, set to that value, with a quiet Retract; after a change the row reads the new value and "Counts now." stands by the control until the next action. A linked entry is scrolled into view, marked with the kit's focus ring and has focus. Works at 375 px and by keyboard.
-- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`. `wit/` only if the page cannot learn something it needs, and then as an added call.
-- Constraints: C2 stays as it is for its callers (triage compiles against it). The address form follows the one attitudes and deliberation use (`?space=…`); say in the PR body what triage should link to. Leaves out: any change in triage or attitudes.
-- PR body: `Fixes #154`, `Fixes #155`, `Fixes #153`, `Fixes #152`; `Refs` with what is open for one fixed in part.
-
 ## Sketched
 
 ## Done
@@ -33,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-27 (Deputy Scissors) S633 merged on r5 approve (r1 4/11, r2 1/8, r3 1/8, r4 1/4, r5 0/6; adversary BREACHED r1 to r4, all fixed, HELD r5; user-sim ACCEPTED at r5). A digit rated the wrong cell in four rounds; decided after r4: a digit rates only from a focused cell, worklist button, inspection or rate panel, never with focus elsewhere, and the page focuses the panel after the person opened a scale or rated. F-RAT-6 amended: a person takes a rating back on rating's page or in Attitudes. "Hide scores" holds until shown again or another scale. Accepted: the short flicker of scores when a dropped dimension is restored; R5.1 until S637. Leftovers #159, #160. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S628 merged on r2 approve (r1 1/11, r2 0/6; adversary HELD twice; user-sim REJECTED r1 (1), ACCEPTED r2). `attributions` answers only for what `inspect` shows on that scale (R1.1 fixed). Accepted and recorded: R1.3, R1.4, R1.5. Accepted, still to record: R2.1 (a read can rebuild the cell index), R2.2 (a drafted rating has no named mod), both in #153. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S628: a mod's agent rating counts in the worklist as one agent rating and never marks the entry rated by the person; new calls are added beside C2's, so triage keeps working until T10; rating names the calling mod from the host, not from an argument. Undo: cheap.
 - 2026-12-19 (Deputy Rock) S604 sketched without its own spec-check: upkeep that swaps a hand-written control for the kit's, no spec text changes. Undo: cheap.
