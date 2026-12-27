@@ -4,6 +4,24 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S637: a creator can edit a scale while others rate it, and the list of scales gives nothing away (#160, #158, #159, #133)
+Main line: gaps in F-SCL-3, F-SCL-8, F-PAG-2 and F-RAT-3 that dogfooding meets as soon as agents rate beside a person. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs on one question: does the list, or any event or reply behind it, tell a person who has not finished a scale that others rated it (F-RAT-3)?
+Story: Merlijn rewords a dimension while two agents are rating his scale. What he typed is still there when he presses save. In the list he sees how far he is on each scale, and nothing about the others until he is done.
+
+Outcomes:
+1. While ratings of others arrive every second, a person types in any field of the frame editor, an existing dimension or the entry form, and neither text, choice, caret nor focus is lost; saving stores exactly what the field shows. A field they did not change still takes a new value from elsewhere. When someone else changed the same field meanwhile, the person's text stays and the page says so in one line before it is overwritten (#160, F-SCL-3, F-PAG-2).
+2. The list shows ratings and split cells only for a scale the person finished or opened on purpose; for any other it shows "3 of 12 entries rated", their own progress. The page does not receive more than it shows if C2 can leave it out without changing for its other callers (#158, F-RAT-3).
+3. Opening a scale by link puts focus on the rate panel, as opening it from the list does, except when the link names an entry (#159 P5.1). A person who rates with the slider keeps it after each rating (P5.3).
+4. `scores-changed` names only scales a caller was given (#133).
+5. The other points of #159; its accepted risk R5.1 is fixed by hiding before the call, not recorded.
+
+- Ruling: F-PAG-1 (the list shows counts) and F-RAT-3 (nothing reveals others' ratings) contradict each other for an unfinished scale. F-RAT-3 wins, as the page of the scale already does; this slice words F-PAG-1 to match.
+- Design (`deputy compares`; the page as it is, no new layout). Who: a creator who edits in the middle of traffic. The only new text is the progress in a list row, in the same place and style as the counts, and one hint line under a field that changed elsewhere: "Changed elsewhere to <value>. Saving replaces it." Works at 375 px and by keyboard.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/FUNCTIONAL.md` (F-PAG-1), `design/TECHNICAL.md`. `wit/` only as an added field or call.
+- Constraints: C2 stays as it is for its callers (triage compiles against it). One rule for all fields, not a guard per field; the digit rule of S633 stays as it is: a digit rates only where focus is. The test of outcome 1 runs on the real page with events in every order against the replies. Leaves out: #134 and any change in triage or attitudes.
+- PR body: `Fixes #160`, `Fixes #158`, `Fixes #159`, `Fixes #133`; `Refs` with what is open for one fixed in part.
+
+
 ## Sketched
 
 ## Done
