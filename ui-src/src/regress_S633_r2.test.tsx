@@ -46,3 +46,15 @@ test.each(['close', 'link', 'body'])('regress_S633_digit_in_inspection_off_contr
   // F-RAT-1: with the inspection of Crossing open, a digit must not store a rating on Library, a cell out of view.
   expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject)).not.toContain('other');
 });
+
+test('r2_rate_panel_moves_on_after_a_cell_is_rated_from_inspection', async () => {
+  const { root, calls } = mount([{ subject: 'item', title: 'Crossing' }, { subject: 'other', title: 'Library' }], new Map([['item', 7000]]));
+  await vi.waitFor(() => expect(root.textContent).toContain('2 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('2 entries'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent).toContain('Library'));
+  root.querySelector<HTMLButtonElement>('tr[data-subject="other"] .cell button')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'other')).toBe(true));
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).toBeNull());
+});
