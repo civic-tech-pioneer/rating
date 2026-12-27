@@ -44,7 +44,10 @@ test.each(['close', 'link', 'body'])('regress_S633_digit_in_inspection_off_contr
   target.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 100));
   // F-RAT-1: with the inspection of Crossing open, a digit must not store a rating on Library, a cell out of view.
-  expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject)).not.toContain('other');
+  const rated = calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject);
+  expect(rated).not.toContain('other');
+  if (where === 'body') expect(rated).toHaveLength(0);
+  else expect(rated).toContain('item');
 });
 
 test('r2_rate_panel_moves_on_after_a_cell_is_rated_from_inspection', async () => {

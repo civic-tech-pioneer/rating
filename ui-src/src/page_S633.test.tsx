@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import App from './App';
 
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.innerHTML = ''; history.replaceState(null, '', '/'); });
+afterEach(() => { dispose?.(); document.body.innerHTML = ''; history.replaceState(null, '', '/'); frame.muted = []; });
 const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] as string[] };
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
@@ -23,7 +23,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
       if (options.cellsGate?.enabled) await options.cellsGate.promise;
       const slow = options.slowCells;
       if (slow?.enabled) { slow.started++; slow.inFlight++; slow.max = Math.max(slow.max, slow.inFlight); await new Promise(resolve => setTimeout(resolve, 100)); slow.inFlight--; }
-      return { ok: [{ subject: 'item', dimension: 'd', count: retracted ? 0 : 1, mean: retracted ? null : value / 1000 + (slow?.enabled ? slow.started / 10 : 0), spread: 0, split: false, divergence: false, ratings: retracted ? [] : [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
+      return { ok: [{ subject: 'item', dimension: 'd', count: retracted ? 0 : 1, mean: retracted ? null : value / 1000 + (slow?.enabled ? slow.started / 10 : 0), spread: 0, split: false, divergence: false, ratings: retracted ? [] : [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside && !frame.muted.includes('agent:local/rating/for:local/triage') ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
     }
     if (name === 'api.inspect') { await options.inspectGate; return { ok: retracted ? [] : [rating(value)] }; }
     if (name === 'api.rate-as') { await options.rateGate; if (options.rateError) return { err: options.rateError }; value = args.value.milli; retracted = false; return { ok: 'new' }; }
@@ -80,6 +80,7 @@ test('ac3_f_rat_1_typed_inspection_number_survives_refresh_and_opinion_mod_can_b
   await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')).not.toBeNull());
   root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-frame' && call.args.frame.muted.includes('agent:local/rating/for:local/triage'))).toBe(true)); // F-AGT-2
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Unmute'));
 });
 test('ac4_f_api_1_invalid_link_has_one_neutral_line', async () => {
   history.replaceState(null, '', '/?space=default&scale=missing&entry=item');
@@ -326,12 +327,15 @@ test('r2_waiting_read_follows_the_last_scale_click', async () => {
 });
 
 test('r2_hide_scores_stays_hidden_across_event_reads_until_show_or_another_scale', async () => {
-  const { root, emit } = mount({ secondScale: true });
+  const { root, calls, emit } = mount({ secondScale: true });
   await vi.waitFor(() => expect(root.textContent).toContain('Backlog ·'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Backlog ·'))!.click();
   await vi.waitFor(() => expect(root.querySelector('.score')).not.toBeNull());
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores')!.click();
+  const before = calls.filter(call => call.name === 'api.cells').length;
   emit();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBeGreaterThan(before));
+  await new Promise(resolve => setTimeout(resolve, 30));
   await vi.waitFor(() => expect(root.querySelector('.hidden-score')).not.toBeNull());
   expect(root.querySelector('.score')).toBeNull();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')!.click();
@@ -355,6 +359,7 @@ test('r2_waiting_lens_read_stays_unmarked_when_an_event_joins_it', async () => {
   emit();
   await vi.waitFor(() => expect(slowCells.started).toBe(2));
   await vi.waitFor(() => expect(slowCells.inFlight).toBe(0));
+  await vi.waitFor(() => expect(root.querySelector('.cell button')?.textContent).toContain('7.20'));
   expect(root.querySelector('.changed')).toBeNull();
 });
 
@@ -365,6 +370,7 @@ test('r2_modifier_digit_does_not_rate', async () => {
   await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
   for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const)
     root.querySelector('.cell button')!.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true, [modifier]: true }));
+  await new Promise(resolve => setTimeout(resolve, 30));
   expect(calls.some(call => call.name === 'api.rate-as')).toBe(false);
 });
 
