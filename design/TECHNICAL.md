@@ -346,7 +346,7 @@ sample spread, split, divergence, authored dots, lens and deciding population.
 a taker's unrated item has no decider. `inspect` includes current stated ratings and pending drafts,
 including current declines. `attributions` reads C1's attribution only for
 the current scale's inspected rating IDs, for cell dots and inspection rows, keeping `stated-by` distinct from the
-unchecked `named-mod`. The page says “You, through <mod>” or “<mod>, agent”
+unchecked `named-mod`. The page sends one request; rating parses the cell index once, filters IDs against current cells and checked draft subjects, then asks C1 in batches of 1024. The page says “You, through <mod>” or “<mod>, agent”
 only when C1 returns a named mod.
 While scores are hidden (F-RAT-3), the page filters `inspect` results to the
 person's ratings and pending page drafts, shows each cell with only the
@@ -356,6 +356,16 @@ progress from the `self` taker worklist (an entry with no item left is rated)
 and shows no count until that worklist is read for the open scale. The count
 shows once, under the scale's title; each hidden score cell reads the same
 "hidden".
+The page address uses `?space=<space>&scale=<scale-id>&entry=<subject-id>&dimension=<dimension-id>`;
+`dimension` is optional and focuses the entry when absent. A full link reads the scale and checks
+that it belongs to that space and includes the entry and live dimension before focusing the row or
+cell. Every failed link gives the same one-line message. The URL follows navigation, and a linked
+cell still uses the hidden inspection filter until the person finishes or chooses Show scores.
+An inspected own rating can be replaced through `rate-as` (or staged through `rate` in a shared
+space, whose note says it awaits sharing). The inspection holds its typed choice and, in a local space,
+“Counts now.” note independently of event refreshes;
+only another person action clears the note. A refresh started before a newer refresh cannot commit
+its stale reply to the page.
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
 the rows in their new order, each 30 ms after the one above; a lens switch
@@ -765,6 +775,8 @@ Not protected or known limits:
 
 - The external agent voice prefix `agent:local/rating/for:` is tied to this deployment identity; under another identity, judge matching fails closed and mute matching may fail open until the prefix is made canonical.
 - A refused `rate-as` can leave a cell subject and its index entry, while scales, cells, progress and worklists remain unchanged because no `rating.score` was recorded.
+- A read through `attributions` or `inspect` may rebuild and write rating's operational cell index. This index holds checked cell references, not a rating or score, and the same grant still guards every read.
+- A pending draft has no authenticated `named-mod` in C1. Its source may name a caller, but the page does not turn that text into an authenticated mod label.
 
 `logic/src/attitudes_agg/` only computes over the attitudes it is handed and reads nothing itself,
 so it is not a boundary.

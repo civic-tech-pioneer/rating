@@ -953,6 +953,10 @@ type VoiceRecords = std::collections::BTreeMap<(String, String), attitudes::Atti
 
 type CellIndex = std::collections::BTreeMap<String, (String, String)>;
 
+fn attribution_batches(ids: &[String]) -> impl Iterator<Item = &[String]> {
+    ids.chunks(1024)
+}
+
 fn subject_index(space: &str, category: &str) -> CellIndex {
     state_get(&format!("rating-{category}-index:{space}"))
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -1072,14 +1076,22 @@ fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
     }
 }
 
-async fn all_cell_records(space: &str) -> Result<CellRecords, String> {
-    let mut subjects = cell_index(space);
+async fn all_cell_records_indexed(space: &str) -> Result<(CellRecords, CellIndex), String> {
+    let indexed_cells = cell_index(space);
+    let mut subjects = indexed_cells.clone();
     subjects.extend(subject_index(space, "role"));
     let records = model::current(space, model::SCORE).await?;
     for record in &records {
         resolve_cell(space, &record.subject, &mut subjects).await?;
     }
-    group_cells(records, |id| Ok(subjects.get(id).cloned()))
+    Ok((
+        group_cells(records, |id| Ok(subjects.get(id).cloned()))?,
+        indexed_cells,
+    ))
+}
+
+async fn all_cell_records(space: &str) -> Result<CellRecords, String> {
+    Ok(all_cell_records_indexed(space).await?.0)
 }
 
 /// Ratings by cell, keyed by the cell subject's refs (entry, dimension), newest per author and
@@ -2362,7 +2374,8 @@ impl api::Guest for Mod {
             })
             .collect();
         let mut allowed = std::collections::BTreeSet::new();
-        for (pair, records) in all_cell_records(&view.space).await? {
+        let (records_by_cell, mut index) = all_cell_records_indexed(&view.space).await?;
+        for (pair, records) in records_by_cell {
             if pairs.contains(&pair) {
                 allowed.extend(
                     records
@@ -2373,34 +2386,48 @@ impl api::Guest for Mod {
             }
         }
         if !shared::is_shared(&view.space) {
+            // Most draft cells are indexed when they are created. Parse once, and resolve an old
+            // unindexed draft cell only once per subject so migration keeps it visible.
+            let mut grew = false;
             for draft in attitudes::drafts(&view.space)
                 .await?
                 .into_iter()
                 .filter(|draft| draft.kind == model::SCORE && wanted.contains(draft.id.as_str()))
             {
-                if let Ok(subject) = model::get(&draft.subject).await
+                if !index.contains_key(&draft.subject)
+                    && let Ok(subject) = model::get(&draft.subject).await
                     && subject.kind == model::CELL
+                    && subject.space == view.space
                     && let [entry, dimension] = subject.refs.as_slice()
-                    && pairs.contains(&(entry.clone(), dimension.clone()))
-                    && cell_subject(&view.space, entry, dimension)
-                        .await
-                        .ok()
-                        .flatten()
-                        == Some(subject.id)
+                {
+                    index.insert(subject.id, (entry.clone(), dimension.clone()));
+                    grew = true;
+                }
+                if index
+                    .get(&draft.subject)
+                    .is_some_and(|refs| pairs.contains(refs))
                 {
                     allowed.insert(draft.id);
                 }
+            }
+            if grew {
+                save_subject_index(&view.space, "cell", &index);
             }
         }
         if allowed.is_empty() {
             return Ok(Vec::new());
         }
         let requested: Vec<String> = ids.into_iter().filter(|id| allowed.contains(id)).collect();
-        Ok(attitudes::attributions(&view.space, &requested)
-            .await?
-            .into_iter()
-            .filter(|row| allowed.contains(&row.id))
-            .collect())
+        let mut result = Vec::new();
+        for batch in attribution_batches(&requested) {
+            result.extend(
+                attitudes::attributions(&view.space, batch)
+                    .await?
+                    .into_iter()
+                    .filter(|row| allowed.contains(&row.id)),
+            );
+        }
+        Ok(result)
     }
     async fn configure_role(
         scale: String,
@@ -2834,6 +2861,15 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s633_ac1_f_api_1_attribution_batches_keep_the_last_id() {
+        let ids: Vec<String> = (0..1025).map(|id| format!("a:{id}")).collect();
+        let batches: Vec<_> = attribution_batches(&ids).collect();
+        assert_eq!(batches.len(), 2);
+        assert_eq!(batches[0].len(), 1024);
+        assert_eq!(batches[1], &["a:1024"]); // F-API-1: the last current rating reaches C1 too
+    }
 
     #[test]
     fn regress_s609_shared_create_then_readd_finds_its_entry() {
