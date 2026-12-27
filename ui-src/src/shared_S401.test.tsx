@@ -173,7 +173,12 @@ test('r1_F1.1_F-RAT-3_the_shared_scale_list_shows_no_counts_of_other_members_whi
   expect(root.querySelector('.cell')!.textContent).toContain('0 ratings');
   expect(root.textContent).not.toContain('Bob and Dan disagree');
   expect(root.textContent).not.toContain('Splits and second looks');
-  // Opening the scale deliberately permits the counts in its list row.
+  // Opening the scale does not open its scores.
+  click(root, 'All scales');
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  expect(listed()).not.toContain('5 ratings');
+  await open(root);
+  click(root, 'Show scores');
   click(root, 'All scales');
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
   expect(listed()).toContain('5 ratings');

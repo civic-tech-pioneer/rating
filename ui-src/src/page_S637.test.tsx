@@ -59,7 +59,16 @@ test('s637_f_pag_1_f_rat_3_list_receives_only_own_progress_until_opened', async 
   expect(calls.find(call => call.name === 'api.page-scales')?.args.opened).toEqual([]);
   await open(root);
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
-  await vi.waitFor(() => expect(root.textContent).toContain('3 ratings')); // F-PAG-1: an opened scale can show its counts.
+  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  expect(root.textContent).not.toContain('3 ratings'); // F-PAG-1: opening the scale does not open its scores.
+  await open(root);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('3 ratings')); // F-PAG-1: deliberately opening scores reveals counts.
+  await open(root);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  await vi.waitFor(() => expect(root.textContent).not.toContain('3 ratings')); // F-RAT-3: Hide scores hides the counts again.
 });
 
 test('s637_f_rat_1_f_api_1_scale_link_focuses_panel_and_worklist_enter_returns_there', async () => {
@@ -91,6 +100,43 @@ test('s637_f_rat_1_focus_moved_during_an_event_read_stays_with_the_person', asyn
   hold.release();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBeGreaterThan(1));
   expect(document.activeElement).toBe(space); // F-RAT-1: a read cannot take focus the person moved.
+});
+
+test('s637_open_scale_events_do_not_read_the_list', async () => {
+  const { root, emit, calls } = mount();
+  await open(root);
+  const before = calls.filter(call => call.name === 'api.page-scales').length;
+  const views = calls.filter(call => call.name === 'api.get').length;
+  emit();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.get').length).toBeGreaterThan(views));
+  expect(calls.filter(call => call.name === 'api.page-scales')).toHaveLength(before); // F1.2: an open scale refresh does not read the list.
+});
+
+test('s637_scale_link_does_not_take_focus_from_a_field_the_person_chose', async () => {
+  const hold = deferred(); const gate = { enabled: true, promise: hold.promise };
+  history.replaceState(null, '', '/?space=default&scale=s');
+  const { root, calls } = mount({ getGate: gate });
+  const space = input(root, 'Space'); space.focus();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  hold.release();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+  expect(document.activeElement).toBe(space);
+  space.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+  expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
+});
+
+test('s637_phone_pick_brings_the_panel_into_view', async () => {
+  const prior = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }) });
+  try {
+    const { root } = mount();
+    await open(root);
+    const panel = root.querySelector<HTMLElement>('.rate-panel')!;
+    const focus = vi.spyOn(panel, 'focus');
+    root.querySelector<HTMLButtonElement>('.work-panel button[data-subject]')!.click();
+    await vi.waitFor(() => expect(focus).toHaveBeenCalled());
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+  } finally { Object.defineProperty(window, 'matchMedia', { configurable: true, value: prior }); }
 });
 
 test('s637_f_rat_3_restore_hides_scores_before_a_refused_save', async () => {
