@@ -36,5 +36,5 @@ test('adv_S633_retract_unfinishes_but_scores_stay_shown', async () => {
   // F-RAT-3: the entry is unrated again and the person never chose Show scores.
   expect(root.querySelector('.hidden-score')).not.toBeNull();
   expect(root.querySelectorAll('.inspect-row').length).toBe(0); // the agent's 9 stays hidden
-  expect(root.textContent).toContain('0 of 1 entries rated');
+  expect(root.textContent).toContain('0 of 1 entry rated');
 });
