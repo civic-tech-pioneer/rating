@@ -13,6 +13,8 @@ function mount(gate: { enabled: boolean; promise: Promise<void> }) {
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     calls.push({ name, args });
     if (name === 'api.page-scales') return { ok: [{ id: 's', frame, entries: 1, 'own-rated': 0, ratings: null, splits: null }] };
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 36, splits: 0 }] };
+    if (name === 'api.run-demo') return { ok: { scale: 's', done: 36, total: 36 } };
     if (name === 'api.open-scale') return { ok: 's' };
     if (name === 'api.get') { if (gate.enabled) await gate.promise; return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: DIM, name: 'Impact', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' }], roles: [] } }; }
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? [{ subject: 'item', dimension: DIM, need: 'rate', reason: '', priority: 1 }] : [] };
@@ -45,3 +47,30 @@ for (const how of ['list', 'create'] as const) {
     expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0); // S633 digit rule
   });
 }
+
+test('regress_S642_demo_keeps_focus_the_person_moved_while_it_loads', async () => {
+  let release!: () => void; const gate = { enabled: false, promise: new Promise<void>(resolve => { release = resolve; }) };
+  const { root, calls } = mount(gate);
+  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  gate.enabled = true;
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rate twelve ideas'))!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  const space = spaceInput(root); space.focus();
+  release();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+  expect(document.activeElement).toBe(space);
+  space.dispatchEvent(new KeyboardEvent('keydown', { key: '7', bubbles: true }));
+  expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
+});
+
+test('regress_S642_back_to_list_keeps_a_field_chosen_during_load', async () => {
+  const { root } = mount({ enabled: false, promise: Promise.resolve() });
+  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+  history.replaceState(null, '', '/?space=default');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  const space = spaceInput(root); space.focus();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).toBeNull());
+  expect(document.activeElement).toBe(space);
+});

@@ -73,7 +73,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/agentic-harness
-          ref: 0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df # attitudes' tests/role_mock.py provider pin at ed09c9d2
+          ref: 1b0843a34f35e7d85a48fede5907d140e78e5060 # S642 agent mock pin
           persist-credentials: false
           path: agentic-harness
       - name: watane-dev from watane's Linux release (a mod's gate needs it)

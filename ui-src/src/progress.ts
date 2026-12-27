@@ -5,4 +5,4 @@ export const ownProgress = (entries: { subject: string }[], ownWork: { subject: 
   return { rated: entries.filter(entry => !open.has(entry.subject)).length, total: entries.length };
 };
 export const progressText = (progress: { rated: number; total: number }) =>
-  `${progress.rated} of ${progress.total} ${progress.total === 1 ? 'entry' : 'entries'} rated`;
+  progress.total === 0 ? 'No entries yet' : `${progress.rated} of ${progress.total} ${progress.total === 1 ? 'entry' : 'entries'} rated`;
