@@ -53,6 +53,7 @@ def main():
             ok(preview, 'rating', 'api.configure-role', {'scale': personal['id'],
                 'name': 'rater-one', 'profile': 'personal-rater',
                 'dimension': personal_view['dimensions'][0]['id'], 'judge': False})
+            window.locator('.rate-panel').focus()
             window.keyboard.press('1')
             stated = []
             for _ in range(30):
