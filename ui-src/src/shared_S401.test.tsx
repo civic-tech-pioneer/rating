@@ -29,7 +29,7 @@ function mount(opts: Opts = {}) {
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     calls.push({ name, args });
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 1, ...(opts.listed ?? { ratings: 3, splits: 0 }) }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 1, ...(name === 'api.page-scales' && opts.listed && space.startsWith('shared:') && !args.opened.includes('sc') ? { 'own-rated': 0, ratings: null, splits: null } : opts.listed ?? { ratings: 3, splits: 0 }) }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.members') return { ok: members };
     if (name === 'api.get') return { ok: { id: 'sc', space, creator: opts.creator ?? BOB, frame, dimensions: dims, entries, roles: [] } };
@@ -167,16 +167,16 @@ test('r1_F1.1_F-RAT-3_the_shared_scale_list_shows_no_counts_of_other_members_whi
   const listed = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))!.textContent!;
   expect(listed()).not.toMatch(/\d+ ratings?\b/);
   expect(listed()).not.toMatch(/\d+ splits?\b/);
-  expect(listed()).toContain('ratings hidden');
+  expect(listed()).toContain('0 of 1 entry rated');
   // Inside, the split worklist and the cell count stay hidden too.
   await open(root);
   expect(root.querySelector('.cell')!.textContent).toContain('0 ratings');
   expect(root.textContent).not.toContain('Bob and Dan disagree');
   expect(root.textContent).not.toContain('Splits and second looks');
-  // Back on the list, still nothing of theirs.
+  // Opening the scale deliberately permits the counts in its list row.
   click(root, 'All scales');
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
-  expect(listed()).not.toMatch(/\d+ ratings?\b|\d+ splits?\b/);
+  expect(listed()).toContain('5 ratings');
 });
 
 test('r1_F1.1_a_local_scale_list_keeps_its_counts', async () => {

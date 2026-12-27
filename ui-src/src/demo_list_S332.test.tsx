@@ -10,7 +10,7 @@ afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
 test('ac1_ac2_stored_demo_mark_identifies_only_the_demo_row', async () => {
   const frame = { title: 'Rate twelve ideas', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name: string, args: any): Promise<any> => {
-    if (name === 'api.scales') return { ok: ['personal', 'demo'].map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 })) };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: ['personal', 'demo'].map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 })) };
     if (name === 'api.run-demo' && args.answers.length === 0) return { ok: { scale: 'demo', done: 0, total: 0 } };
     return { err: 'unexpected_call' };
   } };

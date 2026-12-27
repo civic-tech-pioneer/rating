@@ -14,7 +14,7 @@ const frame = { title: 'Shared', purpose: '', 'open-entries': true, preset: null
 test('s422_r1_F1.1_refusal_after_switching_space_names_and_links_the_refused_space', async () => {
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     // Rating is approved in OPEN; in OTHER the member has not approved it yet.
-    if (name === 'api.scales') return args.space === OPEN ? { ok: [{ id: 'sc', frame, entries: 0, ratings: 0, splits: 0 }] } : { err: 'not_granted' };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return args.space === OPEN ? { ok: [{ id: 'sc', frame, entries: 0, ratings: 0, splits: 0 }] } : { err: 'not_granted' };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.members') return { ok: [] };
     if (name === 'api.get') return { ok: { id: 'sc', space: OPEN, creator: 'page', frame, dimensions: [], entries: [], roles: [] } };

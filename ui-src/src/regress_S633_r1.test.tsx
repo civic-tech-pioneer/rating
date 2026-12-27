@@ -17,7 +17,7 @@ function mount(entries: { subject: string; title: string }[], rated: Map<string,
   const calls: { name: string; args: any }[] = [];
   window.watane = { on: h => { handler = h as typeof handler; }, call: async (name, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: entries.length, ratings: rated.size, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: entries.length, ratings: rated.size, splits: 0 }] };
     if (name === 'api.get') return args.scale === 's' ? { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [dimension], entries: entries.map(row => entry(row.subject, row.title)), roles: [] } } : { err: 'not_found' };
     if (name === 'api.cells') return { ok: entries.map(row => ({ subject: row.subject, dimension: 'd', count: rated.has(row.subject) ? 1 : 0, mean: rated.has(row.subject) ? rated.get(row.subject)! / 1000 : null, spread: 0, split: false, divergence: false, ratings: rated.has(row.subject) ? [own(row.subject, rated.get(row.subject)!)] : [], lens: args.lens, 'decided-by': null })) };
     if (name === 'api.inspect') return { ok: rated.has(args.subject) ? [own(args.subject, rated.get(args.subject)!)] : [] };

@@ -19,7 +19,7 @@ function mount() {
   // Like the real channel, every reply is fresh JSON: no object is shared between two reads.
   window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: present.length, ratings: rated.size, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: present.length, ratings: rated.size, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ ...dimension }], entries: present.map(entry => ({ ...entry })), roles: [] } };
     if (name === 'api.cells') return { ok: present.map(entry => ({ subject: entry.subject, dimension: 'd', count: rated.has(entry.subject) ? 1 : 0, mean: rated.has(entry.subject) ? rated.get(entry.subject)! / 1000 : null, spread: 0, split: false, divergence: false, ratings: rated.has(entry.subject) ? [own(entry.subject, rated.get(entry.subject)!)] : [], lens: args.lens, 'decided-by': null })) };
     if (name === 'api.scores' || name === 'api.attributions' || name === 'api.agent-judges') return { ok: [] };

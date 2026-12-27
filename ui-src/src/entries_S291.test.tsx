@@ -10,7 +10,7 @@ afterEach(() => { dispose?.(); document.body.innerHTML = ''; });
 async function open(openEntries: boolean, creator: string) {
   const frame = { title: 'Policy', purpose: '', 'open-entries': openEntries, preset: null, archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name): Promise<any> => {
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 0, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 0, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator, frame, dimensions: [], entries: [], roles: [] } };
     if (['api.cells', 'api.scores', 'api.worklist'].includes(name)) return { ok: [] };
     return { err: 'unexpected call' };

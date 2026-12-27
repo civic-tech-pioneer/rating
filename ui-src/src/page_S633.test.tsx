@@ -17,7 +17,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
   const calls: { name: string; args: any }[] = [];
   window.watane = { on: handler => { eventHandler = handler as typeof eventHandler; }, call: async (name, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }, ...(options.secondScale ? [{ id: 's2', frame: { ...frame, title: 'Second' }, entries: 0, ratings: 0, splits: 0 }] : [])] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }, ...(options.secondScale ? [{ id: 's2', frame: { ...frame, title: 'Second' }, entries: 0, ratings: 0, splits: 0 }] : [])] };
     if (name === 'api.get') { await options.getGate; if (options.getError?.current) return { err: options.getError.current }; return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: options.targetSpace ?? (options.shared ? 'shared:home' : 'default'), creator: 'page', frame: args.scale === 's2' ? { ...frame, title: 'Second' } : frame, dimensions: [{ ...dimension, dropped: options.dropped ?? false }], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' }; }
     if (name === 'api.cells') {
       if (options.cellsGate?.enabled) await options.cellsGate.promise;

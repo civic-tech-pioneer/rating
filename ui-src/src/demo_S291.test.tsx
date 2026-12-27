@@ -25,7 +25,7 @@ async function mount(handler: (name: string, args: any) => unknown) {
     const answer = await handler(name, args);
     if (answer !== undefined) return answer;
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: [] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [] };
     if (name === 'api.get') return { ok: view };
     if (name === 'api.inspect') return { ok: [] };
     if (['api.cells', 'api.scores', 'api.worklist'].includes(name)) return { ok: [] };
@@ -84,7 +84,7 @@ test('ac2_ac5_handoff_fuel_stop_reads_as_ordinary_and_shows_progress_before', as
 });
 
 test('ac3_a_fresh_app_first_load_shows_no_refusal', async () => {
-  const { root } = await mount(name => { if (name === 'api.scales') return { err: 'not_declared' }; });
+  const { root } = await mount(name => { if ((name === 'api.scales' || name === 'api.page-scales')) return { err: 'not_declared' }; });
   expect(alert(root)).toBe('');
 });
 
@@ -103,7 +103,7 @@ test('ac4_a_stopped_run_leaves_no_step_note', async () => {
 test('ac6_inspection_draft_links_carry_the_space_and_the_drafts_view', async () => {
   const one = { ...view, entries: [view.entries[0]] };
   const { root } = await mount((name, args) => {
-    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'demo', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: one };
     if (name === 'api.worklist' && args.taker === 'self') return { ok: [{ subject: 'item0', dimension: 'importance', need: 'rate', reason: '', priority: 1000 }] };
   });

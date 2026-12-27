@@ -20,7 +20,7 @@ test('regress_S324_handoff_reuse', async () => {
   const opened: string[] = [];
   let prepared = 0;
   window.watane = { on: () => undefined, call: async (name: string, args: any) => {
-    if (name === 'api.scales') return { ok: opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 })) };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: opened.map(id => ({ id, frame, entries: 12, ratings: 0, splits: 0 })) };
     if (name === 'api.run-demo') return args.answers.length ? { err: 'live_attitudes_present' }
       : opened.length ? { ok: { scale: opened[0], done: 0, total: 0 } } : { err: 'demo_answers_missing' };
     if (name === 'api.open-scale') { opened.push(`handoff-${opened.length}`); return { ok: opened[opened.length - 1] }; }

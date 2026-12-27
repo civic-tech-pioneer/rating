@@ -15,7 +15,7 @@ async function open() {
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     calls.push({ name, args });
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item', title: 'Alpha', body: 'Why\nhttps://example.org/alpha', link: 'https://example.org/alpha', origin: 'page' }] } };

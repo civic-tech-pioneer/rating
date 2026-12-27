@@ -11,7 +11,7 @@ test('regress_S628_attributions_failure_keeps_cells_and_counted_rating', async (
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] };
   const rated = { id: 'a1', author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value: 6000, source: 'rating page', seq: 1 };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 6, spread: 0, split: false, divergence: false, ratings: [rated], lens: args.lens, 'decided-by': 'people' }] };
     if (name === 'api.scores' || name === 'api.worklist' || name === 'api.agent-judges') return { ok: [] };
@@ -33,7 +33,7 @@ test('regress_S628_large_attribution_request_keeps_view_and_other_labels', async
   const ratings = Array.from({ length: 1025 }, (_, index) => ({ id: `a:${index + 1}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value: 6000, source: 'test', seq: index + 1 }));
   let chunks = 0;
   window.watane = { on: () => undefined, call: async (name, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1025, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1025, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1025, mean: 6, spread: 0, split: false, divergence: false, ratings, lens: args.lens, 'decided-by': 'people' }] };
     if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };

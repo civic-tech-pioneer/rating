@@ -20,7 +20,7 @@ function mount(reduced = false) {
   let round = 0;
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }));
   window.watane = { on: handler => { emit = handler; }, call: async (name, args: any): Promise<any> => {
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 3, ratings: 9, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 3, ratings: 9, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'i', count: 3, mean: round ? 7 : 6, spread: 1, split: false, divergence: false, ratings: [] }] };
     // Round 1 swaps A and C; round 2 changes C's score and moves no row.

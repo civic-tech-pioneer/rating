@@ -19,7 +19,7 @@ const row = (subject: string, place: number) => ({ subject, score: 3 - place, 'o
 function mount(phone: boolean, rated: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: phone && query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} }));
   window.watane = { on: () => undefined, call: async (name, args: any): Promise<any> => {
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 2, ratings: 4, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 2, ratings: 4, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [] };
     if (name === 'api.scores') return { ok: [row('A', 1), row('B', 2)] };

@@ -20,7 +20,7 @@ function mount(options: { extra?: 'rated' | 'unrated-dropped' } = {}) {
   window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
     if (failOnce.delete(name)) return { err: 'state_unavailable' };
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: rated.size, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: rated.size, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: dimensions.map(item => ({ ...item })), entries: [entry], roles: [] } };
     if (name === 'api.cells') return { ok: dimensions.filter(item => !item.dropped).map(item => ({ subject: 'first', dimension: item.id, count: rated.has(item.id) ? 1 : 0, mean: rated.has(item.id) ? 3 : null, spread: 0, split: false, divergence: false, ratings: rated.has(item.id) ? [own(item.id)] : [], lens: args.lens, 'decided-by': null })) };
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? dimensions.filter(item => !item.dropped && !rated.has(item.id)).map(item => ({ subject: 'first', dimension: item.id, need: 'rate', reason: 'unrated', priority: 1, lens: args.lens, 'decided-by': null })) : [] };

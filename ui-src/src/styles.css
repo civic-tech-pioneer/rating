@@ -30,6 +30,7 @@ th { white-space: nowrap; }
 .split { background: var(--kit-split-paper); color: var(--kit-split-ink); border-radius: var(--kit-r-pill); padding: 2px 8px; font: 600 11px/1.4 var(--kit-font-mono); text-transform: uppercase; letter-spacing: .06em; justify-self: start; }
 .divergence { color: var(--kit-danger); font-weight: 700; }
 .error { color: var(--kit-danger); }
+.edit-conflict { color: var(--kit-danger); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; line-height: 1.4; max-width: 24rem; }
 .score { font-size: 1.3rem; font-weight: 700; }
 small { color: var(--kit-muted); }
 @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
