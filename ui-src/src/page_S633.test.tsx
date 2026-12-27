@@ -10,7 +10,7 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 const rating = (value: number) => ({ id: `a${value}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: value });
-function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; rateGate?: Promise<void>; getGate?: Promise<void>; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; retractError?: string } = {}) {
+function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; rateGate?: Promise<void>; getGate?: Promise<void>; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; retractError?: string } = {}) {
   let value = options.initial ?? 7000;
   let retracted = false;
   let eventHandler: (event: { type: string; function: string; args: { scale: string } }) => void = () => undefined;
@@ -18,7 +18,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
   window.watane = { on: handler => { eventHandler = handler as typeof eventHandler; }, call: async (name, args: any) => {
     calls.push({ name, args });
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }, ...(options.secondScale ? [{ id: 's2', frame: { ...frame, title: 'Second' }, entries: 0, ratings: 0, splits: 0 }] : [])] };
-    if (name === 'api.get') { await options.getGate; return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: 'default', creator: 'page', frame, dimensions: [dimension], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' }; }
+    if (name === 'api.get') { await options.getGate; return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: options.shared ? 'shared:home' : 'default', creator: 'page', frame, dimensions: [dimension], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' }; }
     if (name === 'api.cells') {
       const slow = options.slowCells;
       if (slow?.enabled) { slow.started++; slow.inFlight++; slow.max = Math.max(slow.max, slow.inFlight); await new Promise(resolve => setTimeout(resolve, 260)); slow.inFlight--; }
@@ -189,6 +189,13 @@ test('d0_2_retract_refusal_keeps_the_rating_and_names_self_consent', async () =>
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Rating cannot state as you'));
   expect(root.textContent).toContain('Your rating: 7'); // F-RAT-6: refusal changes nothing
+});
+test('d0_2_shared_inspection_keeps_the_attitudes_link', async () => {
+  const { root, calls } = mount({ shared: true });
+  await openCell(root);
+  expect(root.querySelector('.retract-own')).toBeNull();
+  expect(root.querySelector<HTMLAnchorElement>('.retract-link')?.href).toContain('attitudes');
+  expect(calls.some(call => call.name === 'api.retract')).toBe(false);
 });
 test('d0_2_current_button_is_pressed_and_a_later_choice_survives_an_earlier_reply', async () => {
   let release!: () => void;

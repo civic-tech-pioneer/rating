@@ -194,7 +194,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | `rate-as(scale, subject, dimension, value, basis, voice, source?)` | attitude ID | Local space only. The page chooses `self`; a mod chooses `self` or `agent`. The host identity, never an argument, supplies C1's named mod and prefixes a mod's source. A toolset agent gets `caller_requires_draft`; an unconfigured agent assessment gets `judge_not_configured`. C1 self-state consent refusal passes through as `self_state_not_granted`; `invalid_source` and missing write grant `not_granted` also pass through. |
 | `configure-agent-judge(scale, mod, dimension, on)` | unit | Creator only, local space: grant or remove a mod agent's assessment on that dimension. The mod must be a `publisher/slug` or `local/slug` identity. |
 | `agent-judges(scale)` | `list<agent-judge>` | Any granted reader sees the configured mod and dimension pairs. |
-| `retract(scale, subject, dimension)` | unit | No external caller can currently succeed: page gets `use_attitudes_page`; a peer gets `caller_voice_not_supported`. C1 permits only rating's own mod voice, which C2 cannot expose to an outside caller. |
+| `retract(scale, subject, dimension)` | unit | In a local space, the page calls C1 `retract-as` with voice `self` under the same consent as `rate-as`; rating can retract its own mod voice. A peer gets `caller_voice_not_supported`; shared spaces refuse retraction here. |
 | `override(scale, subject, milli?)` | unit | Creator only. |
 | `scores(scale, lens)` | `list<score-row>` | Any granted caller. |
 | `cells(scale, lens)` | `list<cell-row>` | Any granted caller. |
@@ -211,14 +211,14 @@ its links hand the participant to attitudes for approval and confirmation.
 `changes.scores-changed(scale)` is the C2 event. All calls except
 `role-turn` return `result<_, string>`; string error codes include, among others, `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `invalid_voice`, `invalid_mod`, `invalid_source`, `self_state_not_granted`, `judge_not_configured`, `caller_requires_draft`,
-`use_attitudes_page`, `caller_voice_not_supported`, `taker_mismatch`,
+`caller_voice_not_supported`, `taker_mismatch`,
 `not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
 `caller_unavailable` and `state_unavailable`,
 plus dependency-specific C1 errors.
 
 A vanished source keeps its entry's copied title until removed. The page
-links to attitudes for approval, draft confirmation and a person's confirmed
-retraction; the confirm link carries the space and the drafts view
+links to attitudes for approval, draft confirmation and shared-space retraction;
+the confirm link carries the space and the drafts view
 (`?space=<space>#drafts`), which the attitudes page opens on (section 7,
 N6); it does not call attitudes directly. Drafts are confirmed in the attitudes page, never through this interface
 (attitudes `F-APP-5`).
@@ -249,7 +249,7 @@ And leaves these seven out:
 
 | Not a tool | Why |
 |---|---|
-| `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts on the attitudes page |
+| `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts locally on rating's page or on Attitudes |
 | `rate-as` | a person's coding agent is always `agent:<handle>` and receives `caller_requires_draft`; only an actual mod or page can state directly |
 | `configure-role`, `prepare-role-item`, `role-turn` | role wiring and the one awaited C1 role turn; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
 | `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
@@ -362,10 +362,14 @@ that it belongs to that space and includes the entry and live dimension before f
 cell. Every failed link gives the same one-line message. The URL follows navigation, and a linked
 cell still uses the hidden inspection filter until the person finishes or chooses Show scores.
 An inspected own rating can be replaced through `rate-as` (or staged through `rate` in a shared
-space, whose note says it awaits sharing). The inspection holds its typed choice and, in a local space,
-“Counts now.” note independently of event refreshes;
-only another person action clears the note. A refresh started before a newer refresh cannot commit
-its stale reply to the page.
+space, whose note says it awaits sharing). In a local space, the inspection also offers a quiet
+Retract action through C2 `retract`; its “Taken back.” note persists until the next person action.
+A shared space links to Attitudes for retraction. The current value button has `aria-pressed`.
+The inspection holds its typed choice and “Counts now.” note independently of event refreshes;
+an earlier save reply cannot replace a choice made while it was in flight. One refresh read runs
+at a time, with at most one waiting read that coalesces change events. The waiting read targets
+the scale last requested by navigation. Events never cancel a read; a later navigation alone
+prevents an old scale's reply from changing the page.
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
 the rows in their new order, each 30 ms after the one above; a lens switch
@@ -472,10 +476,10 @@ not by a static contract fake.
 Known limit: `inspect` reads C1 `current`, which returns only the latest
 stated attitude per author/voice/subject/kind, and `drafts`, which returns
 pending drafts. It shows those records, including a current declined value,
-but not superseded or retracted ratings or a per-cell history. C1 also
-allows only its own page to retract `self`; rating's page links to the
-attitudes page for a person's confirmed rating retraction. Rating can call
-C1 `retract` for its own mod voice. These limits narrow F-PAG-4 and F-RAT-6.
+but not superseded or retracted ratings or a per-cell history. C1 permits
+Rating to call `retract-as` for `self` with the person's consent, so rating's
+page can retract a person's local rating. Shared spaces link to Attitudes.
+Rating can call C1 `retract` for its own mod voice. The history limit narrows F-PAG-4.
 
 ### Demo
 
