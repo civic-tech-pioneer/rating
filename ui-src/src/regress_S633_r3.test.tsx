@@ -12,24 +12,25 @@ const entries = ['first', 'meant'].map(subject => ({ id: `e-${subject}`, subject
 const own = (subject: string, value: number) => ({ id: `own-${subject}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: 1 });
 
 function mount() {
+  const present = entries.map(entry => ({ ...entry }));
   const rated = new Map<string, number>();
   const calls: { name: string; args: any }[] = [];
   let onEvent: (event: unknown) => void = () => undefined;
   // Like the real channel, every reply is fresh JSON: no object is shared between two reads.
   window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: entries.length, ratings: rated.size, splits: 0 }] };
-    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ ...dimension }], entries: entries.map(entry => ({ ...entry })), roles: [] } };
-    if (name === 'api.cells') return { ok: entries.map(entry => ({ subject: entry.subject, dimension: 'd', count: rated.has(entry.subject) ? 1 : 0, mean: rated.has(entry.subject) ? rated.get(entry.subject)! / 1000 : null, spread: 0, split: false, divergence: false, ratings: rated.has(entry.subject) ? [own(entry.subject, rated.get(entry.subject)!)] : [], lens: args.lens, 'decided-by': null })) };
+    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: present.length, ratings: rated.size, splits: 0 }] };
+    if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ ...dimension }], entries: present.map(entry => ({ ...entry })), roles: [] } };
+    if (name === 'api.cells') return { ok: present.map(entry => ({ subject: entry.subject, dimension: 'd', count: rated.has(entry.subject) ? 1 : 0, mean: rated.has(entry.subject) ? rated.get(entry.subject)! / 1000 : null, spread: 0, split: false, divergence: false, ratings: rated.has(entry.subject) ? [own(entry.subject, rated.get(entry.subject)!)] : [], lens: args.lens, 'decided-by': null })) };
     if (name === 'api.scores' || name === 'api.attributions' || name === 'api.agent-judges') return { ok: [] };
     if (name === 'api.inspect') return { ok: rated.has(args.subject) ? [own(args.subject, rated.get(args.subject)!)] : [] };
-    if (name === 'api.worklist') return { ok: args.taker === 'self' ? entries.filter(entry => !rated.has(entry.subject)).map(entry => ({ subject: entry.subject, dimension: 'd', need: 'rate', reason: 'unrated', priority: 1, lens: args.lens, 'decided-by': null })) : [] };
+    if (name === 'api.worklist') return { ok: args.taker === 'self' ? present.filter(entry => !rated.has(entry.subject)).map(entry => ({ subject: entry.subject, dimension: 'd', need: 'rate', reason: 'unrated', priority: 1, lens: args.lens, 'decided-by': null })) : [] };
     if (name === 'api.rate-as') { rated.set(args.subject, args.value.milli); return { ok: 'new' }; }
     return { err: 'not_found' };
   } } as any;
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root);
-  return { root, calls, emit: () => onEvent({ type: 'event', function: 'scores-changed', args: { scale: 's' } }) };
+  return { root, calls, emit: () => onEvent({ type: 'event', function: 'scores-changed', args: { scale: 's' } }), remove: (subject: string) => { present.splice(present.findIndex(entry => entry.subject === subject), 1); } };
 }
 
 test.each(['worklist button', 'matrix cell'])('regress_S633_digit_after_other_raters_read_rates_the_focused_cell (%s)', async where => {
@@ -50,4 +51,22 @@ test.each(['worklist button', 'matrix cell'])('regress_S633_digit_after_other_ra
   await new Promise(resolve => setTimeout(resolve, 100));
   // F-RAT-1: the person's focus was on "meant"; the press must not store a rating on "first".
   expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject)).not.toContain('first');
+});
+
+test('regress_S633_removed_focused_row_blocks_body_digit_until_next_action', async () => {
+  history.replaceState(null, '', '/?space=default&scale=s');
+  const { root, calls, emit, remove } = mount();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent).toContain('Rate first'));
+  const target = root.querySelector<HTMLButtonElement>('tr[data-subject="meant"] .cell button')!;
+  target.focus();
+  expect(document.activeElement).toBe(target);
+  remove('meant'); emit();
+  await vi.waitFor(() => expect(root.querySelector('tr[data-subject="meant"]')).toBeNull());
+  expect(document.activeElement).toBe(document.body);
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'first')).toBe(true));
 });
