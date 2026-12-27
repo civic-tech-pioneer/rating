@@ -20,7 +20,7 @@ function mount(opts: { rate?: () => Promise<any>; scales?: unknown[]; self?: Pro
     .map(dim => ({ subject: entry.subject, dimension: dim.id, need: 'rate', reason: '', priority: 1000 })));
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: opts.scales ?? [{ id: 'sc', frame, entries: 12, ratings: 30, splits: 4 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: opts.scales ?? [{ id: 'sc', frame, entries: 12, ratings: 30, splits: 4 }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: entries.flatMap(entry => dims.map(dim => other(entry.subject, dim.id))) };

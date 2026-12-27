@@ -23,7 +23,7 @@ async function mount(handler: (name: string, args: any) => unknown) {
     calls.push({ name, args });
     const answer = handler(name, args);
     if (answer !== undefined) return answer as any;
-    if (name === 'api.scales') return { ok: [] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [] };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     return { err: 'unexpected call' };
   } };
@@ -78,7 +78,7 @@ test('ac1_demo_runs_in_the_demo_space_the_person_names', async () => {
 test('ac1_refused_demo_leaves_a_personal_scale_as_the_only_scale', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount((name, args) => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'personal', frame, entries: 12, ratings: 0, splits: 0 }] };
     if (name === 'api.run-demo') return args.answers.length ? { err: 'live_attitudes_present' } : { err: 'demo_answers_missing' };
     return undefined;
   });
@@ -98,7 +98,7 @@ test('ac1_refused_demo_leaves_a_personal_scale_as_the_only_scale', async () => {
 test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'personal', frame, entries: 12, ratings: 36, splits: 0 }] };
     if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 152, total: 152 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
@@ -111,7 +111,7 @@ test('ac2_same_title_user_scale_is_not_a_completed_demo', async () => {
 
 test('ac1_marked_finished_demo_is_recognized', async () => {
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'demo', frame, entries: 12, ratings: 36, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'demo', frame, entries: 12, ratings: 36, splits: 0 }] };
     if (name === 'api.run-demo') return { ok: { scale: 'demo', done: 0, total: 0 } };
     if (name === 'api.get') return { ok: view };
     return undefined;
@@ -126,7 +126,7 @@ test('ac1_marked_finished_demo_is_recognized', async () => {
 test('ac2_live_space_refusal_does_not_create_a_demo_scale', async () => {
   vi.stubGlobal('fetch', cassetteFetch());
   const { root, calls } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'personal', frame, entries: 12, ratings: 1, splits: 0 }] };
     if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
     if (name === 'api.open-scale') return { ok: 'handoff' };
     if (name === 'api.get') return { err: 'stop_after_open' };
@@ -143,7 +143,7 @@ test('ac2_live_space_says_why_and_offers_the_attitudes_page_path', async () => {
   let prepared = 0;
   const { root, calls } = await mount((name, args) => {
     if (name === 'api.run-demo') return { err: 'live_attitudes_present' };
-    if (name === 'api.scales') return { ok: [] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [] };
     if (name === 'api.open-scale') return { ok: 'demo' };
     if (name === 'api.get') return { ok: view };
     if (name === 'api.create' || name === 'api.configure-role') return { ok: null };
@@ -189,7 +189,7 @@ test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async (
   const scaleFrame = { ...frame, title: 'What next' };
   const rates: number[] = [];
   const { root } = await mount((name, args) => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame: scaleFrame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame: scaleFrame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's', frame: scaleFrame } };
     if (name === 'api.worklist') return { ok: dims.map(dim => ({ subject: 'item', dimension: dim.id, need: 'rate', reason: '', priority: 1000 })) };
     if (name === 'api.rate-as') { rates.push(args.value.milli); return { ok: 'draft' }; }
@@ -202,16 +202,16 @@ test('p24_number_keys_rate_on_the_slider_and_focus_returns_after_enter', async (
   slider().focus();
   slider().dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([3000]));
-  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.rate-panel')));
+  await vi.waitFor(() => expect(document.activeElement).toBe(slider()));
   slider().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await vi.waitFor(() => expect(rates).toEqual([3000, 5000])); // F-RAT-1: Enter commits the chosen slider value
   await vi.waitFor(() => expect(root.textContent).toContain('effort · Select this panel to press 1–9'));
-  expect(document.activeElement).toBe(root.querySelector('.rate-panel'));
+  expect(document.activeElement).toBe(slider());
 });
 
 test('p24_quadrant_plot_names_its_axes', async () => {
   const { root } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's' } };
     if (name === 'api.scores') return { ok: [{ subject: 'item', score: 1, 'override-value': null, place: 1, value: 1, factor: 1, cost: 1, parts: [], missing: [], splits: [], divergences: [], quadrant: 'do' }] };
     return undefined;
@@ -226,7 +226,7 @@ test('p24_quadrant_plot_names_its_axes', async () => {
 test('p7_weight_in_units_entry_link_shown_inspector_names_dimension_role_buttons_need_a_role', async () => {
   const scaleFrame = { ...frame, title: 'What next' };
   const { root } = await mount(name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame: scaleFrame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame: scaleFrame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { ...view, id: 's', frame: scaleFrame, entries: [{ ...view.entries[0], link: 'https://example.org/bus' }] } };
     if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'urgency', need: 'rate', reason: '', priority: 1000 }] };
     if (name === 'api.inspect') return { ok: [] };

@@ -18,7 +18,7 @@ test('s628_ac3_creator_grants_mutes_and_removes_a_mod_agent_judge', async () => 
   const rating = { id: 'a1', author: 'self', voice: 'agent:local/rating/for:local/triage', basis: 'assessment', state: 'stated', value: 7000, source: 'triage', seq: 1 };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'Effort', description: '', low: 'low', high: 'high', direction: 'cost', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: 7, spread: 0, split: false, divergence: false, ratings: [rating], lens: args.lens, 'decided-by': 'agents' }] };
     if (name === 'api.attributions') return { ok: [{ id: 'a1', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] };

@@ -16,6 +16,7 @@ type WorkRow = Work & { key: string };
 type RoleConfig = { name: string; profile: string; dimension: string; judge: boolean };
 type Scale = { id: string; space: string; creator: string; frame: Frame; dimensions: Dimension[]; entries: Entry[]; roles: RoleConfig[] };
 type ScaleRow = { id: string; frame: Frame; entries: number; ratings: number; splits: number };
+type PageScaleRow = { id: string; frame: Frame; entries: number; 'own-rated': number; ratings: number | null; splits: number | null };
 type History = { id: string; author: string; voice: string; basis: string; state: string; value: number | null; source: string; seq: number | null };
 type StatementAttribution = { id: string; 'stated-by': string; 'named-mod': string | null };
 type AgentJudge = { mod: string; dimension: string };
@@ -134,9 +135,55 @@ export default function App() {
     if (dimension) url.searchParams.set('dimension', dimension);
     window.history.replaceState(null, '', url);
   };
-  const [scales, setScales] = createSignal<ScaleRow[]>([]);
+  const [scales, setScales] = createSignal<PageScaleRow[]>([]);
+  const [openedScales, setOpenedScales] = createSignal<string[]>([]);
   const [showArchived, setShowArchived] = createSignal(false);
   const [scale, setScale] = createSignal<Scale | null>(null);
+  type Draft = { base: unknown; value: unknown; remote: unknown; revision: number };
+  const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
+  let latestView: Scale | null = null;
+  let draftRevision = 0;
+  const sameValue = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+  const draftField = (key: string, base: unknown, value: unknown) => {
+    setDrafts(previous => {
+      const next = { ...previous };
+      const old = next[key];
+      const remote = old?.remote ?? base;
+      if (sameValue(value, remote)) delete next[key];
+      else next[key] = { base: old?.base ?? base, value, remote, revision: ++draftRevision };
+      return next;
+    });
+  };
+  const mergeDrafts = (view: Scale) => {
+    const next = { ...drafts() };
+    const frame = { ...view.frame } as Record<string, unknown>;
+    const dimensions = view.dimensions.map(dim => ({ ...dim } as Record<string, unknown>));
+    for (const [key, draft] of Object.entries(next)) {
+      const dimensionKey = key.startsWith('dim:');
+      const suffix = key.lastIndexOf(':');
+      const id = dimensionKey ? key.slice(4, suffix) : '';
+      const name = key.slice(suffix + 1);
+      const target = dimensionKey ? dimensions.find(dim => dim.id === id) : frame;
+      if (!target || !name) { delete next[key]; continue; }
+      const remote = target[name];
+      if (sameValue(remote, draft.value)) { delete next[key]; continue; }
+      next[key] = { ...draft, remote };
+      target[name] = draft.value;
+    }
+    setDrafts(next);
+    return { ...view, frame: frame as Frame, dimensions: dimensions as Dimension[] };
+  };
+  const editHint = (key: string) => {
+    const draft = drafts()[key];
+    if (!draft || sameValue(draft.base, draft.remote)) return null;
+    const remote = Array.isArray(draft.remote) ? draft.remote.join(', ') : String(draft.remote);
+    return <small class="edit-conflict" role="status">Changed elsewhere to {remote}. Saving replaces it.</small>;
+  };
+  const clearSavedDrafts = (prefix: string, revisions: Record<string, number>) => {
+    setDrafts(previous => Object.fromEntries(Object.entries(previous).filter(([key, draft]) =>
+      !key.startsWith(prefix) || revisions[key] !== draft.revision)));
+    if (latestView) { const merged = mergeDrafts(latestView); setScale(merged); setDimensionRows(reconcile(merged.dimensions, { key: 'id' })); }
+  };
   const [entryRows, setEntryRows] = createStore<Entry[]>([]);
   const [dimensionRows, setDimensionRows] = createStore<Dimension[]>([]);
   const [cells, setCells] = createSignal<Cell[]>([]);
@@ -267,7 +314,9 @@ export default function App() {
     return { ...row, ratings, count: values.length, mean: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, split: false, divergence: false };
   };
   /** A list row's counts: in a shared space they are other members' ratings, hidden until scores show inside the scale (F-RAT-3, F-SHA-5). */
-  const listCounts = (row: ScaleRow) => isShared(space()) ? 'ratings hidden until you rate every entry or show scores' : `${plural(row.ratings, 'rating')} · ${plural(row.splits, 'split')}`;
+  const listCounts = (row: PageScaleRow) => row.ratings === null || row.splits === null
+    ? progressText({ rated: row['own-rated'], total: row.entries })
+    : `${plural(row.ratings, 'rating')} · ${plural(row.splits, 'split')}`;
   /** How many of the person's ratings on the open scale wait to be shared. */
   const pendingOwn = () => cells().reduce((sum, row) => sum + row.ratings.filter(rating => rating.state === 'pending' && isOwn(rating)).length, 0);
   const progress = createMemo(() => ownProgress(scale()?.entries ?? [], ownWork()));
@@ -336,8 +385,9 @@ export default function App() {
   type Read = { id: string | undefined; marks: boolean; version: number; waiters: { resolve: () => void; reject: (reason: unknown) => void }[] };
   let reading = false;
   let waiting: Read | undefined;
-  const clearSelection = () => { requestedScale = undefined; navigationVersion++; };
+  const clearSelection = () => { requestedScale = undefined; navigationVersion++; setDrafts({}); latestView = null; };
   const refresh = (id?: string, marks = true): Promise<void> => {
+    if (id !== undefined) setOpenedScales(previous => previous.includes(id) ? previous : [...previous, id]);
     if (id !== undefined && id !== requestedScale) { requestedScale = id; navigationVersion++; }
     return new Promise<void>((resolve, reject) => {
       const waiter = { resolve, reject };
@@ -359,9 +409,9 @@ export default function App() {
     const current = () => version === navigationVersion;
     const writeAtStart = visibilityWriteVersion;
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(false); setScoresHiddenByChoice(false); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { setDrafts({}); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(false); setScoresHiddenByChoice(false); setShowScores(false); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     // A fresh app has not declared rating's kinds yet: no scales, not a refusal (#39.2).
-    const listed = await call<ScaleRow[]>('scales', { space: space(), archived: showArchived() })
+    const listed = await call<PageScaleRow[]>('page-scales', { space: space(), archived: showArchived(), opened: openedScales() })
       .catch((reason: unknown) => { if (reason instanceof Error && reason.message === 'not_declared') return []; throw new SpaceRefusal(reason instanceof Error ? reason.message : String(reason), space()); });
     if (!current()) return;
     // C1's persisted frame mark is authoritative; an empty demo request only reads its id.
@@ -377,9 +427,11 @@ export default function App() {
     if (!current()) return;
     setMembers(nextMembers);
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setScale(view);
+    latestView = view;
+    const editedView = mergeDrafts(view);
+    setScale(editedView);
     setEntryRows(reconcile(view.entries, { key: 'subject' }));
-    setDimensionRows(reconcile(view.dimensions, { key: 'id' }));
+    setDimensionRows(reconcile(editedView.dimensions, { key: 'id' }));
     restoreMovedFocus(focused);
     const query = { scale: id, lens: lensArg(lens()) };
     const [nextCells, nextScores, nextWork, nextOwn] = await Promise.all([
@@ -465,6 +517,7 @@ export default function App() {
   const rateVisible = (digit: number) => {
     const item = active();
     if (!item || !scale()) return;
+    const focusSlider = sliderKeyed || (document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range');
     autoPick = true;
     setRateApprovalNeeded(false);
     setRateChoice(null);
@@ -474,7 +527,11 @@ export default function App() {
     setOwnWork(remaining);
     setOwnWorkRows(reconcile(remaining.map(workRow), { key: 'key' }));
     setActive(remaining[0] ?? null);
-    queueMicrotask(() => (active() ? ratePanelEl : scaleHeadingEl)?.focus({ preventScroll: true }));
+    queueMicrotask(() => {
+      sliderKeyed = false;
+      if (focusSlider && active()) ratePanelEl?.querySelector<HTMLInputElement>('input[type="range"]')?.focus({ preventScroll: true });
+      else (active() ? ratePanelEl : scaleHeadingEl)?.focus({ preventScroll: true });
+    });
     setShareNote('');
     rateQueue.push({ item, digit, basis: assessment() ? 'assessment' : 'opinion' });
     setPendingSaves(count => count + 1);
@@ -680,21 +737,39 @@ export default function App() {
     setDimensionName(''); await refresh();
   });
   const updateFrame = (patch: Partial<Frame>) => {
-    const current = scale(); if (current) setScale({ ...current, frame: { ...current.frame, ...patch } });
+    const current = scale(); if (!current) return;
+    for (const [field, value] of Object.entries(patch)) draftField(`frame:${field}`, (latestView?.frame as unknown as Record<string, unknown> | undefined)?.[field] ?? (current.frame as unknown as Record<string, unknown>)[field], value);
+    setScale({ ...current, frame: { ...current.frame, ...patch } });
   };
-  const saveFrame = async () => run(async () => { const current = scale(); if (!current) return; await call('set-frame', { scale: current.id, frame: current.frame }); await refresh(); });
+  const saveFrame = async () => run(async () => {
+    const current = scale(); if (!current) return;
+    const revisions = Object.fromEntries(Object.entries(drafts()).filter(([key]) => key.startsWith('frame:')).map(([key, draft]) => [key, draft.revision]));
+    await call('set-frame', { scale: current.id, frame: current.frame });
+    await refresh(); clearSavedDrafts('frame:', revisions);
+  });
   const updateDimension = (id: string, patch: Partial<Dimension>) => {
-    const current = scale(); if (current) { const next = current.dimensions.map(dim => dim.id === id ? { ...dim, ...patch } : dim); setScale({ ...current, dimensions: next }); setDimensionRows(reconcile(next, { key: 'id' })); }
+    const current = scale(); if (!current) return;
+    for (const [field, value] of Object.entries(patch)) {
+      const base = (latestView?.dimensions.find(dim => dim.id === id) ?? current.dimensions.find(dim => dim.id === id)) as unknown as Record<string, unknown> | undefined;
+      draftField(`dim:${id}:${field}`, base?.[field], value);
+    }
+    const next = current.dimensions.map(dim => dim.id === id ? { ...dim, ...patch } : dim);
+    setScale({ ...current, dimensions: next }); setDimensionRows(reconcile(next, { key: 'id' }));
   };
   const saveDimension = async (dimension: Dimension) => run(async () => {
     const current = scale(); if (!current) return;
     const prior = current.dimensions.find(item => item.id === dimension.id);
     const restoring = prior?.dropped && !dimension.dropped;
-    await call('set-dim', { scale: current.id, dimension });
+    const revisions = Object.fromEntries(Object.entries(drafts()).filter(([key]) => key.startsWith(`dim:${dimension.id}:`)).map(([key, draft]) => [key, draft.revision]));
     if (restoring) hideScoresForProgress();
-    await refresh();
+    await call('set-dim', { scale: current.id, dimension });
+    await refresh(); clearSavedDrafts(`dim:${dimension.id}:`, revisions);
   });
-  const removeEntry = async (subject: string) => run(async () => { const current = scale(); if (!current) return; await call('remove', { scale: current.id, subjects: [subject] }); await refresh(); });
+  const removeEntry = async (subject: string) => run(async () => {
+    const current = scale(); if (!current) return;
+    await call('remove', { scale: current.id, subjects: [subject] }); await refresh();
+    if (document.activeElement === document.body) scaleHeadingEl?.focus({ preventScroll: true });
+  });
   const setOverride = async (subject: string) => run(async () => {
     const current = scale(); if (!current) return;
     const raw = overrideText()[subject] ?? '';
@@ -799,6 +874,7 @@ export default function App() {
           target?.focus(); target?.scrollIntoView?.({ block: 'center' });
         });
       }
+      else queueMicrotask(() => focusRating());
       setLinkError(false); setError('');
     } catch (reason) {
       if (requestedScale !== undefined && requestedScale !== id) return;
@@ -859,7 +935,7 @@ export default function App() {
   /** The shared space's rating note and share button (F-SHA-2). */
   const ShareBox = () => <div class="share-box"><p>Your ratings stay on this home until you share them.</p><p>{plural(pendingOwn(), 'rating')} waiting to be shared.</p><button onClick={() => void shareMine()} disabled={busy() || pendingSaves() > 0}>Share my ratings</button><Show when={shareNote()}><p role="status">{shareNote()}</p></Show></div>;
   /** Pick a worklist item; on a phone the panel above takes focus, which brings it into view. */
-  const pick = (item: Work) => { autoPick = false; setActive(item); if (phone()) requestAnimationFrame(() => ratePanelEl?.focus()); };
+  const pick = (item: Work) => { autoPick = false; setActive(item); queueMicrotask(() => ratePanelEl?.focus({ preventScroll: true })); };
   /** The inside view, in a row under the entry that opened it; it takes focus and gives it back on close (outcome 3). */
   const InsidePanel = (props: { subject: string }) => {
     let el: HTMLElement | undefined;
@@ -890,8 +966,8 @@ export default function App() {
       <div class="grid"><section class="panel table-scroll"><h3>Matrix and scores</h3><table><thead><tr><th>Entry</th><For each={visibleDimensions()}>{dim => <th>{dim.name}<br /><small>{dim.low} → {dim.high}</small></th>}</For><th>Score</th></tr></thead><tbody><For each={orderedEntries()}>{entry => <><tr data-subject={entry.subject} tabIndex={-1} classList={{ "linked-entry": linked()?.subject === entry.subject && !linked()?.dimension }} ref={el => rowEls.set(entry.subject, el)}><td data-label="Entry"><Subject id={entry.subject} title={entry.title} /><Show when={entry.link}>{link => <> · <a href={link()} target="_blank" rel="noopener noreferrer">link</a></>}</Show><br /><small>{entry.origin}</small><br /><button class="secondary" onClick={() => void removeEntry(entry.subject)}>Remove</button></td><For each={visibleDimensions()}>{dim => { const cell = () => visibleCell(entry.subject, dim.id); return <td data-label={dim.name}><div class="cell"><button class="secondary" data-dimension={dim.id} classList={{ changed: changed().has(`cell:${entry.subject}:${dim.id}`), "linked-cell": linked()?.subject === entry.subject && linked()?.dimension === dim.id }} onClick={() => void inspect(entry.subject, dim.id)}>{number(cell()?.mean ?? null) + ' · ' + plural(cell()?.count ?? 0, 'rating')}</button><Show when={showScores() && lens().voices === 'people-first' && cell()?.['decided-by']}><small>{cell()?.['decided-by'] === 'people' ? 'People decided' : 'Agents decided'}</small></Show><div class="dots" aria-label="Authored ratings"><For each={cell()?.ratings.filter(rating => rating.value !== null) ?? []}>{rating => <span class={`dot ${rating.voice === 'self' ? 'person' : 'agent'} ${rating.basis}${rating.state === 'pending' ? ' pending' : ''}`} data-voice={rating.voice} data-state={rating.state} title={`${attributionLabel(rating) ?? `${rating.author} · ${rating.voice}`} · ${rating.basis}${rating.state === 'pending' ? ' · pending, on this home only' : ''}: ${rating.value! / 1000}`} style={{ left: `${((rating.value! / 1000 - 1) / 8) * 100}%` }} />}</For></div><Show when={cell()?.split}><span class="split">Split</span></Show><Show when={cell()?.divergence}><span class="divergence">People ↔ agents</span></Show></div></td>; }}</For><td data-label="Score"><Show when={showScores()} fallback={<small class="hidden-score" title="Hidden until you rate every entry or show scores">hidden</small>}><span class="score" classList={{ changed: changed().has(`score:${entry.subject}`) }}>{selectedScore(entry.subject)?.place ? `#${selectedScore(entry.subject)?.place} · ` : ''}{number(selectedScore(entry.subject)?.['override-value'] != null ? selectedScore(entry.subject)!['override-value']! / 1000 : selectedScore(entry.subject)?.score ?? null)}</span><Show when={moved().get(entry.subject)}>{from => <small class="moved"> {from() > (selectedScore(entry.subject)?.place ?? 0) ? '↑' : '↓'} from #{from()}</small>}</Show><Show when={selectedScore(entry.subject)?.['override-value'] != null}><small> override · computed {number(selectedScore(entry.subject)?.score ?? null)}</small></Show><div class="parts"><Show when={rowParts(selectedScore(entry.subject), dimsOf()).some(part => part.share !== null)}><div class="share-bar" role="img" aria-label={`Share of the score: ${rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null).map(part => `${part.name} ${percent(part.share!)}`).join(', ')}`}><For each={rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null)}>{(part, index) => <span class={`share share-${index() % 3}`} style={{ width: percent(part.share!) }} title={`${part.name} ${percent(part.share!)}`} />}</For></div></Show><Show when={phone()}><ul class="part-list share-list"><For each={rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null)}>{part => <li><strong>{part.name}</strong> {percent(part.share!)} of score</li>}</For></ul></Show><details class="part-details" open={!phone()}><summary>Parts and formula</summary><small>Value {number(selectedScore(entry.subject)?.value ?? null)} × factor {number(selectedScore(entry.subject)?.factor ?? null)} ÷ cost {number(selectedScore(entry.subject)?.cost ?? null)}</small><br /><small>{selectedScore(entry.subject)?.quadrant}</small><Show when={selectedScore(entry.subject)?.missing.length}><small> · missing: {selectedScore(entry.subject)?.missing.join(', ')}</small></Show><ul class="part-list"><For each={rowParts(selectedScore(entry.subject), dimsOf())}>{(part) => <li><strong>{part.name}</strong> <small>{part.direction}</small> · {plural(part.count, 'rating')} · mean {number(part.mean)} · spread {number(part.spread)}<Show when={part.share !== null}> · <strong>{percent(part.share!)} of score</strong></Show></li>}</For></ul></details><button class="secondary" onClick={() => setInside(inside() === entry.subject ? null : entry.subject)} aria-expanded={inside() === entry.subject}>Inside view</button></div><details class="override" open={!phone()}><summary>Creator override</summary><label>Creator override<input type="number" min="0.001" max="9" step="0.001" value={overrideText()[entry.subject] ?? ''} onInput={event => setOverrideText({ ...overrideText(), [entry.subject]: event.currentTarget.value })} /></label><button class="secondary" onClick={() => void setOverride(entry.subject)}>Set / clear override</button></details></Show></td></tr><Show when={showScores() && inside() === entry.subject}><tr class="inside-row"><td colSpan={current().dimensions.filter(dim => !dim.dropped).length + 2}><InsidePanel subject={entry.subject} /></td></tr></Show></>}</For></tbody></table></section>
       <section class="panel work-panel"><aside aria-label="Worklist"><h2>Your next ratings</h2><For each={ownWorkRows}>{item => <p><button class="secondary" data-subject={item.subject} data-dimension={item.dimension} onClick={() => pick(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button></p>}</For><Show when={showScores()}><h3>Splits and second looks</h3><For each={workRows.filter(item => item.need !== 'rate')}>{item => <p><button class="secondary" data-subject={item.subject} data-dimension={item.dimension} onClick={() => pick(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button> {item.need} · {item.reason}</p>}</For></Show></aside><Show when={!phone()}><RatePanel /></Show></section></div>
       <section class="panel"><h3>Frame and roles</h3>
-        <div class="form-row"><label>Scale title<input value={current().frame.title} onInput={event => updateFrame({ title: event.currentTarget.value })} /></label><label>Purpose<input value={current().frame.purpose} onInput={event => updateFrame({ purpose: event.currentTarget.value })} /></label><label><input type="checkbox" checked={current().frame['open-entries']} onChange={event => updateFrame({ 'open-entries': event.currentTarget.checked })} /> Anyone may add entries</label><label>Muted agent voices, comma separated<input value={current().frame.muted.join(', ')} onInput={event => updateFrame({ muted: event.currentTarget.value.split(',').map(text => text.trim()).filter(Boolean) })} /></label><button onClick={() => void saveFrame()}>Save frame</button></div>
-        <h4>Dimensions</h4><For each={current().dimensions}>{dim => <div class="form-row"><label>Name<input value={dim.name} onInput={event => updateDimension(dim.id, { name: event.currentTarget.value })} /></label><label>Description<input value={dim.description} onInput={event => updateDimension(dim.id, { description: event.currentTarget.value })} /></label><label>1 means<input value={dim.low} onInput={event => updateDimension(dim.id, { low: event.currentTarget.value })} /></label><label>9 means<input value={dim.high} onInput={event => updateDimension(dim.id, { high: event.currentTarget.value })} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dim.weight / 1000} onInput={event => updateDimension(dim.id, { weight: Math.round(Number(event.currentTarget.value) * 1000) })} /></label><label>Direction<select value={dim.direction} onChange={event => updateDimension(dim.id, { direction: event.currentTarget.value as Dimension['direction'] })}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button class="secondary" onClick={() => void saveDimension(current().dimensions.find(item => item.id === dim.id) ?? dim)}>Save dimension</button><button class="secondary" onClick={() => void saveDimension({ ...dim, dropped: !dim.dropped })}>{dim.dropped ? 'Restore' : 'Drop'}</button></div>}</For>
+        <div class="form-row"><label>Scale title<input value={current().frame.title} onInput={event => updateFrame({ title: event.currentTarget.value })} />{editHint("frame:title")}</label><label>Purpose<input value={current().frame.purpose} onInput={event => updateFrame({ purpose: event.currentTarget.value })} />{editHint("frame:purpose")}</label><label><input type="checkbox" checked={current().frame['open-entries']} onChange={event => updateFrame({ 'open-entries': event.currentTarget.checked })} /> Anyone may add entries{editHint("frame:open-entries")}</label><label>Muted agent voices, comma separated<input value={current().frame.muted.join(', ')} onInput={event => updateFrame({ muted: event.currentTarget.value.split(',').map(text => text.trim()).filter(Boolean) })} />{editHint("frame:muted")}</label><button onClick={() => void saveFrame()}>Save frame</button></div>
+        <h4>Dimensions</h4><For each={dimensionRows}>{dim => <div class="form-row"><label>Name<input value={dim.name} onInput={event => updateDimension(dim.id, { name: event.currentTarget.value })} />{editHint(`dim:${dim.id}:name`)}</label><label>Description<input value={dim.description} onInput={event => updateDimension(dim.id, { description: event.currentTarget.value })} />{editHint(`dim:${dim.id}:description`)}</label><label>1 means<input value={dim.low} onInput={event => updateDimension(dim.id, { low: event.currentTarget.value })} />{editHint(`dim:${dim.id}:low`)}</label><label>9 means<input value={dim.high} onInput={event => updateDimension(dim.id, { high: event.currentTarget.value })} />{editHint(`dim:${dim.id}:high`)}</label><label>Weight<input type="number" min="0.001" step="0.1" value={dim.weight / 1000} onInput={event => updateDimension(dim.id, { weight: Math.round(Number(event.currentTarget.value) * 1000) })} />{editHint(`dim:${dim.id}:weight`)}</label><label>Direction<select value={dim.direction} onChange={event => updateDimension(dim.id, { direction: event.currentTarget.value as Dimension['direction'] })}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select>{editHint(`dim:${dim.id}:direction`)}</label><button class="secondary" onClick={() => void saveDimension(current().dimensions.find(item => item.id === dim.id) ?? dim)}>Save dimension</button><button class="secondary" onClick={() => void saveDimension({ ...dim, dropped: !dim.dropped })}>{dim.dropped ? 'Restore' : 'Drop'}</button></div>}</For>
         <h4>Add dimension</h4><div class="form-row"><label>Dimension<input value={dimensionName()} onInput={event => setDimensionName(event.currentTarget.value)} /></label><label>Description<input value={dimensionDescription()} onInput={event => setDimensionDescription(event.currentTarget.value)} /></label><label>1 means<input value={dimensionLow()} onInput={event => setDimensionLow(event.currentTarget.value)} /></label><label>9 means<input value={dimensionHigh()} onInput={event => setDimensionHigh(event.currentTarget.value)} /></label><label>Weight<input type="number" min="0.001" step="0.1" value={dimensionWeight() / 1000} onInput={event => setDimensionWeight(Math.round(Number(event.currentTarget.value) * 1000))} /></label><label>Direction<select value={dimensionDirection()} onChange={event => setDimensionDirection(event.currentTarget.value as Dimension['direction'])}><option value="value">Value</option><option value="factor">Factor</option><option value="cost">Cost</option></select></label><button onClick={() => void addDimension()}>Add dimension</button></div><div class="form-row"><label>Role name<input value={roleName()} onInput={event => setRoleName(event.currentTarget.value)} /></label><label>Approved profile<input value={roleProfile()} onInput={event => setRoleProfile(event.currentTarget.value)} /></label><label>Dimension<select value={roleDimension()} onChange={event => setRoleDimension(event.currentTarget.value)}><option value="">Choose</option><For each={current().dimensions}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><label><input type="checkbox" checked={judge()} onChange={event => setJudge(event.currentTarget.checked)} /> Judge / assessment</label><button onClick={() => void configureRole()}>Declare role</button></div><p>Enable declared roles for this space on the <a href={attitudesUrl(scale()?.space ?? space())} target="_blank" rel="noopener">attitudes page</a>.</p><For each={current().roles}>{role => <p>{role.name} · {role.profile} · {role.judge ? 'assessment' : 'opinion'} · {current().dimensions.find(dim => dim.id === role.dimension)?.name}</p>}</For><Show when={current().creator === 'page' && !sharedNow()}><details class="agent-judges" onToggle={event => { if (event.currentTarget.open) void loadAgentJudges(); }}><summary>Agent judges from other mods</summary><p>Give a mod’s agent a dimension for assessments. Its opinions need no judge grant.</p><div class="form-row"><label>Agent mod<input aria-label="Agent mod" list="rated-agent-mods" value={judgeMod()} onInput={event => setJudgeMod(event.currentTarget.value)} /></label><datalist id="rated-agent-mods"><For each={showScores() ? knownAgentMods() : []}>{mod => <option value={mod} />}</For></datalist><label>Judge dimension<select aria-label="Judge dimension" value={judgeDimension()} onChange={event => setJudgeDimension(event.currentTarget.value)}><For each={visibleDimensions()}>{dim => <option value={dim.id}>{dim.name}</option>}</For></select></label><button class="allow-agent-judge" disabled={!judgeMod() || !judgeDimension()} onClick={() => void configureAgentJudge(judgeMod(), judgeDimension(), true)}>Allow judge</button></div><For each={opinionOnlyMods()}>{mod => <div class="agent-judge-row"><span>{mod} · opinions</span><button class="secondary mute-opinion-mod" onClick={() => void toggleAgentJudgeMute(mod)}>{current().frame.muted.includes(`agent:local/rating/for:${mod}`) ? "Unmute" : "Mute"} agent</button></div>}</For><For each={agentJudges()}>{item => <div class="agent-judge-row"><span>{item.mod} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</span><button class="secondary mute-agent-judge" onClick={() => void toggleAgentJudgeMute(item.mod)}>{current().frame.muted.includes(`agent:local/rating/for:${item.mod}`) ? 'Unmute' : 'Mute'} agent</button><button class="secondary remove-agent-judge" onClick={() => void configureAgentJudge(item.mod, item.dimension, false)}>Remove judge</button></div>}</For></details></Show><div class="actions"><button onClick={() => void runAllRoles()} disabled={busy() || current().roles.length === 0}>Run all role ratings</button></div></section>
       <Show when={inspection()}>{detail => <section class="panel inspection" tabIndex={-1} onClick={event => { if (event.target instanceof HTMLElement && !event.target.closest('button,a,input,select,textarea')) inspectionEl?.focus(); }} ref={el => { inspectionEl = el; }}><h3>Ratings behind {detail().title} · {current().dimensions.find(dim => dim.id === detail().dimension)?.name}</h3><button class="secondary" onClick={closeInspection}>Close</button><div class="inspect-rate"><p>Your rating: {ownInspectedRating()?.value === null || !ownInspectedRating() ? "none" : ownInspectedRating()!.value! / 1000}</p><label>Change your rating<input ref={el => { inspectionSlider = el; }} type="range" min="1" max="9" step="1" value={inspectionDigit()} onInput={event => { ++inspectionChoiceVersion; setInspectionDigit(Number(event.currentTarget.value)); setInspectionNote(''); setInspectionError(''); }} onPointerUp={() => void rateInspected(inspectionDigit())} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void rateInspected(inspectionDigit()); } }} /></label><span class="chosen-rating">{inspectionNote() === 'Taken back.' ? 'Choose a rating' : inspectionDigit()}</span><Show when={inspectionDigit() !== (ownInspectedRating()?.value ?? 5000) / 1000 && !inspectionSaving()}><small class="unsaved">not saved</small></Show><div class="actions"><For each={[1,2,3,4,5,6,7,8,9]}>{digit => <button data-digit={digit} aria-pressed={ownInspectedRating()?.value === digit * 1000} onClick={() => void rateInspected(digit)}>{digit}</button>}</For></div><Show when={inspectionSaving() > 0}><p role="status" class="saving">Saving…</p></Show><Show when={inspectionError()}><p role="alert" class="error">{inspectionError()}</p></Show><Show when={inspectionNote()}><p role="status">{inspectionNote()}</p></Show><Show when={!sharedNow() && ownInspectedRating()}><button class="secondary retract-own" onClick={() => void retractInspected()}>Retract</button></Show><Show when={sharedNow()}><a class="secondary retract-link" href={attitudesUrl(scale()?.space ?? space())} target="_blank" rel="noopener">Retract on Attitudes</a></Show></div><Show when={showScores() && selectedCell(detail().subject, detail().dimension)?.split}><div class="camps"><p>Lower camp: {detail().records.filter(row => row.value !== null && row.value / 1000 < (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(campLabel).join(', ')}</p><p>Upper camp: {detail().records.filter(row => row.value !== null && row.value / 1000 >= (selectedCell(detail().subject, detail().dimension)?.mean ?? 5)).map(campLabel).join(', ')}</p></div></Show><For each={visibleInspectionRecords()}>{row => <article class="inspect-row"><div class="inspect-author">{row.voice === 'agent:local/rating' && row.state === 'draft' && row.source === 'rating page' ? <>Your draft, pending confirmation<br /></> : null}{row.state === 'pending' ? <>Your rating, pending: on this home until you share it<br /></> : null}<Show when={attributionLabel(row)} fallback={<AuthorVoice author={row.author} voice={row.voice} />}>{label => label()}</Show></div><span class="inspect-facts">{row.basis} · {row.state} · {row.value === null ? 'declined' : row.value / 1000}<Show when={uncountedExternalAssessment(row, detail().dimension)}> · not counted (judge removed or muted)</Show></span><Show when={sharedNow() && showScores() && row.state !== 'pending' && row.seq !== null}><small class="inspect-batch"> · batch {row.seq}</small></Show><small class="inspect-source">{row.source}</small></article>}</For><Show when={!visibleInspectionRecords().length}><p>{showScores() ? 'No current ratings or pending drafts.' : 'No ratings of yours here yet. Other ratings are hidden until you rate every entry or show scores.'}</p></Show><p>Superseded and retracted ratings are not shown here yet. <a href={attitudesUrl(scale()?.space ?? space(), 'drafts')} target="_blank" rel="noopener">{sharedNow() ? 'Confirm drafts and retract ratings on Attitudes' : 'Confirm drafts on Attitudes'}</a>.</p></section>}</Show>
     </>}</Show>

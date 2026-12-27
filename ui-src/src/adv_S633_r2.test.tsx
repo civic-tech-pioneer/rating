@@ -17,7 +17,7 @@ function mount(titles: string[], mine: Map<string, number>) {
   const records = (subject: string) => [...(mine.has(subject) ? [own(subject)] : []), agent(subject)];
   window.watane = { on: () => undefined, call: async (name: string, args: any) => {
     if (failOnce.delete(name)) return { err: 'state_unavailable' };
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: entries.length, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: entries.length, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [dimension], entries, roles: [] } };
     if (name === 'api.cells') return { ok: entries.map(e => { const rs = records(e.subject); return { subject: e.subject, dimension: 'd', count: rs.length, mean: rs.reduce((a, r) => a + r.value, 0) / rs.length / 1000, spread: 0, split: false, divergence: false, ratings: rs, lens: args.lens, 'decided-by': null }; }) };
     if (name === 'api.scores') return { ok: entries.map((e, i) => ({ subject: e.subject, score: 9, 'override-value': null, place: i + 1, value: 9, factor: 1, cost: 1, parts: [], missing: [], splits: [], divergences: [], quadrant: null, lens: args.lens })) };

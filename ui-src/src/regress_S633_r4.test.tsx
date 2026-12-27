@@ -20,7 +20,7 @@ function mount(options: { firstTitle?: string; refuseSave?: boolean } = {}) {
   let onEvent: (event: unknown) => void = () => undefined;
   window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: present.length, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: present.length, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ ...dimension }], entries: present.map(entry => ({ ...entry })), roles: [] } };
     if (name === 'api.cells') return { ok: present.map(entry => ({ subject: entry.subject, dimension: 'd', count: 1, mean: 5, spread: 0, split: false, divergence: false, ratings: [], lens: args.lens, 'decided-by': 'agents' })) };
     if (name === 'api.scores') return { ok: present.map(entry => ({ subject: entry.subject, score: 5, 'override-value': null, place: places.indexOf(entry.subject) + 1, value: 5, factor: null, cost: null, parts: [], missing: [], splits: [], divergences: [], quadrant: null, lens: args.lens })) };
@@ -64,7 +64,7 @@ test('regress_S633_remove_entry_then_digit_rates_no_other_cell', async () => {
   const remove = root.querySelector<HTMLButtonElement>('tr[data-subject="meant"] td button.secondary')!;
   remove.focus(); remove.click();
   await vi.waitFor(() => expect(root.querySelector('tr[data-subject="meant"]')).toBeNull());
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(root.querySelector('.scale-heading'));
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 30));
   expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
@@ -74,7 +74,8 @@ test('r4_body_digit_never_rates_the_panel_cell', async () => {
   history.replaceState(null, '', '/?space=default&scale=s');
   const { root, calls } = mount();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
-  document.body.focus();
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.rate-panel')));
+  (document.activeElement as HTMLElement).blur();
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '8', bubbles: true }));
   expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
 });

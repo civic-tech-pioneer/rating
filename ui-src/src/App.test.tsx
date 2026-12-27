@@ -17,7 +17,7 @@ test('s600_3_ac1_page_offers_people_first_to_all_lens_reads', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], entries: [{ id: 'e', subject: 'item', title: 'Item', body: '', link: null, origin: 'page' }], roles: [] } };
     const lens = (args as { lens?: { population: string; basis: string }; taker?: string | null }).lens;
     const decider = lens?.population === 'people-first' && lens.basis === 'both' ? 'people' : 'agents';
@@ -57,7 +57,7 @@ test('ac1_scale_creation_passes_eisenhower_frame_and_opens_scale', async () => {
     on: () => undefined,
     call: async (name, args) => {
       calls.push({ name, args });
-      if (name === 'api.scales') return { ok: [] };
+      if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [] };
       if (name === 'api.open-scale') return { ok: 'scale:1' };
       if (name === 'api.get') return { ok: { id: 'scale:1', space: 'default', creator: 'page', frame: { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] }, dimensions: [], entries: [], roles: [] } };
       if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
@@ -85,7 +85,7 @@ test('r1_event_refreshes_and_quick_keys_rate_distinct_cells', async () => {
     on: handler => { emit = handler; },
     call: async (name, args: any) => {
       calls.push({ name, args });
-      if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+      if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
       if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
         dimensions: dim.map(id => ({ id, name: id, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false })),
         entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
@@ -123,7 +123,7 @@ test('r1_score_rows_show_place_override_computed_missing_and_quadrants', async (
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   const entries = ['A', 'B', 'C', 'D'].map((title, index) => ({ id: `e${index === 2 ? 3 : index === 3 ? 2 : index}`, subject: title, title, body: '', link: null, origin: 'page' }));
   window.watane = { on: () => undefined, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 4, ratings: 7, splits: 1 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 4, ratings: 7, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }], roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'd', count: 3, mean: 5, spread: 2, split: true, divergence: false,
       ratings: [1, 3, 7].map((value, i) => ({ id: `r${i}`, author: `author${i}`, voice: i ? `agent:x${i}` : 'self', basis: 'opinion', state: 'stated', value: value * 1000, source: 'test', seq: i })) }] };
@@ -168,7 +168,7 @@ test('r2_key_and_button_rate_the_visible_cell_once', async () => {
   const frame = { title: 'What next', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       dimensions: ['d1','d2','d3'].map(id => ({ id, name: id, description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false })),
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
@@ -216,7 +216,7 @@ test('r2_all_role_jobs_keep_page_calls_below_host_limit', async () => {
   const roles = ['r1','r2','judge'].map(name => ({ name, profile: name, dimension: 'd', judge: name === 'judge' }));
   let inFlight = 0, highWater = 0, starts = 0;
   window.watane = { on: () => undefined, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 12, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 12, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     if (name === 'api.role-turn') {
@@ -247,7 +247,7 @@ test('s498_role_turns_refresh_scores_after_the_last_turn', async () => {
   const sent: unknown[] = [];
   window.watane = { on: () => undefined, call: async (name, args) => {
     log.push(name);
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'd', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     if (name === 'api.role-turn') { sent.push(args); return { ok: 'a:role-rating' }; }
@@ -277,7 +277,7 @@ test.each([
   let release: ((value: { err: string }) => void) | undefined;
   window.watane = { on: () => undefined, call: async (name, args) => {
     log.push(name);
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }],
       roles: [{ name: 'rater-one', profile: 'p', dimension: 'd', judge: false }],
@@ -313,7 +313,7 @@ test('s498_per_entry_role_turn_refreshes_scores', async () => {
   const log: string[] = [];
   window.watane = { on: () => undefined, call: async name => {
     log.push(name);
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, roles, dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }] } };
     if (name === 'api.worklist') return { ok: [{ subject: 'item', dimension: 'd', need: 'rate', reason: '', priority: 1 }] };
     if (name === 'api.cells' || name === 'api.scores') return { ok: [] };
@@ -341,7 +341,7 @@ test.each([
   let emit: (event: { type: string; function?: string; args?: { scale?: string } }) => void = () => undefined;
   let release: ((value: { err: string }) => void) | undefined;
   window.watane = { on: handler => { emit = handler; }, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }],
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
@@ -374,7 +374,7 @@ test('r5_second_looks_stay_hidden_until_scores_open', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 1 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame,
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
@@ -412,7 +412,7 @@ test('r4_reveal_and_prompt_follow_the_opened_scale', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: 'eisenhower', archived: false, muted: [] };
   window.watane = { on: () => undefined, call: async (name, args: any) => {
     if (name === 'api.attributions') return { ok: [] };
-    if (name === 'api.scales') return { ok: ['A', 'B'].map(id => ({ id, frame: { ...frame, title: 'Scale ' + id }, entries: 1, ratings: 1, splits: 1 })) };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: ['A', 'B'].map(id => ({ id, frame: { ...frame, title: 'Scale ' + id }, entries: 1, ratings: 1, splits: 1 })) };
     if (name === 'api.get') return { ok: { id: args.scale, space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'importance', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item' + args.scale, title: args.scale === 'A' ? 'Alpha' : 'Beta', body: '', link: null, origin: 'page' }] } };
@@ -445,7 +445,7 @@ test('regress_S248_hidden_inspect_shows_own_pending_draft', async () => {
   const decline = { id: 'a:29', author: 'self', voice: 'agent:local/rating/rater-two/mock-rater-b', basis: 'opinion', state: 'stated', value: null, source: 'session:mock-2', seq: 29 };
   const own = { id: 'a:50', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 5000, source: 'rating page', seq: 50 };
   window.watane = { on: () => undefined, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 2, ratings: 1, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 2, ratings: 1, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, roles: [],
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item', title: 'Bravo one', body: '', link: null, origin: 'page' },

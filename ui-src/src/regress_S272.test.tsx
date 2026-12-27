@@ -17,7 +17,7 @@ async function openScale(root: HTMLElement, label: string) {
 test('regress_S272_quadrant_point_lands_under_its_label', async () => {
   const entries = [{ id: 'e', subject: 'S', title: 'Schedule me', body: '', link: null, origin: 'page' }];
   window.watane = { on: () => undefined, call: async name => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 2, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, entries, dimensions: dims, roles: [] } };
     if (name === 'api.cells') return { ok: [] };
     if (name === 'api.scores') return { ok: [{ subject: 'S', score: 1, 'override-value': null, place: 1, value: 5, factor: null, cost: null,
@@ -39,7 +39,7 @@ test('regress_S272_quadrant_point_lands_under_its_label', async () => {
 test('regress_S272_slider_resets_and_commits_only_chosen_values', async () => {
   const rates: number[] = [];
   window.watane = { on: () => undefined, call: async (name, args: any) => {
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: dims,
       entries: [{ id: 'e', subject: 'item', title: 'Idea', body: '', link: null, origin: 'page' }], roles: [] } };
     if (name === 'api.cells' || name === 'api.scores') return { ok: [] };

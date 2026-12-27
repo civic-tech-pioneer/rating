@@ -22,7 +22,7 @@ function mount() {
   window.watane = { on: (handler: (event: unknown) => void) => { onEvent = handler; }, call: async (name: string, args: any) => {
     calls.push({ name, args });
     if (failOnce.delete(name)) return { err: 'state_unavailable' };
-    if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: entries.length, ratings: mine.size, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 's', frame, entries: entries.length, ratings: mine.size, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions: [dimension], entries: entries.map(entry => ({ ...entry })), roles: [] } };
     if (name === 'api.cells') {
       const result = entries.map(entry => ({ subject: entry.subject, dimension: 'd', count: records(entry.subject).length, mean: 6, spread: 0, split: true, divergence: false, ratings: records(entry.subject), lens: args.lens, 'decided-by': null }));

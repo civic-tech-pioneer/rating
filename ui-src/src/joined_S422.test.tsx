@@ -13,7 +13,7 @@ function mount(space: string) {
   window.watane = { on: () => undefined, call: (async (name: string) => {
     calls.push(name);
     // Rating declared its kinds on this first read; the person has not approved them yet.
-    if (name === 'api.scales') return { err: 'not_granted' };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { err: 'not_granted' };
     if (name === 'api.members') return { err: 'not_granted' };
     return { err: 'unexpected call' };
   }) as Window['watane']['call'] };

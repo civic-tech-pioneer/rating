@@ -25,7 +25,7 @@ function mount(reduced = false, swap = false, finishOnNext = false) {
   window.watane = { on: handler => { emit = handler; }, call: async (name, args: any): Promise<any> => {
     const people = args?.lens?.population === 'people';
     const bump = (people ? 3 : 0) + round;
-    if (name === 'api.scales') return { ok: [{ id: 'sc', frame, entries: 3, ratings: 6, splits: 0 }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 3, ratings: 6, splits: 0 }] };
     if (name === 'api.get') return { ok: { id: 'sc', space: 'default', creator: 'page', frame, dimensions: dims, entries, roles: [] } };
     if (name === 'api.cells') return { ok: [{ subject: 'A', dimension: 'i', count: 2, mean: 6 + bump, spread: 0, split: false, divergence: false, ratings: [] }] };
     if (name === 'api.scores') return { ok: swap && people ? [row('B', 1, 4 + bump), row('A', 2, 2), row('C', 3, 1)] : [row('A', 1, 6 + bump), row('B', 2, 4), row('C', 3, 2)] };
