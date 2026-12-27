@@ -57,6 +57,7 @@ Start the logic, the WIT world and the page when the first story needs them, not
   what exists: links in the Markdown, nightly rustfmt, clippy with watane's lint set and
   `-D warnings`, `cargo deny`, `watane-dev doctor` and `test`, and the page's typecheck, tests and a
   build that leaves `ui/` unchanged.
+- **The S637 list cost check is slow:** `tests/regress_S637_page_scales_40.py` builds 40 live scales and compares `page-scales` with `scales`; `check.sh` runs it.
 - **Lints live in `.cargo/config.toml`**, because watane-dev refuses a `[lints]` table in
   `logic/Cargo.toml`. Never silence one with `#[allow]` without a reason (`#[expect(..., reason = "...")]`).
 - **Nothing of the mod runs natively:** no build script, procedural macro, `logic/.cargo/` or toolchain

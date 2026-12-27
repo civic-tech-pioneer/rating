@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "call": "api.page-scales",
+      "args": {"space": "default", "archived": false, "opened": []},
+      "returns": {"ok": []}
+    }
+  ],
+  "fakes": {
+    "mods:attitudes/api": {
+      "declare": {"ok": null},
+      "current": {"ok": []},
+      "drafts": {"ok": []}
+    }
+  }
+}

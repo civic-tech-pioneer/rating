@@ -1670,6 +1670,103 @@ async fn scale_rows(space: &str, archived: bool) -> Result<Vec<api::ScaleRow>, S
     Ok(rows)
 }
 
+/// Page-only list: read each C1 collection once, then derive own progress and aggregates for
+/// every scale from that snapshot. A worklist per row repeats those reads and stalls open views.
+async fn page_scale_rows(
+    space: &str,
+    archived: bool,
+    opened: &[String],
+) -> Result<Vec<api::PageScaleRow>, String> {
+    let all_records = all_cell_records(space).await?;
+    let by_scale = all_entries(space).await?;
+    let by_dimension = all_dimensions(space).await?;
+    let drafts = attitudes::drafts(space).await?;
+    let mut subjects = cell_index(space);
+    for draft in &drafts {
+        if draft.kind == model::SCORE {
+            resolve_cell(space, &draft.subject, &mut subjects).await?;
+        }
+    }
+    let mut own_cells = own_draft_cells(
+        &drafts,
+        space,
+        &mut subjects,
+        &Taker::Page,
+        |_, id, subjects| Ok(subjects.get(id).cloned()),
+    );
+    if shared::is_shared(space) {
+        own_cells.extend(
+            staged_ratings(space)
+                .into_iter()
+                .map(|rating| (rating.entry, rating.dimension)),
+        );
+    }
+    let home = if shared::is_shared(space) {
+        Some(shared::home_key(space).await?)
+    } else {
+        None
+    };
+    let mut rows = Vec::new();
+    for item in model::current(space, model::FRAME).await? {
+        if !shared::frames(space, &item.subject, &item.author) {
+            continue;
+        }
+        let value = model::decode(&item.value)?;
+        let frame = model::read_frame(&value)?;
+        if frame.archived != archived {
+            continue;
+        }
+        let entries = by_scale.get(&item.subject).map_or(&[][..], Vec::as_slice);
+        let dimensions = by_dimension
+            .get(&item.subject)
+            .map_or(&[][..], Vec::as_slice);
+        let own_rated = entries
+            .iter()
+            .filter(|entry| {
+                dimensions.iter().filter(|dim| !dim.dropped).all(|dim| {
+                    cell_records(&all_records, &entry.id, &dim.id)
+                        .iter()
+                        .any(|rating| own_rating(rating, home.as_deref()))
+                        || own_cells.contains(&(entry.id.clone(), dim.id.clone()))
+                })
+            })
+            .count() as u32;
+        let cells = cells_from_records(
+            entries,
+            dimensions,
+            &value,
+            &item.subject,
+            &all_records,
+            api::Lens {
+                population: api::Population::Both,
+                basis: api::BasisFilter::Both,
+            },
+        );
+        let row = api::ScaleRow {
+            id: item.subject,
+            frame,
+            entries: entries.len() as u32,
+            ratings: cells.iter().map(|cell| cell.count).sum(),
+            splits: cells.iter().filter(|cell| cell.split).count() as u32,
+        };
+        rows.push(page_row(row, own_rated, opened));
+    }
+    rows.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(rows)
+}
+
+fn page_row(row: api::ScaleRow, own_rated: u32, opened: &[String]) -> api::PageScaleRow {
+    let revealed = row.entries > 0 && own_rated == row.entries || opened.contains(&row.id);
+    api::PageScaleRow {
+        id: row.id,
+        frame: row.frame,
+        entries: row.entries,
+        own_rated,
+        ratings: revealed.then_some(row.ratings),
+        splits: revealed.then_some(row.splits),
+    }
+}
+
 /// Pass C1's C5-derived role failure through C2 before any successful-turn score signal
 /// (TECHNICAL 6, Role turn). The injected future pins that edge without a live C5 cap probe.
 async fn finish_role_turn(
@@ -1734,35 +1831,12 @@ impl api::Guest for Mod {
         if caller::identity()? != "page" {
             return Err("page_only".into());
         }
-        let rows = Self::scales(space, archived).await?;
-        let mut result = Vec::with_capacity(rows.len());
-        for row in rows {
-            let missing = Self::worklist(
-                row.id.clone(),
-                api::Lens {
-                    population: api::Population::Both,
-                    basis: api::BasisFilter::Both,
-                },
-                Some("self".into()),
-            )
-            .await?;
-            let unrated = missing
-                .iter()
-                .map(|item| item.subject.as_str())
-                .collect::<std::collections::BTreeSet<_>>()
-                .len() as u32;
-            let finished = row.entries > 0 && unrated == 0;
-            let revealed = finished || opened.contains(&row.id);
-            result.push(api::PageScaleRow {
-                id: row.id,
-                frame: row.frame,
-                entries: row.entries,
-                own_rated: row.entries.saturating_sub(unrated),
-                ratings: revealed.then_some(row.ratings),
-                splits: revealed.then_some(row.splits),
-            });
-        }
-        Ok(result)
+        declared_on_need(
+            shared::is_shared(&space),
+            async || force_declare(external_kinds().await).await,
+            async || page_scale_rows(&space, archived, &opened).await,
+        )
+        .await
     }
     async fn open_scale(
         space: String,
@@ -2738,24 +2812,11 @@ impl changes::Guest for Mod {
             if state_get(&key).as_deref() == Some(print.as_bytes()) {
                 continue;
             }
-            // Only current frames can appear in either archived or active `scales` reply.
-            // The operational index may retain ids from a prior frame or a failed write.
-            let listed = match model::current(&space, model::FRAME).await {
-                Ok(frames) => frames
-                    .into_iter()
-                    .filter(|frame| shared::frames(&space, &frame.subject, &frame.author))
-                    .map(|frame| frame.subject)
-                    .collect::<std::collections::BTreeSet<_>>(),
-                Err(_) => {
-                    complete = false;
-                    continue;
-                }
-            };
             state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
             let mut scales = scales;
             scales.sort();
             scales.dedup();
-            for id in scales.into_iter().filter(|id| listed.contains(id)) {
+            for id in scales {
                 changed(&id).await;
             }
         }
@@ -2927,6 +2988,42 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s637_f_pag_1_page_row_reveals_only_finished_or_deliberately_opened_scores() {
+        let row = || api::ScaleRow {
+            id: "scale-one".into(),
+            frame: api::Frame {
+                title: "Backlog".into(),
+                purpose: String::new(),
+                open_entries: true,
+                preset: None,
+                archived: false,
+                muted: Vec::new(),
+            },
+            entries: 2,
+            ratings: 5,
+            splits: 1,
+        };
+        let private = page_row(row(), 0, &[]);
+        assert_eq!(private.own_rated, 0);
+        assert_eq!((private.ratings, private.splits), (None, None)); // F-RAT-3: another author cannot disclose counts.
+        let partial = page_row(row(), 1, &[]);
+        assert_eq!((partial.ratings, partial.splits), (None, None));
+        let finished = page_row(row(), 2, &[]);
+        assert_eq!((finished.ratings, finished.splits), (Some(5), Some(1)));
+        let opened = page_row(row(), 0, &["scale-one".into()]);
+        assert_eq!((opened.ratings, opened.splits), (Some(5), Some(1)));
+        let empty = page_row(
+            api::ScaleRow {
+                entries: 0,
+                ..row()
+            },
+            0,
+            &[],
+        );
+        assert_eq!((empty.ratings, empty.splits), (None, None));
+    }
 
     #[test]
     fn s633_ac1_f_api_1_attribution_batches_keep_the_last_id() {

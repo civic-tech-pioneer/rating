@@ -34,7 +34,7 @@ def main():
         assert private['own-rated'] == 0 and private['entries'] == 1, private  # F-RAT-3: progress is own only.
         revealed = ok(preview, 'rating', 'api.page-scales', {'space': SPACE,
             'archived': False, 'opened': [scale]})[0]
-        assert revealed['ratings'] is not None, revealed  # F-PAG-1: opening deliberately reveals list counts.
+        assert revealed['ratings'] is not None, revealed  # F-PAG-1: choosing Show scores deliberately reveals list counts.
         dim = ok(preview, 'rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
         # F-AGT-6: the page and a granted peer can state immediately in a local space.
         direct = {'scale': scale, 'subject': item, 'dimension': dim,
@@ -154,11 +154,20 @@ def main():
         other_item = ok(preview, 'rating', 'api.create', {'scale': other_scale,
             'title': 'Other scale', 'body': '', 'link': None})
         other_dim = ok(preview, 'rating', 'api.get', {'scale': other_scale})['dimensions'][0]['id']
+        peer.update(scale=other_scale, subject=other_item, dimension=other_dim,
+                    voice='agent', basis='opinion', milli=3000)
+        ok(preview, peer_mod, 'api.try-rate-as', peer)
+        private = next(row for row in ok(preview, 'rating', 'api.page-scales',
+            {'space': SPACE, 'archived': False, 'opened': []}) if row['id'] == other_scale)
+        ordinary = next(row for row in ok(preview, 'rating', 'api.scales',
+            {'space': SPACE, 'archived': False}) if row['id'] == other_scale)
+        assert private['own-rated'] == 0 and private['ratings'] is None and private['splits'] is None, private  # F-RAT-3: another author cannot disclose counts in the page list.
+        assert ordinary['ratings'] >= 1, ordinary  # F-API-1: the old C2 counts stay available to callers.
         other_scale_id = ok(preview, 'rating', 'api.rate-as', {'scale': other_scale,
             'subject': other_item, 'dimension': other_dim, 'value': {'milli': 3000},
             'basis': 'opinion', 'voice': 'self', 'source': 'other scale'})
         events = page(preview, 'rating-consumer', 'api.received-scales', {})[before_events:]
-        assert events and set(events) <= {scale, other_scale}, events  # F-API-1: two scales and a write emit no unreturned third id (#133).
+        assert events and set(events) <= {scale, other_scale}, events  # F-API-1 Refs #133: two scales and writes without the list filter emitted no phantom id.
         visible_ids = {row['id'] for row in stated}
         visible_ids.update(row['id'] for row in ok(preview, 'rating', 'api.inspect',
             {'scale': scale, 'subject': agent_only, 'dimension': dim}))

@@ -181,7 +181,7 @@ its links hand the participant to attitudes for approval and confirmation.
 | C2 call | Return | Caller rule |
 |---|---|---|
 | `scales(space, archived)` | `list<scale-row>` | Any granted C2 caller; rating's C1 read grant governs the space. |
-| `page-scales(space, archived, opened)` | `list<page-scale-row>` | Page only. The page names scales it opened deliberately. Each row has own-rated entries; ratings and splits are absent until the person finished or deliberately opened that scale. The ordinary `scales` call is unchanged for other callers. |
+| `page-scales(space, archived, opened)` | `list<page-scale-row>` | Page only. The page names scales whose scores the person opened on purpose. Each row has own-rated entries; ratings and splits are absent until the person finished or deliberately opened its scores. Hide scores removes that disclosure from the page list, even for a finished scale. The ordinary `scales` call is unchanged for other callers. |
 | `open-scale(space, frame, dimensions)` | scale ID | Any granted caller with rating's C1 write approval becomes the creator, whether page or mod. Preset is in `frame`; custom dimensions are supplied in the list. |
 | `get(scale)` | `scale-view` | Any granted caller. |
 | `set-frame(scale, frame)` | unit | Scale creator only; changes title, purpose, entry policy, preset, archived flag and muted voices, preserving role configs and external kinds. |
@@ -213,7 +213,7 @@ its links hand the participant to attitudes for approval and confirmation.
 `role-turn` return `result<_, string>`; string error codes include, among others, `not_granted`,
 `creator_only`, `not_found`, `invalid_rating`, `invalid_voice`, `invalid_mod`, `invalid_source`, `self_state_not_granted`, `judge_not_configured`, `caller_requires_draft`,
 `caller_voice_not_supported`, `taker_mismatch`,
-`not_shared`, `shared_page_only`, `nothing_to_share`, `not_in_shared_space`,
+`not_shared`, `shared_page_only`, `page_only`, `nothing_to_share`, `not_in_shared_space`,
 `caller_unavailable` and `state_unavailable`,
 plus dependency-specific C1 errors.
 
@@ -326,9 +326,9 @@ people/agents/both/people-first and opinions/assessments/both.
 `scale-row` has id, frame, entry count, rating count and split count. A C2
 shape change bumps the minor version; consumers re-pin (triage in T3).
 `page-scale-row` adds own-rated and optional rating and split counts. It is
-computed from the same self worklist as the open scale's progress. An unopened
+computed for every scale in one pass over the space's entries, dimensions, drafts and ratings. An unopened
 unfinished scale has neither aggregate field in the reply; the list displays
-"N of M entries rated". Opening a scale adds its id to the page's opened set.
+"N of M entries rated". Choosing Show scores adds its id to the page's opened set; Hide scores removes it and masks counts on the page even when the scale is finished.
 The recorded seed writes `demo: true`
 inside rating's C1 frame value. The page opens a live-space handoff with the
 private `rating-demo-handoff` preset; `open-scale` stores the same internal
@@ -392,6 +392,7 @@ including the page body, makes the digit do nothing. Opening a scale puts focus 
 when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
+Picking a worklist item focuses the rating panel and brings it into view on a phone. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
 Scores show after the person finishes or chooses Show scores for that scale; Hide scores holds
 until the person chooses Show scores again or opens another scale. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
@@ -801,6 +802,11 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `ui-src/src/App.tsx`, `tests/consumer_flow.py`, `tests/toolset_flow.py`.
 
 Not protected or known limits:
+
+- The old C2 `scales` response still includes rating and split counts for a shared scale for any granted C2 caller; the page uses `page-scales` for its hidden list.
+- A scale with every dimension dropped counts as finished, and a “You, through <mod>” rating counts as the person's own; both match the open view's progress rule.
+- The demo path still checks the old C2 `scales` count of at least 36 ratings to recognize a completed demo in the demo space.
+- A frame or dimension save reads the newest record immediately before writing, but C1 has no compare-and-set, so another write can land between those two calls.
 
 - The external agent voice prefix `agent:local/rating/for:` is tied to this deployment identity; under another identity, judge matching fails closed and mute matching may fail open until the prefix is made canonical.
 - A refused `rate-as` can leave a cell subject and its index entry, while scales, cells, progress and worklists remain unchanged because no `rating.score` was recorded.

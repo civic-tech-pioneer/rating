@@ -47,7 +47,7 @@ const input = (root: HTMLElement, label: string) => {
 const type = (element: HTMLInputElement, value: string) => { element.value = value; element.dispatchEvent(new Event('input', { bubbles: true })); };
 const open = async (root: HTMLElement) => {
   await vi.waitFor(() => expect(root.querySelector('button')?.textContent).toBeTruthy());
-  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
 };
@@ -66,9 +66,21 @@ test('s637_f_pag_1_f_rat_3_list_receives_only_own_progress_until_opened', async 
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
   await vi.waitFor(() => expect(root.textContent).toContain('3 ratings')); // F-PAG-1: deliberately opening scores reveals counts.
   await open(root);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Show scores')!.click();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores')!.click();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
   await vi.waitFor(() => expect(root.textContent).not.toContain('3 ratings')); // F-RAT-3: Hide scores hides the counts again.
+});
+
+test('s637_r1_hide_scores_masks_even_a_finished_scale_in_the_list', async () => {
+  const { root } = mount({ finished: true });
+  await vi.waitFor(() => expect(root.textContent).toContain('3 ratings'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.score')).not.toBeNull());
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Hide scores')!.click();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 of 1 entry rated'));
+  expect(root.textContent).not.toContain('3 ratings'); // F-RAT-3: Hide scores is an explicit privacy choice.
 });
 
 test('s637_f_rat_1_f_api_1_scale_link_focuses_panel_and_worklist_enter_returns_there', async () => {
@@ -171,8 +183,11 @@ test('s637_f_scl_3_f_scl_8_f_pag_2_dirty_fields_survive_events_and_save_exactly_
   expect(input(root, 'Description').value).toBe('New description');
   expect(input(root, 'Weight').value).toBe('2.5');
   expect(input(root, 'Title').value).toBe('Unsent entry');
-  expect(title.closest('label')?.textContent).toContain('Changed elsewhere to Their backlog. Saving replaces it.'); // F-PAG-2
-  expect(input(root, 'Name').closest('label')?.textContent).toContain('Changed elsewhere to Their impact. Saving replaces it.');
+  expect(title.closest('label')?.textContent).toBe('Scale title'); // F-PAG-2: the hint does not alter the accessible name.
+  expect(document.getElementById(title.getAttribute('aria-describedby')!)?.textContent).toContain('Changed elsewhere to Their backlog. Saving replaces it.');
+  const name = input(root, 'Name');
+  expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toContain('Changed elsewhere to Their impact. Saving replaces it.');
+  expect(document.getElementById(input(root, 'Weight').getAttribute('aria-describedby')!)?.textContent).toContain('Changed elsewhere to 3. Saving replaces it.');
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save frame')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-frame')).toBe(true));
   emit(); // A change arrives before the save reply.
@@ -187,6 +202,71 @@ test('s637_f_scl_3_f_scl_8_f_pag_2_dirty_fields_survive_events_and_save_exactly_
   emit(); // A later change cannot roll back the saved editor or entry draft.
   await vi.waitFor(() => expect(input(root, 'Scale title').value).toBe('My backlog'));
   expect(input(root, 'Title').value).toBe('Unsent entry');
+});
+
+test('s637_r1_save_fresh_conflict_needs_a_second_press_and_keeps_new_text', async () => {
+  const { root, calls, changeFrame } = mount();
+  await open(root);
+  type(input(root, 'Scale title'), 'My backlog');
+  changeFrame({ title: 'Their backlog', purpose: 'Their purpose' });
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save frame')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Changed elsewhere to Their backlog'));
+  expect(calls.filter(call => call.name === 'api.set-frame')).toHaveLength(0); // F-SCL-8: first press warns about a fresh conflict.
+  expect(input(root, 'Purpose').value).toBe('Their purpose');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save frame')!.click();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.set-frame')).toHaveLength(1));
+  expect(calls.find(call => call.name === 'api.set-frame')!.args.frame).toMatchObject({ title: 'My backlog', purpose: 'Their purpose' });
+});
+
+test('s637_r1_dimension_fresh_conflict_needs_a_second_press', async () => {
+  const { root, calls, changeDim } = mount();
+  await open(root);
+  type(input(root, 'Name'), 'My impact');
+  changeDim({ name: 'Their impact', description: 'Their description' });
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Changed elsewhere to Their impact'));
+  expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(0); // F-SCL-3: first press warns about a fresh conflict.
+  expect(input(root, 'Description').value).toBe('Their description');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(1));
+  expect(calls.find(call => call.name === 'api.set-dim')!.args.dimension).toMatchObject({ name: 'My impact', description: 'Their description' });
+});
+
+test('s637_r1_typing_during_own_save_keeps_text_without_a_false_conflict', async () => {
+  const save = deferred();
+  const { root, calls } = mount({ save });
+  await open(root);
+  type(input(root, 'Scale title'), 'Saved title');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save frame')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-frame')).toBe(true));
+  type(input(root, 'Scale title'), 'Still typing');
+  save.release();
+  await vi.waitFor(() => expect(input(root, 'Scale title').value).toBe('Still typing'));
+  expect(root.textContent).not.toContain('Changed elsewhere to Saved title'); // P1.1: our own save is the new draft base.
+});
+
+test('s637_r1_cleared_weight_explains_the_error_without_discarding_input', async () => {
+  const { root, calls } = mount();
+  await open(root);
+  const weight = input(root, 'Weight');
+  type(weight, '');
+  expect(weight.value).toBe('');
+  expect(root.textContent).toContain('Weight must be greater than 0. Enter a value before saving.');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(0);
+  expect(weight.value).toBe('');
+});
+
+test('s637_r1_direction_conflict_uses_the_visible_option_label', async () => {
+  const { root, emit, changeDim } = mount();
+  await open(root);
+  const direction = Array.from(root.querySelectorAll('label')).find(row => row.textContent?.startsWith('Direction'))!.querySelector('select')!;
+  direction.value = 'factor'; direction.dispatchEvent(new Event('change', { bubbles: true }));
+  changeDim({ direction: 'cost' }); emit();
+  await vi.waitFor(() => expect(direction.getAttribute('aria-describedby')).toBeTruthy());
+  expect(direction.closest('label')?.textContent).toBe('DirectionValueFactorCost');
+  expect(document.getElementById(direction.getAttribute('aria-describedby')!)?.textContent).toContain('Changed elsewhere to Cost.'); // P1.2 P1.3
 });
 
 test.each(['before', 'after', 'both'])('s637_f_rat_1_note_and_typed_number_survive_%s_reply_events', async order => {
