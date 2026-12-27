@@ -51,6 +51,8 @@ def main():
                 view.route('**/watane.js', lambda route: route.fulfill(status=200, content_type='application/javascript', body=MOCK))
                 view.goto(url)
                 view.get_by_role('button', name='Backlog · 2 entries').click()
+                assert view.evaluate("document.activeElement?.matches('.rate-panel')")
+                view.locator('.rate-panel').screenshot(path=str(OUT / f'panel-focus-{width}.png'), animations='disabled')
                 view.locator('tr[data-subject="item"] .cell button').click()
                 view.locator('.inspect-rate').wait_for()
                 assert view.evaluate("document.activeElement?.matches('.inspect-rate input[type=range]')")
@@ -131,7 +133,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print('screenshots_S633: twenty-two page captures at 375 and 1280 px')
+    print('screenshots_S633: twenty-four page captures at 375 and 1280 px')
 
 
 if __name__ == '__main__':

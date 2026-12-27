@@ -41,17 +41,19 @@ test.each(['worklist button', 'matrix cell'])('regress_S633_digit_after_other_ra
   const target = () => where === 'worklist button'
     ? root.querySelector<HTMLButtonElement>('.work-panel button[data-subject="meant"]')!
     : root.querySelector<HTMLButtonElement>('tr[data-subject="meant"] .cell button[data-dimension="d"]')!;
-  target().focus();
-  expect(document.activeElement).toBe(target());
+  const focusedControl = target();
+  focusedControl.focus();
+  expect(document.activeElement).toBe(focusedControl);
   const reads = calls.filter(call => call.name === 'api.cells').length;
   emit(); // another rater rated somewhere: scores-changed, the page reads again
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.cells').length).toBeGreaterThan(reads));
   await new Promise(resolve => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe(focusedControl);
   // The person did not move; the browser sends the key to whatever has focus now.
   (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 100));
   // F-RAT-1: the person's focus was on "meant"; the press must not store a rating on "first".
-  expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject)).not.toContain('first');
+  expect(calls.filter(call => call.name === 'api.rate-as').map(call => call.args.subject)).toEqual(['meant']);
 });
 
 test('regress_S633_removed_focused_row_blocks_body_digit_until_next_action', async () => {
@@ -67,8 +69,8 @@ test('regress_S633_removed_focused_row_blocks_body_digit_until_next_action', asy
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+  root.querySelector<HTMLElement>('.rate-panel')!.focus();
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'first')).toBe(true));
 });
 
@@ -78,6 +80,7 @@ test('r3_new_work_after_finishing_by_keyboard_is_offered', async () => {
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent).toContain('Rate first'));
   for (const subject of ['first', 'meant']) {
     const panel = root.querySelector('.rate-panel')!;
+    (panel as HTMLElement).focus();
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
     await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent ?? '').not.toContain(`Rate ${subject}`));
   }
@@ -91,7 +94,9 @@ test('r3_retracted_cell_is_offered_again_after_finishing', async () => {
   const { root } = mount();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent).toContain('Rate first'));
   for (let count = 0; count < 2; count++) {
-    root.querySelector<HTMLElement>('.rate-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+    const panel = root.querySelector<HTMLElement>('.rate-panel')!;
+    panel.focus();
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
     await vi.waitFor(() => expect(root.querySelectorAll('.work-panel button[data-subject]').length).toBe(1 - count));
   }
   root.querySelector<HTMLButtonElement>('tr[data-subject="first"] .cell button')!.click();
