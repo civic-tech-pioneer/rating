@@ -10,17 +10,23 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 const rating = (value: number) => ({ id: `a${value}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: value });
-function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; rateGate?: Promise<void> } = {}) {
+function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; rateGate?: Promise<void>; getGate?: Promise<void>; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; retractError?: string } = {}) {
   let value = options.initial ?? 7000;
+  let retracted = false;
   let eventHandler: (event: { type: string; function: string; args: { scale: string } }) => void = () => undefined;
   const calls: { name: string; args: any }[] = [];
   window.watane = { on: handler => { eventHandler = handler as typeof eventHandler; }, call: async (name, args: any) => {
     calls.push({ name, args });
     if (name === 'api.scales') return { ok: [{ id: 's', frame, entries: 1, ratings: 1, splits: 0 }, ...(options.secondScale ? [{ id: 's2', frame: { ...frame, title: 'Second' }, entries: 0, ratings: 0, splits: 0 }] : [])] };
-    if (name === 'api.get') return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: 'default', creator: 'page', frame, dimensions: [dimension], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' };
-    if (name === 'api.cells') return { ok: [{ subject: 'item', dimension: 'd', count: 1, mean: value / 1000, spread: 0, split: false, divergence: false, ratings: [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
-    if (name === 'api.inspect') return { ok: [rating(value)] };
-    if (name === 'api.rate-as') { await options.rateGate; value = args.value.milli; return { ok: 'new' }; }
+    if (name === 'api.get') { await options.getGate; return args.scale === 's' || args.scale === 's2' && options.secondScale ? { ok: { id: args.scale, space: 'default', creator: 'page', frame, dimensions: [dimension], entries: args.scale === 's' ? [entry] : [], roles: [] } } : { err: 'not_found' }; }
+    if (name === 'api.cells') {
+      const slow = options.slowCells;
+      if (slow?.enabled) { slow.started++; slow.inFlight++; slow.max = Math.max(slow.max, slow.inFlight); await new Promise(resolve => setTimeout(resolve, 260)); slow.inFlight--; }
+      return { ok: [{ subject: 'item', dimension: 'd', count: retracted ? 0 : 1, mean: retracted ? null : value / 1000 + (slow?.enabled ? slow.started / 10 : 0), spread: 0, split: false, divergence: false, ratings: retracted ? [] : [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
+    }
+    if (name === 'api.inspect') return { ok: retracted ? [] : [rating(value)] };
+    if (name === 'api.rate-as') { await options.rateGate; value = args.value.milli; retracted = false; return { ok: 'new' }; }
+    if (name === 'api.retract') { if (options.retractError) return { err: options.retractError }; retracted = true; return { ok: null }; }
     if (name === 'api.attributions') return { ok: options.outside ? [{ id: 'agent', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] : [] };
     if (name === 'api.set-frame') { frame.muted = args.frame.muted; return { ok: null }; }
     if (name === 'api.worklist') return { ok: options.unfinished && args.taker === 'self' ? [{ subject: 'item', dimension: 'd', need: 'rate', reason: 'unrated', priority: 1, lens: args.lens, 'decided-by': null }] : [] };
@@ -125,4 +131,76 @@ test('ac7_f_agt_2_switching_scales_clears_the_agent_mod_field', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Second ·'))!.click();
   await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('[aria-label="Agent mod"]')?.value).toBe('')); // F-AGT-2
+});
+test('d0_1_an_event_during_a_click_cannot_cancel_opening_the_scale', async () => {
+  let release!: () => void;
+  const getGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls, emit } = mount({ getGate });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  emit();
+  await new Promise(resolve => setTimeout(resolve, 145));
+  release();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull()); // F-API-1: the clicked scale opens
+});
+test('d0_1_an_event_during_a_link_cannot_turn_a_good_link_into_an_error', async () => {
+  history.replaceState(null, '', '/?space=default&scale=s&entry=item&dimension=d');
+  let release!: () => void;
+  const getGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls, emit } = mount({ getGate, unfinished: true });
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  emit();
+  await new Promise(resolve => setTimeout(resolve, 145));
+  release();
+  await vi.waitFor(() => expect(root.querySelector('.linked-cell')).not.toBeNull()); // F-API-1
+  expect(root.textContent).not.toContain('That rating link cannot be opened here.');
+});
+test('d0_1_ten_events_faster_than_a_read_still_land_and_coalesce', async () => {
+  const slowCells = { enabled: false, started: 0, inFlight: 0, max: 0 };
+  const { root, emit } = mount({ slowCells });
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')?.textContent).toContain('7.00'));
+  slowCells.enabled = true;
+  for (let index = 0; index < 10; index++) {
+    emit();
+    await new Promise(resolve => setTimeout(resolve, 140));
+    if (index === 5) expect(root.querySelector('.cell button')?.textContent).not.toContain('7.00'); // F-API-1: a read lands before events stop
+  }
+  await vi.waitFor(() => expect(slowCells.inFlight).toBe(0));
+  expect(slowCells.max).toBe(1); // one active read, at most one waiting
+  expect(slowCells.started).toBeLessThan(10);
+});
+test('d0_2_retracts_a_local_self_rating_and_keeps_taken_back_through_events', async () => {
+  const { root, calls, emit } = mount();
+  await openCell(root);
+  root.querySelector<HTMLButtonElement>('.retract-own')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.retract' && call.args.subject === 'item')).toBe(true)); // F-RAT-6
+  await vi.waitFor(() => expect(root.textContent).toContain('Taken back.'));
+  emit(); emit();
+  await new Promise(resolve => setTimeout(resolve, 160));
+  expect(root.textContent).toContain('Taken back.');
+  expect(root.textContent).toContain('Your rating: none');
+});
+test('d0_2_retract_refusal_keeps_the_rating_and_names_self_consent', async () => {
+  const { root } = mount({ retractError: 'self_state_not_granted' });
+  await openCell(root);
+  root.querySelector<HTMLButtonElement>('.retract-own')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Rating cannot state as you'));
+  expect(root.textContent).toContain('Your rating: 7'); // F-RAT-6: refusal changes nothing
+});
+test('d0_2_current_button_is_pressed_and_a_later_choice_survives_an_earlier_reply', async () => {
+  let release!: () => void;
+  const rateGate = new Promise<void>(resolve => { release = resolve; });
+  const { root } = mount({ rateGate });
+  await openCell(root);
+  expect(root.querySelector('.inspect-rate button[data-digit="7"]')?.getAttribute('aria-pressed')).toBe('true');
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
+  const slider = root.querySelector<HTMLInputElement>('.inspect-rate input[type="range"]')!;
+  slider.value = '6'; slider.dispatchEvent(new Event('input', { bubbles: true }));
+  release();
+  await vi.waitFor(() => expect(root.textContent).toContain('Your rating: 4'));
+  expect(root.querySelector<HTMLInputElement>('.inspect-rate input[type="range"]')!.value).toBe('6'); // F-RAT-1
+  expect(root.querySelector('.inspect-rate button[data-digit="4"]')?.getAttribute('aria-pressed')).toBe('true');
 });
