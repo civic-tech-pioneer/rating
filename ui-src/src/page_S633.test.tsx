@@ -57,6 +57,27 @@ test('ac1_f_rat_1_re_rate_keeps_a_new_note_after_multiple_change_events', async 
   expect(root.textContent).toContain('Counts now.'); // F-RAT-1: the note follows the action through change events
   expect(root.textContent).toContain('Your rating: 4');
 });
+test('s642_f_rat_1_note_and_typed_number_survive_events_on_both_sides_of_reply', async () => {
+  let release!: () => void;
+  const rateGate = new Promise<void>(resolve => { release = resolve; });
+  const { root, calls, emit } = mount({ rateGate });
+  await openCell(root);
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as')).toBe(true));
+  emit(); emit(); // F-RAT-1: changes can precede the action reply.
+  const slider = root.querySelector<HTMLInputElement>('.inspect-rate input[type="range"]')!;
+  slider.value = '3'; slider.dispatchEvent(new Event('input', { bubbles: true }));
+  release();
+  await vi.waitFor(() => expect(root.textContent).toContain('Your rating: 4'));
+  emit(); emit(); // F-RAT-1: changes can also follow the action reply.
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(root.querySelector<HTMLInputElement>('.inspect-rate input[type="range"]')!.value).toBe('3');
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="6"]')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Counts now.'));
+  emit(); emit();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(root.textContent).toContain('Counts now.');
+});
 test('ac2_f_api_1_link_opens_and_focuses_a_cell_without_showing_hidden_scores', async () => {
   history.replaceState(null, '', '/?space=default&scale=s&entry=item&dimension=d');
   const { root, calls } = mount({ unfinished: true });
@@ -78,8 +99,13 @@ test('ac3_f_rat_1_typed_inspection_number_survives_refresh_and_opinion_mod_can_b
   const details = root.querySelector<HTMLDetailsElement>('.agent-judges')!;
   details.open = true; details.dispatchEvent(new Event('toggle'));
   await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')).not.toBeNull());
+  const title = Array.from(root.querySelectorAll('label')).find(label => label.textContent?.startsWith('Scale title'))!.querySelector('input')!;
+  title.value = 'Draft title'; title.dispatchEvent(new Event('input', { bubbles: true }));
+  emit(); emit();
   root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-frame' && call.args.frame.muted.includes('agent:local/rating/for:local/triage'))).toBe(true)); // F-AGT-2
+  expect(calls.find(call => call.name === 'api.set-frame')!.args.frame.title).toBe('Backlog'); // F-PAG-2: mute changes no editor field.
+  expect(title.value).toBe('Draft title'); // F-SCL-8: draft survives the mute refresh.
   await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Unmute'));
 });
 test('ac4_f_api_1_invalid_link_has_one_neutral_line', async () => {

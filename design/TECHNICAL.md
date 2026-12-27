@@ -383,8 +383,15 @@ prevents an old scale's reply from changing the page.
 The frame and existing dimension editors keep each changed field with its last
 read baseline while refreshes merge untouched fields from the latest `get`.
 When a changed field also changes elsewhere, its field shows the new remote
-value and "Saving replaces it." Saving uses the displayed values, and clears
-only fields whose values the person has not changed again while the call ran.
+value and "Saving replaces it." The first Save press after a fresh conflict
+says "Not saved" beside that button, names and focuses the field; a second
+press replaces it. Every frame and dimension editor write reads the newest
+record before writing and reads back the changed fields after writing. A
+competing write found before the reply also says "Not saved" and leaves the
+person's draft in place. Mute and unmute use this path with only the muted list
+changed over the newest stored frame, without submitting editor drafts.
+Saving uses the displayed values, and clears only fields whose values the
+person has not changed again while the call ran.
 The entry form is local until submission, so refresh never replaces it.
 A digit rates only from a focused cell,
 worklist button, inspection or rate panel, and rates that control's cell. Focus anywhere else,
@@ -392,9 +399,8 @@ including the page body, makes the digit do nothing. Opening a scale puts focus 
 when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
-Picking a worklist item focuses the rating panel and brings it into view on a phone. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
-Scores show after the person finishes or chooses Show scores for that scale; Hide scores holds
-until the person chooses Show scores again or opens another scale. Scores hide again, including
+Picking a worklist item focuses the rating panel and brings it into view at every width. Demo and opening a scale focus the rating panel or scale heading after loading; All scales focuses the list heading. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
+Scores show after the person finishes or chooses Show scores for that scale; that choice holds in the list and when the scale reopens until Hide scores or a reload. Hide scores holds for that scale until Show scores or a reload. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
 change; a change that moves no row clears it (F-PAG-7). Showing scores reveals
@@ -806,7 +812,7 @@ Not protected or known limits:
 - The old C2 `scales` response still includes rating and split counts for a shared scale for any granted C2 caller; the page uses `page-scales` for its hidden list.
 - A scale with every dimension dropped counts as finished, and a “You, through <mod>” rating counts as the person's own; both match the open view's progress rule.
 - The demo path still checks the old C2 `scales` count of at least 36 ratings to recognize a completed demo in the demo space.
-- A frame or dimension save reads the newest record immediately before writing, but C1 has no compare-and-set, so another write can land between those two calls.
+- A frame or dimension save reads the newest record immediately before writing and checks its changed fields afterward, but C1 has no compare-and-set. A competing write after that check can still replace it without this page seeing the race until an event arrives.
 
 - The external agent voice prefix `agent:local/rating/for:` is tied to this deployment identity; under another identity, judge matching fails closed and mute matching may fail open until the prefix is made canonical.
 - A refused `rate-as` can leave a cell subject and its index entry, while scales, cells, progress and worklists remain unchanged because no `rating.score` was recorded.
