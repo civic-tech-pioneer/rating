@@ -28,7 +28,7 @@ test('regress_S628_attributions_failure_keeps_cells_and_counted_rating', async (
   expect(root.querySelector('[role="alert"]')).toBeNull();
 });
 
-test('regress_S628_failed_chunk_keeps_view_and_uses_later_attribution_chunk', async () => {
+test('regress_S628_large_attribution_request_keeps_view_and_other_labels', async () => {
   const frame = { title: 'Many ratings', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] };
   const ratings = Array.from({ length: 1025 }, (_, index) => ({ id: `a:${index + 1}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value: 6000, source: 'test', seq: index + 1 }));
   let chunks = 0;
@@ -39,7 +39,7 @@ test('regress_S628_failed_chunk_keeps_view_and_uses_later_attribution_chunk', as
     if (name === 'api.scores' || name === 'api.worklist') return { ok: [] };
     if (name === 'api.attributions') {
       chunks++;
-      return args.ids.includes('a:1025') ? { ok: [{ id: 'a:1025', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] } : { err: 'unavailable' };
+      return { ok: args.ids.includes('a:1025') ? [{ id: 'a:1025', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] : [] };
     }
     return { err: 'unexpected call' };
   } };
@@ -48,7 +48,7 @@ test('regress_S628_failed_chunk_keeps_view_and_uses_later_attribution_chunk', as
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.querySelector('.cell > button')?.textContent).toBe('6.00 · 1025 ratings'));
-  expect(chunks).toBe(2);
+  expect(chunks).toBe(1); // F-API-1: rating batches within C2; the page asks once
   expect(root.querySelector('[role="alert"]')).toBeNull();
   expect(root.querySelector('.dot[title*="local/triage"]')).not.toBeNull();
   expect(root.querySelector('.dot[title*="self · self"]')).not.toBeNull();
