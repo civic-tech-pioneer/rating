@@ -101,7 +101,9 @@ def main():
             width = phone.evaluate('[document.documentElement.scrollWidth, innerWidth]')
             assert width[0] <= width[1], width  # F-PAG-5: the phone matrix needs no sideways scrolling
             assert phone.evaluate("getComputedStyle(document.documentElement).backgroundColor") == 'rgb(11, 13, 24)'
-            assert phone.get_by_role('button', name='9', exact=True).is_visible()
+            # The scale list now shows own progress too; wait for the opened panel,
+            # rather than treating the list's progress text as proof it rendered.
+            phone.locator('.rate-panel').get_by_role('button', name='9', exact=True).wait_for()
             # S291 r3 (D3.1): on a phone the rating panel is the first thing under the header.
             gap = phone.evaluate("document.querySelector('.rate-panel').getBoundingClientRect().top"
                                  " - document.querySelector('header').getBoundingClientRect().bottom")
