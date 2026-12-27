@@ -4,6 +4,24 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S642: rating never stores or drops an edit without a word, and the members panel gives nothing away (#164, #163)
+Main line: gaps in F-SCL-3, F-SCL-8, F-PAG-2 and F-RAT-3 found in use of S637. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs on one question: does the members panel tell a person whose scores are hidden that a member rated (F-RAT-3, F-SHA-5)?
+Story: Merlijn mutes an agent while a new title is half typed; the title stays a draft. When a colleague's change stops his save, the button says so.
+
+Outcomes:
+1. Mute and unmute change the muted list and nothing else, over the newest stored frame (#164 P2.1).
+2. A save that did not store says so at the button, names the field, and takes the person to it; a second press stores it. A save that lost a race to another tab says the same instead of showing a field that flips back (P2.2, P2.7).
+3. After the demo jump, All scales and Back, focus is where F-PAG-9 and TECHNICAL 6 want it; nothing flashes while a scale loads; a picked cell's panel is in view at every width (P2.3, P2.4).
+4. While a person's scores are hidden, the members panel shows who the members are and whether each home was reached, without batch number and time; both show with the scores. F-SHA-4 says so (#163).
+5. The other points of #164. Showing scores holds for a scale until Hide scores or a reload, in the list and in the scale alike (P2.5).
+
+- Ruling: F-SHA-4 and F-RAT-3 contradict each other while scores are hidden; F-RAT-3 wins, as it did for the list (S637).
+- Design (`deputy compares`; the page as it is, no new layout). Who: a creator in the middle of other people's traffic. Beside the pressed button, in the page's alert style: "Not saved: Purpose changed elsewhere. Press Save again to replace it." A list row reads "Backlog · 1 of 2 entries rated", the entry count once. Works at 375 px and by keyboard.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/FUNCTIONAL.md` (F-SHA-4), `design/TECHNICAL.md`.
+- Constraints: C2 stays as it is. One save path for every write of a frame or a dimension, no guard per button. The digit rule of S633 and the draft rule of S637 stay. The agent mock is pinned at 1b0843a34f35e7d85a48fede5907d140e78e5060 of civic-tech-pioneer/agentic-harness wherever a test names it. Leaves out: compare-and-set in attitudes.
+- PR body: `Fixes #164`, `Fixes #163`; `Refs` with what is open for one fixed in part.
+
+
 ## Sketched
 
 ## Done
