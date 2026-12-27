@@ -395,8 +395,7 @@ person has not changed again while the call ran.
 The entry form is local until submission, so refresh never replaces it.
 A digit rates only from a focused cell,
 worklist button, inspection or rate panel, and rates that control's cell. Focus anywhere else,
-including the page body, makes the digit do nothing. Opening a scale puts focus on the rate panel
-when focus is nowhere else. Rating from the panel or a worklist button returns focus to the panel,
+including the page body, makes the digit do nothing. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
 Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale and browser Back focus the rating panel or scale heading after loading; All scales and Back to the list focus its heading only if focus is on the body, the control that started navigation, or an element that left the page. The focused panel is scrolled into view. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
@@ -727,8 +726,9 @@ batch. Rating's callback reads one print per shared space it may read
 `scores-changed` for each scale whose frame that space holds, so a member
 who never opened a scale still hears of a new batch (F-SHA-5). The page
 re-reads on it; while the person's scores are hidden it shows only their
-own ratings, as F-RAT-3 says (section 6, above), so another member's batch
-changes nothing visible.
+own ratings and neutral member rows (who, this home, convener and excluded),
+as F-RAT-3 and F-SHA-4 say (section 6, above), so another member's batch
+changes nothing visible. The list always uses these neutral member rows.
 
 **Tests.** C1's contract fakes give one answer per function, so the
 three-member reads are unit tests in `logic/src/shared.rs` over C1
