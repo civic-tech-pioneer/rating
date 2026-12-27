@@ -11,7 +11,7 @@ const DIM_ID = 'local/rating#rating.dimension:3';
 const dim = () => ({ id: DIM_ID, name: 'Impact', description: 'Original', low: 'Small', high: 'Large', direction: 'value', weight: 1000, dropped: false });
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 function deferred() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
-function mount(options: { save?: ReturnType<typeof deferred>; rate?: ReturnType<typeof deferred>; getGate?: { enabled: boolean; promise: Promise<void> }; restoreFailure?: boolean; finished?: boolean; dropped?: boolean; loseSave?: boolean } = {}) {
+function mount(options: { save?: ReturnType<typeof deferred>; rate?: ReturnType<typeof deferred>; getGate?: { enabled: boolean; promise: Promise<void> }; restoreFailure?: boolean; finished?: boolean; dropped?: boolean; loseSave?: boolean; loseDimSave?: boolean } = {}) {
   let remoteFrame = frame();
   let remoteDim = { ...dim(), dropped: options.dropped ?? false };
   let own = options.finished ?? false;
@@ -29,7 +29,7 @@ function mount(options: { save?: ReturnType<typeof deferred>; rate?: ReturnType<
     if (name === 'api.scores' || name === 'api.attributions' || name === 'api.agent-judges') return { ok: [] };
     if (name === 'api.inspect') return { ok: [{ id: 'mine', author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value: rated, source: 'rating page', seq: 1 }] };
     if (name === 'api.set-frame') { await options.save?.promise; remoteFrame = { ...args.frame, ...(options.loseSave ? { title: 'Other tab won' } : {}) }; return { ok: null }; }
-    if (name === 'api.set-dim') { if (options.restoreFailure) return { err: 'state_unavailable' }; remoteDim = { ...args.dimension }; return { ok: 'd' }; }
+    if (name === 'api.set-dim') { if (options.restoreFailure) return { err: 'state_unavailable' }; remoteDim = { ...args.dimension, ...(options.loseDimSave ? { name: 'Other tab won' } : {}) }; return { ok: 'd' }; }
     if (name === 'api.rate-as') { await options.rate?.promise; rated = args.value.milli; own = true; return { ok: 'mine' }; }
     return { err: 'unexpected call' };
   } };
@@ -123,6 +123,22 @@ test('s637_open_scale_events_do_not_read_the_list', async () => {
   emit();
   await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.get').length).toBeGreaterThan(views));
   expect(calls.filter(call => call.name === 'api.page-scales')).toHaveLength(before); // F1.2: an open scale refresh does not read the list.
+});
+
+test('s642_r1_list_stays_visible_without_a_score_flash_while_a_scale_loads', async () => {
+  const hold = deferred(); const gate = { enabled: false, promise: hold.promise };
+  const { root, calls } = mount({ getGate: gate });
+  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  const list = root.querySelector('section.panel h2')?.parentElement;
+  expect(Array.from(list?.querySelectorAll('button') ?? []).filter(button => button.textContent?.includes('1 entry'))).toHaveLength(1);
+  gate.enabled = true;
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  expect(list?.isConnected).toBe(true);
+  expect(root.querySelector('.score')).toBeNull();
+  hold.release();
+  await vi.waitFor(() => expect(root.querySelector('.scale-heading')).not.toBeNull());
+  expect(root.querySelector('.score')).toBeNull();
 });
 
 test('s637_scale_link_does_not_take_focus_from_a_field_the_person_chose', async () => {
@@ -241,7 +257,7 @@ test('s637_r1_save_fresh_conflict_needs_a_second_press_and_keeps_new_text', asyn
   expect(calls.find(call => call.name === 'api.set-frame')!.args.frame).toMatchObject({ title: 'My backlog', purpose: 'Their purpose' });
 });
 
-test('s642_f_scl_8_mute_keeps_unsaved_editor_and_uses_latest_stored_frame', async () => {
+test('s642_f_scl_8_frame_save_preserves_unsaved_fields_until_explicit_save', async () => {
   const { root, calls, emit, changeFrame } = mount();
   await open(root);
   type(input(root, 'Scale title'), 'My draft');
@@ -286,6 +302,16 @@ test('s642_r1_dimension_not_saved_stays_beside_its_field', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
   await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.querySelector('.save-hint')?.textContent).toContain('Not saved: Name'));
   expect(document.activeElement).toBe(input(root, 'Name'));
+});
+
+test('s642_r1_lost_dimension_write_preserves_the_typed_name', async () => {
+  const { root, calls } = mount({ loseDimSave: true });
+  await open(root);
+  type(input(root, 'Name'), 'My impact');
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-dim')).toBe(true));
+  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.textContent).toContain('Not saved: Name'));
+  expect(input(root, 'Name').value).toBe('My impact');
 });
 
 test('s642_r1_save_dimension_does_not_restore_a_remote_drop', async () => {

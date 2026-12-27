@@ -216,7 +216,7 @@ export default function App() {
       const target = labels.find(label => label.textContent?.startsWith(field))?.querySelector<HTMLElement>('input,select');
       target?.focus();
       // The visible copy stays with the field when the button's alert is below the fold.
-      target?.parentElement?.scrollIntoView?.({ block: 'nearest' });
+      target?.parentElement?.scrollIntoView?.({ block: 'center' });
     });
   };
   const [entryRows, setEntryRows] = createStore<Entry[]>([]);

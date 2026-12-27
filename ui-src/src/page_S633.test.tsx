@@ -10,7 +10,7 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 const rating = (value: number) => ({ id: `a${value}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: value });
-function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; cellsGate?: { enabled: boolean; promise: Promise<void> }; retractError?: string } = {}) {
+function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; cellsGate?: { enabled: boolean; promise: Promise<void> }; retractError?: string; loseMute?: boolean } = {}) {
   let value = options.initial ?? 7000;
   let retracted = false;
   let eventHandler: (event: { type: string; function: string; args: { scale: string } }) => void = () => undefined;
@@ -29,7 +29,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
     if (name === 'api.rate-as') { await options.rateGate; if (options.rateError) return { err: options.rateError }; value = args.value.milli; retracted = false; return { ok: 'new' }; }
     if (name === 'api.retract') { if (options.retractError) return { err: options.retractError }; retracted = true; return { ok: null }; }
     if (name === 'api.attributions') return { ok: options.outside ? [{ id: 'agent', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] : [] };
-    if (name === 'api.set-frame') { frame.muted = args.frame.muted; return { ok: null }; }
+    if (name === 'api.set-frame') { if (!options.loseMute) frame.muted = args.frame.muted; return { ok: null }; }
     if (name === 'api.worklist') return { ok: options.unfinished && args.taker === 'self' ? [{ subject: 'item', dimension: 'd', need: 'rate', reason: 'unrated', priority: 1, lens: args.lens, 'decided-by': null }] : [] };
     if (name === 'api.agent-judges' || name === 'api.scores') return { ok: [] };
     return { err: 'unexpected call' };
@@ -320,6 +320,31 @@ test('r1_address_follows_inspect_close_and_all_scales_and_focus_returns', async 
   expect(new URL(location.href).searchParams.has('scale')).toBe(false);
 });
 
+test('s642_r1_cell_open_and_close_replace_the_scale_address', async () => {
+  const { root } = mount();
+  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.cell button')).not.toBeNull());
+  const afterScale = history.length;
+  root.querySelector<HTMLButtonElement>('.cell button')!.click();
+  await vi.waitFor(() => expect(location.search).toContain('entry=item'));
+  expect(history.length).toBe(afterScale);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Close')!.click();
+  expect(history.length).toBe(afterScale);
+  expect(location.search).not.toContain('entry=');
+});
+
+test('s642_r1_back_to_a_scale_address_closes_its_inspection', async () => {
+  const { root } = mount();
+  await openCell(root);
+  expect(root.querySelector('.inspection')).not.toBeNull();
+  history.replaceState(null, '', '/?space=default&scale=s');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).toBeNull());
+  expect(root.querySelector('.linked-cell')).toBeNull();
+  expect(root.querySelector('.scale-heading')).not.toBeNull();
+});
+
 test('r1_latest_scale_request_wins_a_waiting_refresh', async () => {
   let release!: () => void;
   const getGate = new Promise<void>(resolve => { release = resolve; });
@@ -411,6 +436,20 @@ test('r2_retract_shows_a_choice_prompt_and_a_muted_mod_stays_available_to_unmute
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Taken back.'));
   expect(root.querySelector('.chosen-rating')?.textContent).toBe('Choose a rating');
+});
+
+test('s642_r1_stopped_mute_names_its_button_and_leaves_no_editor_draft', async () => {
+  const { root, emit } = mount({ outside: true, loseMute: true });
+  await openCell(root);
+  const details = root.querySelector<HTMLDetailsElement>('.agent-judges')!;
+  details.open = true; details.dispatchEvent(new Event('toggle'));
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Not saved: Muted agent voices changed elsewhere. Press Mute agent'));
+  expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Mute agent');
+  frame.muted = ['agent:local/rating/for:local/other']; emit();
+  await vi.waitFor(() => expect(Array.from(root.querySelectorAll('label')).find(label => label.textContent?.startsWith('Muted agent voices'))?.querySelector('input')?.value).toContain('local/other'));
+  expect(root.textContent).not.toContain('Changed elsewhere to agent:local/rating/for:local/other');
 });
 
 test('r1_local_refusal_is_at_the_control_and_retract_resets_an_unsaved_choice', async () => {
