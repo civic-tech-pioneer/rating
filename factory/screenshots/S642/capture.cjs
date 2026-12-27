@@ -55,6 +55,11 @@ async function capture(browser, width) {
   await page.evaluate(() => window.setRemoteFrame({ title: 'Changed in other tab' }));
   await editor.getByRole('button', { name: 'Save frame' }).click();
   await editor.getByRole('alert').waitFor();
+  const field = await editor.getByRole('textbox', { name: 'Scale title' }).boundingBox();
+  const hint = await editor.locator('.save-hint').first().boundingBox();
+  if (!field || !hint || field.y < 0 || field.y + field.height > 900 || hint.y < 0 || hint.y + hint.height > 900)
+    throw new Error(`Not saved field and hint are not both visible at ${width}px`);
+  await page.screenshot({ path: output('save-conflict-viewport') });
   await editor.screenshot({ path: output('save-conflict') });
   await page.close();
 }
