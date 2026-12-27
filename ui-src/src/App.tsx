@@ -350,10 +350,10 @@ export default function App() {
   };
   /** A list row's counts: in a shared space they are other members' ratings, hidden until scores show inside the scale (F-RAT-3, F-SHA-5). */
   const listNumbersHidden = (row: PageScaleRow) => hiddenScales().includes(row.id) || row.ratings === null || row.splits === null;
-  const listCounts = (row: PageScaleRow) => listNumbersHidden(row)
+  const listCounts = (row: PageScaleRow) => row.entries === 0 ? '0 entries' : listNumbersHidden(row)
     ? progressText({ rated: row['own-rated'], total: row.entries })
     : `${plural(row.ratings!, 'rating')} · ${plural(row.splits!, 'split')}`;
-  const listEntryCount = (row: PageScaleRow) => listNumbersHidden(row) ? '' : ` · ${plural(row.entries, 'entry', 'entries')}`;
+  const listEntryCount = (row: PageScaleRow) => row.entries === 0 || listNumbersHidden(row) ? '' : ` · ${plural(row.entries, 'entry', 'entries')}`;
   /** How many of the person's ratings on the open scale wait to be shared. */
   const pendingOwn = () => cells().reduce((sum, row) => sum + row.ratings.filter(rating => rating.state === 'pending' && isOwn(rating)).length, 0);
   const progress = createMemo(() => ownProgress(scale()?.entries ?? [], ownWork()));
