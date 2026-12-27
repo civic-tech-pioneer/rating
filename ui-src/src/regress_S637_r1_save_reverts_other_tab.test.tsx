@@ -36,7 +36,7 @@ test('regress_S637_save_frame_keeps_purpose_saved_in_another_tab_before_its_even
 test('adv_S637_list_focus_survives_others_rating', async () => {
   const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] as string[] };
   let handler: (event: unknown) => void = () => undefined; let pageScales = 0;
-  window.watane = { on: next => { handler = next as typeof handler; }, call: async (name: string) => {
+  window.watane = { on: (next: (event: unknown) => void) => { handler = next; }, call: async (name: string) => {
     if (name === 'api.page-scales') { pageScales++; return { ok: [{ id: 's', frame, entries: 2, 'own-rated': 0, ratings: null, splits: null }] }; }
     if (name === 'api.run-demo') return { err: 'demo_answers_missing' };
     return { err: 'unexpected call' };

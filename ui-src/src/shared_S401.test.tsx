@@ -29,7 +29,7 @@ function mount(opts: Opts = {}) {
   window.watane = { on: () => undefined, call: (async (name: string, args: any) => {
     calls.push({ name, args });
     if (name === 'api.attributions') return { ok: [] };
-    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 1, ...(name === 'api.page-scales' && opts.listed && space.startsWith('shared:') && !args.opened.includes('sc') ? { 'own-rated': 0, ratings: null, splits: null } : opts.listed ?? { ratings: 3, splits: 0 }) }] };
+    if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'sc', frame, entries: 1, ...(name === 'api.page-scales' && !args.opened.includes('sc') ? { 'own-rated': 0, ratings: null, splits: null } : { 'own-rated': 0, ...(opts.listed ?? { ratings: 3, splits: 0 }) }) }] };
     if (name === 'api.run-demo') return { ok: { scale: 'sc', done: 0, total: 0 } };
     if (name === 'api.members') return { ok: members };
     if (name === 'api.get') return { ok: { id: 'sc', space, creator: opts.creator ?? BOB, frame, dimensions: dims, entries, roles: [] } };
@@ -180,14 +180,17 @@ test('r1_F1.1_F-RAT-3_the_shared_scale_list_shows_no_counts_of_other_members_whi
   await open(root);
   click(root, 'Show scores');
   click(root, 'All scales');
-  await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
-  expect(listed()).toContain('5 ratings');
+  await vi.waitFor(() => expect(listed()).toContain('5 ratings'));
 });
 
-test('r1_F1.1_a_local_scale_list_keeps_its_counts', async () => {
+test('r1_F1.0_a_local_scale_list_reveals_counts_only_after_show_scores', async () => {
   const { root } = mount({ space: 'default', listed: { ratings: 5, splits: 2 } });
   await vi.waitFor(() => expect(root.textContent).toContain('1 entry'));
-  const listed = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))!.textContent!;
-  expect(listed).toContain('5 ratings');
-  expect(listed).toContain('2 splits');
+  const listed = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))!.textContent!;
+  expect(listed()).not.toContain('5 ratings');
+  await open(root);
+  click(root, 'Show scores');
+  click(root, 'All scales');
+  await vi.waitFor(() => expect(listed()).toContain('5 ratings'));
+  expect(listed()).toContain('2 splits');
 });
