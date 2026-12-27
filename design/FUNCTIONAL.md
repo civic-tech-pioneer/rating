@@ -129,4 +129,3 @@ agent-assisted; the tenth stays empty. The page shows each as it arrives.
 
 - A person's own coding agent rates through the toolset in its own agent voice.
 - A cell opens to superseded and retracted ratings and its full history.
-- A person retracts a confirmed rating on rating's own page.

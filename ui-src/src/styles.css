@@ -68,6 +68,8 @@ details.override label { margin: .3rem 0; }
 .inspect-rate { margin: .75rem 0; padding: .75rem; border: 1px solid var(--kit-border); border-radius: var(--kit-r); }
 .inspect-rate .actions { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0; }
 .inspect-rate .actions button { min-width: 2rem; }
+.inspect-rate .actions button[aria-pressed="true"], .rate-panel .actions button[aria-pressed="true"] { outline: 3px solid var(--kit-accent); outline-offset: 2px; }
+.inspect-rate .unsaved { margin-left: .5rem; }
 .chosen-rating { font-variant-numeric: tabular-nums; }
 .linked-entry, .linked-cell { outline: 3px solid var(--kit-accent); outline-offset: 3px; }
 .approval-note { border-left: 3px solid var(--kit-accent); padding: .5rem .75rem; background: var(--kit-surface-2); }

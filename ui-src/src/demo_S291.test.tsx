@@ -110,8 +110,8 @@ test('ac6_inspection_draft_links_carry_the_space_and_the_drafts_view', async () 
   Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   (root.querySelector('.cell button') as HTMLButtonElement).click();
-  await vi.waitFor(() => expect(root.textContent).toContain('Confirm drafts and manage confirmed ratings on the attitudes page'));
-  const confirm = Array.from(root.querySelectorAll('a')).find(a => a.textContent === 'Confirm drafts and manage confirmed ratings on the attitudes page') as HTMLAnchorElement;
-  expect(new URL(confirm.href).search).toBe('?space=default');
+  await vi.waitFor(() => expect(root.textContent).toContain('Confirm drafts on Attitudes'));
+  const confirm = Array.from(root.querySelectorAll('a')).find(a => a.textContent === 'Confirm drafts on Attitudes') as HTMLAnchorElement;
+  expect(new URL(confirm.href).search).toBe('?space=rating-demo');
   expect(new URL(confirm.href).hash).toBe('#drafts');
 });

@@ -124,11 +124,13 @@ def main():
         before_retract = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': dim})
         self_ids = {row['id'] for row in before_retract if row['voice'] == 'self' and row['state'] == 'stated'}
+        assert self_ids == {peer_id}, before_retract
         ok(preview, 'rating', 'api.retract', {'scale': scale,
             'subject': item, 'dimension': dim})  # F-RAT-6: the page retracts the person's own local rating
         after_retract = ok(preview, 'rating', 'api.inspect', {'scale': scale,
             'subject': item, 'dimension': dim})
         assert self_ids.isdisjoint(row['id'] for row in after_retract), after_retract
+        assert {other_id, replaced} <= {row['id'] for row in after_retract if row['voice'].startswith('agent:')}, after_retract
         assert page(preview, 'rating-consumer', 'api.try-retract', {'scale': scale,
             'subject': item, 'dimension': dim}) == {'err': 'caller_voice_not_supported'}  # F-RAT-6: a peer cannot retract another voice
         ok(preview, 'attitudes', 'owner.confirm', {'space': SPACE,

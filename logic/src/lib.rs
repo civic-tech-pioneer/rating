@@ -957,6 +957,21 @@ fn attribution_batches(ids: &[String]) -> impl Iterator<Item = &[String]> {
     ids.chunks(1024)
 }
 
+fn attribution_requests(
+    ids: &[String],
+    allowed: &std::collections::BTreeSet<String>,
+) -> Vec<Vec<String>> {
+    let mut seen = std::collections::BTreeSet::new();
+    let requested: Vec<String> = ids
+        .iter()
+        .filter(|id| allowed.contains(*id) && seen.insert((*id).clone()))
+        .cloned()
+        .collect();
+    attribution_batches(&requested)
+        .map(|batch| batch.to_vec())
+        .collect()
+}
+
 fn subject_index(space: &str, category: &str) -> CellIndex {
     state_get(&format!("rating-{category}-index:{space}"))
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -1077,8 +1092,7 @@ fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
 }
 
 async fn all_cell_records_indexed(space: &str) -> Result<(CellRecords, CellIndex), String> {
-    let indexed_cells = cell_index(space);
-    let mut subjects = indexed_cells.clone();
+    let mut subjects = cell_index(space);
     subjects.extend(subject_index(space, "role"));
     let records = model::current(space, model::SCORE).await?;
     for record in &records {
@@ -1086,7 +1100,7 @@ async fn all_cell_records_indexed(space: &str) -> Result<(CellRecords, CellIndex
     }
     Ok((
         group_cells(records, |id| Ok(subjects.get(id).cloned()))?,
-        indexed_cells,
+        cell_index(space),
     ))
 }
 
@@ -2419,11 +2433,10 @@ impl api::Guest for Mod {
         if allowed.is_empty() {
             return Ok(Vec::new());
         }
-        let requested: Vec<String> = ids.into_iter().filter(|id| allowed.contains(id)).collect();
         let mut result = Vec::new();
-        for batch in attribution_batches(&requested) {
+        for batch in attribution_requests(&ids, &allowed) {
             result.extend(
-                attitudes::attributions(&view.space, batch)
+                attitudes::attributions(&view.space, &batch)
                     .await?
                     .into_iter()
                     .filter(|row| allowed.contains(&row.id)),
@@ -2871,6 +2884,23 @@ mod tests {
         assert_eq!(batches.len(), 2);
         assert_eq!(batches[0].len(), 1024);
         assert_eq!(batches[1], &["a:1024"]); // F-API-1: the last current rating reaches C1 too
+    }
+
+    #[test]
+    fn s633_r1_attribution_requests_filter_deduplicate_and_batch() {
+        let ids: Vec<String> = (0..1025).map(|id| format!("a:{id}")).collect();
+        let allowed: std::collections::BTreeSet<String> = ids.iter().cloned().collect();
+        let mut repeated = vec!["outside".to_string()];
+        repeated.extend(ids.clone());
+        repeated.extend(std::iter::repeat_n("a:20".to_string(), 1025));
+        let requests = attribution_requests(&repeated, &allowed);
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].len(), 1024);
+        assert_eq!(requests[1], ["a:1024"]);
+        assert_eq!(
+            requests.iter().flatten().filter(|id| *id == "a:20").count(),
+            1
+        );
     }
 
     #[test]

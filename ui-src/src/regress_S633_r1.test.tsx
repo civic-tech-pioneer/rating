@@ -75,3 +75,25 @@ test('regress_S633_change_event_after_failed_link_keeps_the_page_where_it_is', a
   expect(root.textContent).toContain('Your scales');
   expect(root.querySelector('.cell button')).toBeNull();
 });
+
+test('r1_number_key_on_a_matrix_cell_rates_that_cell', async () => {
+  const { root, calls } = mount([{ subject: 'item', title: 'Crossing' }, { subject: 'other', title: 'Library' }], new Map([['item', 7000]]));
+  await vi.waitFor(() => expect(button(root, '2 entries')).toBeDefined());
+  button(root, '2 entries')!.click();
+  await vi.waitFor(() => expect(root.querySelector('tr[data-subject="item"] .cell button')).not.toBeNull());
+  const control = root.querySelector<HTMLButtonElement>('tr[data-subject="item"] .cell button')!;
+  control.focus(); control.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'item' && call.args.value.milli === 4000)).toBe(true));
+  expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'other')).toBe(false);
+});
+
+test('r1_number_key_on_a_worklist_control_rates_its_focused_cell', async () => {
+  const { root, calls } = mount([{ subject: 'item', title: 'Crossing' }, { subject: 'other', title: 'Library' }], new Map());
+  await vi.waitFor(() => expect(button(root, '2 entries')).toBeDefined());
+  button(root, '2 entries')!.click();
+  await vi.waitFor(() => expect(root.querySelectorAll('.work-panel button[data-subject]').length).toBe(2));
+  const control = root.querySelector<HTMLButtonElement>('.work-panel button[data-subject="other"]')!;
+  control.focus(); control.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'other' && call.args.value.milli === 6000)).toBe(true));
+  expect(calls.some(call => call.name === 'api.rate-as' && call.args.subject === 'item')).toBe(false);
+});
