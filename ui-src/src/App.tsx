@@ -449,7 +449,7 @@ export default function App() {
     const current = () => version === navigationVersion;
     const writeAtStart = visibilityWriteVersion;
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { setDrafts({}); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { setDrafts({}); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMembers([]); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     const listKey = `${space()}\0${showArchived()}`;
     if (!id || listLoadedFor !== listKey) {
       // A deep link loads the list once so the person can choose another scale while its get waits.
@@ -1009,7 +1009,7 @@ export default function App() {
     } });
     const warnUnsaved = (event: BeforeUnloadEvent) => { if (pendingSaves() > 0) { event.preventDefault(); event.returnValue = ''; } };
     const keyRate = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && inspection()) { event.preventDefault(); closeInspection(); return; }
+      if (event.key === 'Escape' && inspection() && (document.activeElement === document.body || document.activeElement?.closest('.inspection'))) { event.preventDefault(); closeInspection(); return; }
       if (!/^[1-9]$/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
       if (target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' ||
@@ -1048,7 +1048,7 @@ export default function App() {
   type NavigationFocus = { epoch: number; preserveField: boolean };
   const beginNavigation = (fromHistory = false): NavigationFocus => {
     const at = document.activeElement;
-    return { epoch: focusEpoch, preserveField: fromHistory && !!at && (at.matches('input:not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]')) };
+    return { epoch: focusEpoch, preserveField: fromHistory && !!at && (at.matches('input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable=true]')) };
   };
   const focusAfterLoad = (navigation: NavigationFocus, destination: 'scale' | 'list' = 'scale') => {
     if (focusEpoch !== navigation.epoch || navigation.preserveField) return;
