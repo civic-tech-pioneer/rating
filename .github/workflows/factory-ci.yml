@@ -103,6 +103,13 @@ jobs:
           printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
           printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
           printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes"}}' > rating/tests/consumer/.watane-dev.json
+      - name: Browser for rating page and rate probes
+        if: needs.scope.outputs.code != 'false'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rating-page-python"
+          "$RUNNER_TEMP/rating-page-python/bin/pip" install 'playwright==1.62.0'
+          "$RUNNER_TEMP/rating-page-python/bin/python" -m playwright install chromium
+          echo "$RUNNER_TEMP/rating-page-python/bin" >> "$GITHUB_PATH"
       - name: gate
         if: needs.scope.outputs.code != 'false'
         working-directory: rating

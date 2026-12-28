@@ -95,7 +95,7 @@ def measure(preview, browser, space, active):
 def main():
     with served('rating-s645-fast-') as (_, preview):
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
+            browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--no-sandbox'])
             try:
                 quiet = measure(preview, browser, 'rating-s645-quiet', False)
                 active = measure(preview, browser, 'rating-s645-events', True)

@@ -44,9 +44,10 @@ test('regress_S645_queued_panel_overwrites_later_cell_digit', async () => {
   const cell = root.querySelector('tr[data-subject="item2"] button[data-dimension="d"]') as HTMLButtonElement;
   cell.focus();
   cell.dispatchEvent(new KeyboardEvent('keydown', { key: '9', bubbles: true }));
-  await vi.waitFor(() => expect(saved.get('item2')).toBe(9000));
+  await vi.waitFor(() => expect(root.querySelector('.inspect-rate .chosen-rating')?.textContent).toBe('9'));
+  expect(saved.get('item2')).toBeUndefined(); // The one ordered queue holds 9 behind the first reply.
   releaseFirst();
-  await vi.waitFor(() => expect(saved.size).toBe(3));
-  await new Promise(resolve => setTimeout(resolve, 50));
-  expect(saved.get('item2')).toBe(9000); // fails: the queued panel 3 is sent after the 9 and overwrites it
+  await vi.waitFor(() => expect(saved.get('item2')).toBe(9000));
+  expect(saved.size).toBe(3);
+  expect(saved.get('item2')).toBe(9000); // The later 9 is stored after the queued panel 3.
 });

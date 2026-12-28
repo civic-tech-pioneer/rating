@@ -2739,6 +2739,8 @@ impl changes::Guest for Mod {
         // A failed frame read must not consume this scale's event when another scale in
         // the same space advances the space print (#134).
         let mut unread = std::collections::BTreeMap::<String, Vec<String>>::new();
+        let mut failed_listings = std::collections::BTreeSet::<String>::new();
+        let mut shared_listing_unknown = false;
         let mut complete = true;
         let next_index = if walk_is_scoped(changes.as_ref(), index.as_ref(), marker.as_deref()) {
             let selected = readable.as_ref().ok_or(changes::Code::Internal)?;
@@ -2773,7 +2775,10 @@ impl changes::Guest for Mod {
                         .entry(space.to_string())
                         .or_default()
                         .extend(shared_scales(space, &frames)),
-                    Err(_) => complete = false,
+                    Err(_) => {
+                        complete = false;
+                        failed_listings.insert(space.to_string());
+                    }
                 }
             }
             (retained != *index).then_some(retained)
@@ -2815,6 +2820,7 @@ impl changes::Guest for Mod {
                 Ok(spaces) => spaces,
                 Err(_) => {
                     complete = false;
+                    shared_listing_unknown = true;
                     Vec::new()
                 }
             };
@@ -2827,59 +2833,38 @@ impl changes::Guest for Mod {
                         .entry(space.clone())
                         .or_default()
                         .extend(shared_scales(&space, &frames)),
-                    Err(_) => complete = false,
+                    Err(_) => {
+                        complete = false;
+                        failed_listings.insert(space);
+                    }
                 }
             }
             Some(rebuilt)
         };
-        for (space, scales) in by_space {
-            let Some(print) = read_space_print(&space).await else {
-                // In particular, never emit about a space whose read grant has been withdrawn.
+        let spaces: std::collections::BTreeSet<_> =
+            by_space.keys().chain(unread.keys()).cloned().collect();
+        for space in spaces {
+            let scales = by_space.remove(&space).unwrap_or_default();
+            let missed = unread.remove(&space).unwrap_or_default();
+            let listing_complete = !failed_listings.contains(&space)
+                && !(shared_listing_unknown && shared::is_shared(&space));
+            let print = read_space_print(&space).await;
+            if print.is_none() {
                 complete = false;
-                continue;
-            };
-            let key = format!("rating-space-print:{space}");
-            let pending_key = format!("rating-space-unread:{space}");
-            let mut pending: Vec<String> = state_get(&pending_key)
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-                .unwrap_or_default();
-            pending.extend(unread.remove(&space).unwrap_or_default());
-            pending.sort();
-            pending.dedup();
-            let print_moved = state_get(&key).as_deref() != Some(print.as_bytes());
-            let mut scales = scales;
-            scales.sort();
-            scales.dedup();
-            let (to_emit, still_unread) = pending_scale_events(&scales, &pending, print_moved);
-            // A retry emits only a frame checked in this walk. Never trust a stored id
-            // to widen a read or emit after its grant was withdrawn.
+            }
+            let to_emit = step_space_events(
+                &space,
+                &scales,
+                &missed,
+                listing_complete,
+                print.as_deref(),
+                state_get,
+                |key, bytes| state_put(key, bytes).map_err(|_| changes::Code::Internal),
+            )?;
+            // Only checked frames in this walk may emit, even when stored misses remain.
             for id in to_emit {
                 changed(&id).await;
             }
-            state_put(
-                &pending_key,
-                &serde_json::to_vec(&still_unread).map_err(|_| changes::Code::Internal)?,
-            )
-            .map_err(|_| changes::Code::Internal)?;
-            if print_moved {
-                state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
-            }
-        }
-        // A space with no readable frame still holds the missed scale until a checked
-        // frame read recovers it; the marker remains held by `complete` above.
-        for (space, ids) in unread {
-            let key = format!("rating-space-unread:{space}");
-            let mut pending: Vec<String> = state_get(&key)
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-                .unwrap_or_default();
-            pending.extend(ids);
-            pending.sort();
-            pending.dedup();
-            state_put(
-                &key,
-                &serde_json::to_vec(&pending).map_err(|_| changes::Code::Internal)?,
-            )
-            .map_err(|_| changes::Code::Internal)?;
         }
         let (index_to_save, marker_to_save) =
             committed_change_state(complete, next_index.as_ref(), changes.as_ref());
@@ -2999,6 +2984,54 @@ fn pending_scale_events(
         .cloned()
         .collect();
     (emit, still_unread)
+}
+
+/// One space's checked frames, unread misses and print form one state transition.
+/// A failed listing leaves the old print in place, so an unopened scale can emit on retry.
+fn step_space_events<Get, Put>(
+    space: &str,
+    readable: &[String],
+    newly_unread: &[String],
+    listing_complete: bool,
+    print: Option<&str>,
+    mut get: Get,
+    mut put: Put,
+) -> Result<Vec<String>, changes::Code>
+where
+    Get: FnMut(&str) -> Option<Vec<u8>>,
+    Put: FnMut(&str, &[u8]) -> Result<(), changes::Code>,
+{
+    let pending_key = format!("rating-space-unread:{space}");
+    let print_key = format!("rating-space-print:{space}");
+    let mut before: Vec<String> = get(&pending_key)
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    before.sort();
+    before.dedup();
+    let mut pending = before.clone();
+    pending.extend_from_slice(newly_unread);
+    pending.sort();
+    pending.dedup();
+    let mut checked = readable.to_vec();
+    checked.sort();
+    checked.dedup();
+    let print_moved =
+        print.is_some_and(|value| get(&print_key).as_deref() != Some(value.as_bytes()));
+    let (to_emit, after) = if print.is_some() {
+        pending_scale_events(&checked, &pending, print_moved)
+    } else {
+        (Vec::new(), pending)
+    };
+    if after != before {
+        put(
+            &pending_key,
+            &serde_json::to_vec(&after).map_err(|_| changes::Code::Internal)?,
+        )?;
+    }
+    if listing_complete && print_moved {
+        put(&print_key, print.unwrap_or_default().as_bytes())?;
+    }
+    Ok(to_emit)
 }
 
 fn committed_change_state<'a>(
@@ -3355,15 +3388,86 @@ mod tests {
         let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
         let mut unread = std::collections::BTreeMap::<String, Vec<String>>::new();
         let mut complete = true;
-        FrameFold { index: &mut retained, by_space: &mut by_space, unread: &mut unread, complete: &mut complete }
-            .add("b", Some("shared:s"), Some("shared:s"), Ok("shared:s"), Some(&selected));
+        FrameFold {
+            index: &mut retained,
+            by_space: &mut by_space,
+            unread: &mut unread,
+            complete: &mut complete,
+        }
+        .add(
+            "b",
+            Some("shared:s"),
+            Some("shared:s"),
+            Ok("shared:s"),
+            Some(&selected),
+        );
         complete = false; // lib.rs:2776 discovery read failed
         assert!(!complete);
-        let pending: Vec<String> = unread.remove("shared:s").unwrap_or_default();
-        let (first, still) = pending_scale_events(&by_space["shared:s"], &pending, true);
+        let state = std::cell::RefCell::new(std::collections::BTreeMap::from([(
+            "rating-space-print:shared:s".to_string(),
+            b"old".to_vec(),
+        )]));
+        let writes = std::cell::Cell::new(0);
+        let step = |scales: &[String], missed: &[String], complete: bool| {
+            step_space_events(
+                "shared:s",
+                scales,
+                missed,
+                complete,
+                Some("new"),
+                |key| state.borrow().get(key).cloned(),
+                |key, value| {
+                    state.borrow_mut().insert(key.into(), value.to_vec());
+                    writes.set(writes.get() + 1);
+                    Ok(())
+                },
+            )
+            .unwrap()
+        };
+        let first = step(&by_space["shared:s"], &[], false);
         assert_eq!(first, ["b"]);
-        let (retry, _) = pending_scale_events(&["b".into(), "c".into()], &still, false);
-        assert_eq!(retry, ["c"], "c's change was never emitted");
+        assert_eq!(state.borrow()["rating-space-print:shared:s"], b"old");
+        let retry = step(&["b".into(), "c".into()], &[], true);
+        assert!(retry.contains(&"c".into()), "c's change must emit on retry");
+        assert_eq!(state.borrow()["rating-space-print:shared:s"], b"new");
+        assert!(step(&["b".into(), "c".into()], &[], true).is_empty());
+        assert_eq!(writes.get(), 1, "unchanged space state is not rewritten");
+    }
+
+    #[test]
+    fn s645_r1_f_api_1_per_space_miss_merges_emits_and_clears_only_on_change() {
+        let state = std::cell::RefCell::new(std::collections::BTreeMap::from([(
+            "rating-space-print:x".to_string(),
+            b"old".to_vec(),
+        )]));
+        let writes = std::cell::Cell::new(0);
+        let step = |scales: &[String], missed: &[String], print: Option<&str>| {
+            step_space_events(
+                "x",
+                scales,
+                missed,
+                true,
+                print,
+                |key| state.borrow().get(key).cloned(),
+                |key, value| {
+                    state.borrow_mut().insert(key.into(), value.to_vec());
+                    writes.set(writes.get() + 1);
+                    Ok(())
+                },
+            )
+            .unwrap()
+        };
+        assert_eq!(step(&["b".into()], &["a".into()], Some("new")), ["b"]);
+        assert_eq!(state.borrow()["rating-space-unread:x"], br#"["a"]"#);
+        assert_eq!(state.borrow()["rating-space-print:x"], b"new");
+        assert_eq!(writes.get(), 2);
+        assert!(step(&[], &["a".into()], None).is_empty());
+        assert_eq!(writes.get(), 2, "the same miss does not rewrite the key");
+        assert_eq!(step(&["a".into(), "b".into()], &[], Some("new")), ["a"]);
+        assert_eq!(state.borrow()["rating-space-unread:x"], b"[]");
+        assert_eq!(writes.get(), 3, "clearing the miss writes once");
+        assert!(step(&["a".into(), "b".into()], &[], Some("new")).is_empty());
+        assert_eq!(writes.get(), 3);
     }
 
     #[test]

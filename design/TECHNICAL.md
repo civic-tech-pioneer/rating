@@ -390,6 +390,7 @@ record before writing and reads back the changed fields after writing. A
 competing write found before the reply also says "Not saved" and leaves the
 person's draft in place. Mute and unmute use this path with only the muted list
 changed over the newest stored frame, without submitting editor drafts.
+A dimension dropped elsewhere warns beside Save: saving again changes its text while it stays dropped, or Restore clears the drop.
 Saving uses the displayed values, and clears only fields whose values the
 person has not changed again while the call ran.
 The entry form is local until submission, so refresh never replaces it.
@@ -399,7 +400,7 @@ including the page body, makes the digit do nothing. Rating from the panel or a 
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
 Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale, Create, All scales, Back and Forward move focus after loading only if the person has not moved it since starting navigation; Back and Forward never move focus out of a field the person was typing in. If the person moves to a place that leaves the page, focus stays on the body and a digit does nothing. When focus does move, it reaches the rating panel or scale heading inside a scale, or the list heading outside one, and scrolls into view. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
-Escape closes an inspection only while focus is inside it or on the page body, and never moves focus out of another field.
+Escape closes an inspection only while focus is inside it, on a matrix cell, or on the page body, and never moves focus out of another field.
 Scores show after the person finishes or chooses Show scores for that scale; that choice holds in the list and when the scale reopens until Hide scores or a reload. Hide scores holds for that scale until Show scores or a reload. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
@@ -604,10 +605,12 @@ per-space unread set. A changed print still emits for other readable scales;
 when the failed frame becomes readable and matches the checked space, the
 pending scale emits even if the space print has not moved again. The marker
 stays held on an incomplete walk. A stored unread id alone never authorizes
-an emission. On the page, the earlier slow path awaited a complete refresh
+an emission. When a shared space's scale listing fails, its print stays old;
+checked scales may emit now and unopened scales emit when the listing recovers.
+On the page, the earlier slow path awaited a complete refresh
 after *each* queued rating. An outside `scores-changed` event could already
 have a read in flight, so each digit waited behind C1 reads of the scale,
-cells, scores and worklists. The write queue now drains its ratings in order
+cells, scores and worklists. The one write queue now drains panel, matrix and inspection ratings in the order given
 and reconciles in one final refresh. Event reads may finish in any order
 relative to the write reply; local work choices and editor drafts survive
 those reads, and progress says saving until the final reconciliation.
@@ -616,6 +619,8 @@ Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
 Those values were saved while readable; the checked C1-SP set gates every
 later use, and rating does not return the stored values to a caller.
+With a missing or damaged scale-space index and a transient frame failure in the same full walk, a neighbor can advance the print before that scale's event is recorded.
+An unread scale id may remain in `rating-space-unread:<space>` after deletion, movement or a lasting grant withdrawal; its size is bounded by tracked scales and it never emits without a checked read.
 A frame retracted and then restored for the same scale id through a hand-made
 raw `api.state` call stays out of the index until a full walk; ordinary page
 actions do not restore an internal rating frame. A tracked scale whose frame
