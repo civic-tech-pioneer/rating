@@ -637,12 +637,24 @@ export default function App() {
             const refusal = next.kind === 'retract' ? message(reason, next.space) : saveMessage(reason, next.space);
             outcome = { ok: false };
             // A newer action on this cell has already dismissed this attempt's refusal.
-            if (!rateQueue.some(job => job.scale === next.scale && job.subject === next.subject && job.dimension === next.dimension))
+            if (!rateQueue.some(job => job.scale === next.scale && job.subject === next.subject && job.dimension === next.dimension)) {
               setRatingRefusals(rows => [...rows.filter(row => row.scale !== next.scale ||
                 row.subject !== next.subject || row.dimension !== next.dimension),
                 { scale: next.scale, subject: next.subject, dimension: next.dimension,
                   title: next.title, text: refusal, space: next.space,
                   code: reason instanceof Error ? reason.message : String(reason) }]);
+              queueMicrotask(() => {
+                if (!pageRatingRefusals().some(row => row.scale === next.scale &&
+                    (row.subjects?.includes(next.subject) || (row.subject === next.subject && row.dimension === next.dimension)))) return;
+                const notice = document.querySelector<HTMLElement>('.rating-refusals');
+                const focused = document.activeElement;
+                if (!notice || !(focused instanceof HTMLElement) || focused === document.body || !focused.isConnected) return;
+                const cover = notice.getBoundingClientRect();
+                const control = focused.getBoundingClientRect();
+                const hidden = Math.max(0, Math.min(control.bottom, cover.bottom) - Math.max(control.top, cover.top));
+                if (hidden > control.height / 2) focused.scrollIntoView({ block: 'nearest' });
+              });
+            }
             if (next.kind === 'rate' && next.panel) {
               const panel = next.panel;
               if (!next.staged && reason instanceof Error && reason.message === 'self_state_not_granted') {
@@ -1163,7 +1175,8 @@ export default function App() {
       subjects: same.length > 1 ? same.map(other => other.subject) : undefined }];
   });
   const dismissRatingRefusal = (row: RatingRefusal, button: HTMLButtonElement) => {
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]'));
+    const container = button.closest<HTMLElement>('.rating-refusals, .inspection, .rate-panel');
+    const buttons = Array.from(container?.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]') ?? []);
     const nextIndex = buttons.indexOf(button);
     const origin = inInspection(row) ? inspectionSlider : isPanelApproval(row) ? ratePanelEl
       : Array.from(rowEls.get(row.subject)?.querySelectorAll<HTMLButtonElement>('button[data-dimension]') ?? [])
@@ -1176,9 +1189,18 @@ export default function App() {
       setRateApprovalNeeded(false); setRateChoice(null);
     }
     queueMicrotask(() => {
-      const remaining = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]'));
-      const target = remaining[nextIndex] ?? remaining[0] ?? (origin?.isConnected ? origin : scaleHeadingEl);
-      target?.focus();
+      const remaining = Array.from(container?.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]') ?? []);
+      const target = remaining[nextIndex] ?? remaining[nextIndex - 1] ?? (origin?.isConnected ? origin : scaleHeadingEl);
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      const rect = target.getBoundingClientRect();
+      const box = container?.contains(target) ? container.getBoundingClientRect() : null;
+      const notice = document.querySelector<HTMLElement>('.rating-refusals');
+      const count = notice?.contains(target) ? notice.querySelector('.rating-refusal-count')?.getBoundingClientRect() : null;
+      const top = Math.max(0, box?.top ?? 0, count?.bottom ?? 0,
+        notice && !notice.contains(target) ? notice.getBoundingClientRect().bottom : 0);
+      const bottom = Math.min(window.innerHeight, box?.bottom ?? window.innerHeight);
+      if (rect.top < top || rect.bottom > bottom) target.scrollIntoView?.({ block: 'nearest' });
     });
   };
   const isPanelApproval = (row: RatingRefusal) => !row.subjects?.length && row.code === 'self_state_not_granted' &&
