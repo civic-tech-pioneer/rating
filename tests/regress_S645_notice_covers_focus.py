@@ -54,6 +54,29 @@ def refusal_arrives_near_top(browser, url, width):
         view.close()
 
 
+def refusal_does_not_scroll_visible_or_unfocused(browser, url, width):
+    for focused in (True, False):
+        view = opened(browser, url, width)
+        try:
+            view.evaluate("document.documentElement.style.overflowAnchor='none'; document.body.style.overflowAnchor='none'")
+            view.evaluate("window.probe.setDelays(0,350)")
+            view.evaluate("window.probe.failNextRate('item0','entry_missing')")
+            view.locator('.rate-panel .actions button').first.click()
+            if focused:
+                cell = view.locator('tr[data-subject="item2"] button[data-dimension="d"]')
+                cell.focus()
+                cell.evaluate("el => el.scrollIntoView({block:'center'})")
+            else:
+                view.evaluate('document.activeElement?.blur()')
+                assert view.evaluate('document.activeElement === document.body')
+            before = view.evaluate('window.scrollY')
+            view.wait_for_function('document.querySelectorAll(".rating-refusals .rating-refusal").length === 1')
+            view.wait_for_timeout(100)
+            assert view.evaluate('window.scrollY') == before, (width, focused, before, view.evaluate('window.scrollY'))
+        finally:
+            view.close()
+
+
 def refused_then_next(browser, url, width, count, screenshots):
     view = opened(browser, url, width, scale=2 if screenshots else 1)
     try:
@@ -108,11 +131,18 @@ def refused_then_next(browser, url, width, count, screenshots):
         if count == 1:
             view.locator('.rating-refusals .rating-refusal button').click()
             assert view.evaluate('getComputedStyle(document.documentElement).scrollPaddingTop') == 'auto'
-            focused = view.evaluate('document.activeElement?.closest("tr")?.dataset.subject')
-            assert focused == 'item0', (width, focused)
+            before = view.evaluate('window.probe.own')
             view.keyboard.press('7')
-            view.wait_for_function("window.probe.own.item0 === 7000")
-            assert view.evaluate('window.probe.own') == {'item0': 7000, 'item1': 6000}, width
+            focused = view.evaluate('document.activeElement?.closest("tr")?.dataset.subject')
+            if focused:
+                view.wait_for_function('(subject) => window.probe.own[subject] === 7000', arg=focused)
+                assert view.evaluate('window.probe.own') == {**before, focused: 7000}, (width, focused)
+            else:
+                assert view.evaluate('window.probe.own') == before, width
+            cell(2).focus()
+            view.keyboard.press('8')
+            view.wait_for_function("window.probe.own.item2 === 8000")
+            assert view.evaluate('window.probe.own') == {**before, **({focused: 7000} if focused else {}), 'item2': 8000}, width
     finally:
         view.close()
 
@@ -130,6 +160,7 @@ def main():
                 for count in (1, 2, 5):
                     refused_then_next(browser, url, width, count, screenshots)
                 refusal_arrives_near_top(browser, url, width)
+                refusal_does_not_scroll_visible_or_unfocused(browser, url, width)
             browser.close()
     finally:
         server.shutdown()

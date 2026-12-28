@@ -30,7 +30,7 @@ th { white-space: nowrap; }
 .split { background: var(--kit-split-paper); color: var(--kit-split-ink); border-radius: var(--kit-r-pill); padding: 2px 8px; font: 600 11px/1.4 var(--kit-font-mono); text-transform: uppercase; letter-spacing: .06em; justify-self: start; }
 .divergence { color: var(--kit-danger); font-weight: 700; }
 .error { color: var(--kit-danger); }
-.rating-refusals { position: sticky; top: .5rem; z-index: 20; max-height: 6rem; overflow-y: auto; background: var(--kit-surface); border: 1px solid var(--kit-danger); border-radius: 10px; padding: 0 .75rem; }
+.rating-refusals { position: sticky; top: .5rem; z-index: 20; max-height: 6rem; overflow-y: auto; scroll-padding-top: 1.625rem; background: var(--kit-surface); border: 1px solid var(--kit-danger); border-radius: 10px; padding: 0 .75rem; }
 .rating-refusal-count { position: sticky; top: 0; z-index: 1; margin: 0; padding: .25rem 0; background: var(--kit-surface); color: var(--kit-danger); font-size: .75rem; font-weight: 700; }
 html:has(.rating-refusals) { scroll-padding-top: 7rem; }
 .rating-refusals .rating-refusal { margin: .5rem 0; }

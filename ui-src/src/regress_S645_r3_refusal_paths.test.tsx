@@ -194,6 +194,8 @@ test('r4 dismissing one of two notices focuses the next Dismiss', async () => {
   await open(root);
   press(root, 'item1', 4); press(root, 'item2', 6);
   await vi.waitFor(() => expect(messages(root)).toHaveLength(2));
+  root.querySelector<HTMLButtonElement>('.inspection button.secondary')!.click();
+  await vi.waitFor(() => expect(root.querySelectorAll('.rating-refusals .rating-refusal')).toHaveLength(2));
   const first = messages(root)[0].querySelector<HTMLButtonElement>('button')!;
   first.focus(); first.click();
   await vi.waitFor(() => expect(messages(root)).toHaveLength(1));
@@ -221,9 +223,15 @@ test('r5 dismissing the last of three page notices focuses the one before it', a
   root.querySelector<HTMLButtonElement>('.inspection button.secondary')!.click();
   await vi.waitFor(() => expect(root.querySelectorAll('.rating-refusals .rating-refusal')).toHaveLength(3));
   const notices = Array.from(root.querySelectorAll<HTMLElement>('.rating-refusals .rating-refusal'));
+  const box = root.querySelector<HTMLElement>('.rating-refusals')!;
+  box.getBoundingClientRect = () => DOMRect.fromRect({ y: 20, width: 375, height: 300 });
+  const previous = notices[1].querySelector<HTMLButtonElement>('button')!;
+  previous.getBoundingClientRect = () => DOMRect.fromRect({ y: 100, width: 80, height: 44 });
+  previous.scrollIntoView = vi.fn();
   const last = notices[2].querySelector<HTMLButtonElement>('button')!;
   last.focus(); last.click();
-  await vi.waitFor(() => expect(document.activeElement).toBe(notices[1].querySelector('button')));
+  await vi.waitFor(() => expect(document.activeElement).toBe(previous));
+  expect(previous.scrollIntoView).not.toHaveBeenCalled();
 });
 
 test('r5 dismissing the inspection notice keeps focus in the inspection while page notices remain', async () => {
