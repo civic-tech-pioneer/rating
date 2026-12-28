@@ -4,24 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S642: rating never stores or drops an edit without a word, and the members panel gives nothing away (#164, #163)
-Main line: gaps in F-SCL-3, F-SCL-8, F-PAG-2 and F-RAT-3 found in use of S637. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs on one question: does the members panel tell a person whose scores are hidden that a member rated (F-RAT-3, F-SHA-5)?
-Story: Merlijn mutes an agent while a new title is half typed; the title stays a draft. When a colleague's change stops his save, the button says so.
-
-Outcomes:
-1. Mute and unmute change the muted list and nothing else, over the newest stored frame (#164 P2.1).
-2. A save that did not store says so at the button, names the field, and takes the person to it; a second press stores it. A save that lost a race to another tab says the same instead of showing a field that flips back (P2.2, P2.7).
-3. After the demo jump, All scales and Back, focus is where F-PAG-9 and TECHNICAL 6 want it; nothing flashes while a scale loads; a picked cell's panel is in view at every width (P2.3, P2.4).
-4. While a person's scores are hidden, the members panel shows who the members are and whether each home was reached, without batch number and time; both show with the scores. F-SHA-4 says so (#163).
-5. The other points of #164. Showing scores holds for a scale until Hide scores or a reload, in the list and in the scale alike (P2.5).
-
-- Ruling: F-SHA-4 and F-RAT-3 contradict each other while scores are hidden; F-RAT-3 wins, as it did for the list (S637).
-- Design (`deputy compares`; the page as it is, no new layout). Who: a creator in the middle of other people's traffic. Beside the pressed button, in the page's alert style: "Not saved: Purpose changed elsewhere. Press Save again to replace it." A list row reads "Backlog · 1 of 2 entries rated", the entry count once. Works at 375 px and by keyboard.
-- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/FUNCTIONAL.md` (F-SHA-4), `design/TECHNICAL.md`.
-- Constraints: C2 stays as it is. One save path for every write of a frame or a dimension, no guard per button. The digit rule of S633 and the draft rule of S637 stay. The agent mock is pinned at 1b0843a34f35e7d85a48fede5907d140e78e5060 of civic-tech-pioneer/agentic-harness wherever a test names it. Leaves out: compare-and-set in attitudes.
-- PR body: `Fixes #164`, `Fixes #163`; `Refs` with what is open for one fixed in part.
-
-
 ## Sketched
 
 ## Done
@@ -35,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-28 (Deputy Scissors) S642 merged on r5 approve (r1 2/15, r2 1/11, r3 2/6, r4 0/4, r5 0/0; adversary BREACHED r1 to r3 (1 each), HELD r4; user-sim ACCEPTED r4; neither ran at r5, a confirmation of the reviewer's own fix). Decided: F-RAT-3 wins over F-SHA-4, so a member's row says only who they are until scores show; after loading, the page moves focus only if the person has not moved it. Both r3 blockers came from polish the deputy took along in r2. Accepted: Back resets unsaved text; R2.2, R2.3, P3.3, P3.4, all in TECHNICAL 8. Leftovers #167. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S637 merged on r2 approve (r1 7/11, r2 0/7; adversary BREACHED r1, HELD r2). The r2 user-sim REJECTED (1) rests only on R2.1, accepted at r1 as R1.5: two of the same creator's tabs that save different fields within about 0.12 s lose one. Decided: F-RAT-3 wins over F-PAG-1, the list shows others' counts only for a finished scale or after Show scores; a save lays only the changed fields over the newest stored copy, and a conflict on the same field needs a second press. Accepted R1.2 to R1.5, R2.2. Leftovers #164, #163. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S633 merged on r5 approve (r1 4/11, r2 1/8, r3 1/8, r4 1/4, r5 0/6; adversary BREACHED r1 to r4, all fixed, HELD r5; user-sim ACCEPTED at r5). A digit rated the wrong cell in four rounds; decided after r4: a digit rates only from a focused cell, worklist button, inspection or rate panel, never with focus elsewhere, and the page focuses the panel after the person opened a scale or rated. F-RAT-6 amended: a person takes a rating back on rating's page or in Attitudes. "Hide scores" holds until shown again or another scale. Accepted: the short flicker of scores when a dropped dimension is restored; R5.1 until S637. Leftovers #159, #160. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S628 merged on r2 approve (r1 1/11, r2 0/6; adversary HELD twice; user-sim REJECTED r1 (1), ACCEPTED r2). `attributions` answers only for what `inspect` shows on that scale (R1.1 fixed). Accepted and recorded: R1.3, R1.4, R1.5. Accepted, still to record: R2.1 (a read can rebuild the cell index), R2.2 (a drafted rating has no named mod), both in #153. Undo: cheap.
