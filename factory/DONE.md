@@ -194,3 +194,22 @@ Outcomes:
 - Constraints: C2 stays as it is. One save path for every write of a frame or a dimension, no guard per button. The digit rule of S633 and the draft rule of S637 stay. The agent mock is pinned at 1b0843a34f35e7d85a48fede5907d140e78e5060 of civic-tech-pioneer/agentic-harness wherever a test names it. Leaves out: compare-and-set in attitudes.
 - PR body: `Fixes #164`, `Fixes #163`; `Refs` with what is open for one fixed in part.
 - Done 2026-12-28 (PR #166; builder Codex, reviewer Claude; 5 rounds: r1 2/15, r2 1/11, r3 2/6, r4 0/4, r5 0/0; 8 hours from PR to merge). Digest: a save that did not store says so at the button and the field, muting an agent leaves a half-typed title alone, loading never takes the cursor from the person, and the members panel does not give away who rated. Leftovers #167.
+
+### S645: ratings keep saving fast while others rate, and the last small gaps on rating's page (#167, #134, #135, #140, #146, #147)
+Upkeep, within the cap (after S628, S633, S637 and S642). Sketched 2026-12-28 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: no boundary changes.
+Story: Merlijn rates eight cells with the number keys while a colleague rates too. His ratings are stored as fast as when he is alone, and after the last one he sees where he is.
+
+Outcomes:
+1. Eight ratings typed in a row, with one outside rating a second, are all stored within twice the time they take on a quiet scale (today about 50 s). Find the cause first and write it in TECHNICAL; a kept probe measures both. None is lost or stored twice, and the page still shows the outside ratings.
+2. The rated count never says all entries are rated while ratings are still being saved.
+3. After the last digit of a scale, the heading that gets the focus is in view at 375 and 1280 px.
+4. A dimension that was dropped in another tab while it is edited: Save says so beside its button and stores nothing until the person presses again or restores it.
+5. When one scale's read fails for a moment, its change still reaches the subscribers on the retry, also when another scale of the same space was read (#134).
+6. The rest of #167, except the check in a headed browser (r2 P2.9) and the ids of `openedScales`; the missing tests of #135, #140, #146 and #147.
+
+- Design (`deputy compares`; the page as it is, no new layout). Works at 375 px and by keyboard.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`.
+- Constraints: C2 stays as it is. The digit rule of S633, the draft rule of S637, and the focus and Escape rules of S642 stay: change no line of them unless an outcome needs it, and say so in the PR. Order: a rating the person typed later on the same cell wins. Leaves out: any change in attitudes; if outcome 1 needs one, stop and say what.
+- PR body: `Fixes #134`, `Fixes #135`, `Fixes #140`, `Fixes #146`, `Fixes #147`, `Refs #167` with what stays open.
+
+Digest: rating#169, b9689880, 2026-12-28. Eight ratings in a row are stored in 0.42 to 0.57 s on the real programs, alone or with an outside rater (main 0.94 to 1.16 s); a refused rating stays told under its entry's title; a failed read no longer loses a scale's change. Closed #134, #135, #140, #146, #147; #167 stays open for the headed browser check and the ids of `openedScales`; leftovers #170.
