@@ -3349,6 +3349,24 @@ mod tests {
     }
 
     #[test]
+    fn adv_s645_failed_discovery_read_loses_untracked_shared_scale() {
+        let selected = std::collections::BTreeSet::from(["shared:s".to_string()]);
+        let mut retained = std::collections::BTreeMap::from([("b".into(), "shared:s".into())]);
+        let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
+        let mut unread = std::collections::BTreeMap::<String, Vec<String>>::new();
+        let mut complete = true;
+        FrameFold { index: &mut retained, by_space: &mut by_space, unread: &mut unread, complete: &mut complete }
+            .add("b", Some("shared:s"), Some("shared:s"), Ok("shared:s"), Some(&selected));
+        complete = false; // lib.rs:2776 discovery read failed
+        assert!(!complete);
+        let pending: Vec<String> = unread.remove("shared:s").unwrap_or_default();
+        let (first, still) = pending_scale_events(&by_space["shared:s"], &pending, true);
+        assert_eq!(first, ["b"]);
+        let (retry, _) = pending_scale_events(&["b".into(), "c".into()], &still, false);
+        assert_eq!(retry, ["c"], "c's change was never emitted");
+    }
+
+    #[test]
     fn s645_ac2_f_api_1_incomplete_frame_fold_holds_marker_and_skips_withdrawn_space() {
         let selected = std::collections::BTreeSet::from(["x".into()]);
         let mut index = std::collections::BTreeMap::from([
