@@ -317,11 +317,14 @@ test('s642_r1_lost_dimension_write_preserves_the_typed_name', async () => {
   expect(input(root, 'Name').value).toBe('My impact');
 });
 
-test('s642_r1_save_dimension_does_not_restore_a_remote_drop', async () => {
+test('s645_f_scl_3_remote_drop_needs_a_second_press_before_saving_the_edit', async () => {
   const { root, calls, changeDim } = mount();
   await open(root);
   type(input(root, 'Name'), 'My impact');
   changeDim({ dropped: true });
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Not saved: Dimension changed elsewhere'));
+  expect(calls.some(call => call.name === 'api.set-dim')).toBe(false); // F-SCL-3: first press stores nothing.
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-dim')).toBe(true));
   expect(calls.find(call => call.name === 'api.set-dim')!.args.dimension.dropped).toBe(true);
