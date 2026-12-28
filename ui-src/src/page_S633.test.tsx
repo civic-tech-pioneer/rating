@@ -214,6 +214,20 @@ test('d0_2_retracts_a_local_self_rating_and_keeps_taken_back_through_events', as
   expect(root.textContent).toContain('Your rating: none');
   expect(document.activeElement).toBe(root.querySelector('.inspect-rate input[type="range"]'));
 });
+test('s645_r1b_f_rat_6_retract_waits_for_a_queued_rating_of_the_same_cell', async () => {
+  let releaseRate!: () => void;
+  const rateGate = new Promise<void>(resolve => { releaseRate = resolve; });
+  const { root, calls } = mount({ rateGate });
+  await openCell(root);
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as')).toBe(true));
+  root.querySelector<HTMLButtonElement>('.retract-own')!.click();
+  expect(calls.some(call => call.name === 'api.retract')).toBe(false); // F-RAT-6: Retract waits behind the rating.
+  releaseRate();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.retract')).toBe(true));
+  await vi.waitFor(() => expect(root.textContent).toContain('Taken back.'));
+  expect(root.textContent).toContain('Your rating: none');
+});
 test('d0_2_retract_refusal_keeps_the_rating_and_names_self_consent', async () => {
   const { root } = mount({ retractError: 'self_state_not_granted' });
   await openCell(root);

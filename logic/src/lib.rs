@@ -3471,6 +3471,21 @@ mod tests {
     }
 
     #[test]
+    fn s645_r1b_f_api_1_stop_before_emit_keeps_old_print_for_retry() {
+        let state = std::cell::RefCell::new(std::collections::BTreeMap::from([(
+            "rating-space-print:x".to_string(), b"old".to_vec(),
+        )]));
+        let first = step_space_events(
+            "x", &["a".into()], &[], true, Some("new"),
+            |key| state.borrow().get(key).cloned(),
+            |key, value| { state.borrow_mut().insert(key.into(), value.to_vec()); Ok(()) },
+        ).unwrap();
+        assert_eq!(first, ["a"]);
+        // Simulate a host stop here, before the caller sends the planned event.
+        assert_eq!(state.borrow()["rating-space-print:x"], b"old"); // F-API-1: retry must still see the moved print.
+    }
+
+    #[test]
     fn s645_ac2_f_api_1_incomplete_frame_fold_holds_marker_and_skips_withdrawn_space() {
         let selected = std::collections::BTreeSet::from(["x".into()]);
         let mut index = std::collections::BTreeMap::from([
