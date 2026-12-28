@@ -20,7 +20,10 @@ test('regress_S645_queued_panel_overwrites_later_cell_digit', async () => {
     if (name === 'api.run-demo') return { err: 'not_demo' };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions, entries, roles: [] } };
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? entries.filter(entry => !saved.has(entry.subject)).map(entry => ({ subject: entry.subject, dimension: 'd', need: 'rate', reason: '', priority: 1 })) : [] };
-    if (name === 'api.inspect') return { ok: [] };
+    if (name === 'api.inspect') {
+      const value = saved.get(args.subject);
+      return { ok: value === undefined ? [] : [{ id: `a:${args.subject}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: 1 }] };
+    }
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.attributions') return { ok: [] };
     if (name === 'api.rate-as') {
       // The host stores in the order the page sends; only the first reply is slow (a slow C1).

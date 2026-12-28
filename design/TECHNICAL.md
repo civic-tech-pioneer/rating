@@ -616,7 +616,12 @@ have a read in flight, so each digit waited behind C1 reads of the scale,
 cells, scores and worklists. The one write queue now drains panel, matrix and inspection ratings and inspection retractions in the order given
 and reconciles in one final refresh. Event reads may finish in any order
 relative to the write reply; local work choices and editor drafts survive
-those reads, and progress says saving until the final reconciliation.
+those reads, and progress says saving until the final reconciliation. The queue
+tells every refused rating or Retract once in that cell's open inspection, or at
+page level under its last known entry title; only another action on that cell,
+dismissal or leaving the scale removes it. A later successful write or read
+cannot erase that refusal, and the inspection shows stored ratings plus the
+save's note when it opens on its own cell.
 
 Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
