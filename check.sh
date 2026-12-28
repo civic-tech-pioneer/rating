@@ -69,6 +69,7 @@ if [ -f wit/world.wit ]; then
   # The built page in a browser: Playwright's own lookup, or $CHROMIUM when set.
   if python3 -c 'import playwright' 2>/dev/null; then
     step python3 tests/page_flow.py  # slow: only a browser shows the page's refusals and handoff links.
+    step python3 tests/regress_S645_inspect_order.py  # delayed inspection replies and matrix choices.
     step python3 tests/regress_S645_fast_rate.py  # slow: real C1 and a same-scale outside update prove eight page saves stay fast.
   else echo "== tests/page_flow.py: python playwright not installed: skipped"; fi
 fi

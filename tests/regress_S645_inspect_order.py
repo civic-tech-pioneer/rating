@@ -13,10 +13,10 @@ MOCK = r"""
 const frame={title:'Backlog',purpose:'','open-entries':true,preset:null,archived:false,muted:[]};
 const dim={id:'d',name:'Impact',description:'',low:'little',high:'large',direction:'value',weight:1000,dropped:false};
 const entries=Array.from({length:3},(_,i)=>({id:`e${i}`,subject:`item${i}`,title:`Entry ${i}`,body:'',link:null,origin:'page'}));
-const own=new Map(); let handler=()=>{}; let seq=0; const slow=[];
+const own=new Map(); let handler=()=>{}; let seq=0; const slow=[]; let inspectDelay=0,writeDelay=0;
 const row=(s)=>({author:'self',basis:'opinion',id:`a:${own.get(s).seq}`,seq:own.get(s).seq,source:'rating page',state:'stated',value:own.get(s).milli,voice:'self'});
 const lens={population:'both',basis:'both'};
-window.probe={slowNextInspect(ms){slow.push(ms)},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
+window.probe={slowNextInspect(ms){slow.push(ms)},setDelays(inspect,write){inspectDelay=inspect;writeDelay=write},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
 window.watane={on:next=>handler=next,call:async(name,args)=>{
  if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:3,'own-rated':own.size,ratings:null,splits:null}]};
  if(name==='api.run-demo')return {err:'not_demo'};
@@ -27,11 +27,11 @@ window.watane={on:next=>handler=next,call:async(name,args)=>{
  if(name==='api.attributions')return {ok:args.ids.map(id=>({id,'named-mod':null,'stated-by':'local/rating'}))};
  if(name==='api.inspect'){
    const snapshot=own.has(args.subject)?[row(args.subject)]:[];
-   const ms=slow.shift(); if(ms)await new Promise(r=>setTimeout(r,ms));
+   const ms=slow.shift()??inspectDelay; if(ms)await new Promise(r=>setTimeout(r,ms));
    return {ok:snapshot};
  }
- if(name==='api.rate-as'){own.set(args.subject,{milli:args.value.milli,seq:++seq});handler({type:'event',function:'scores-changed',args:{scale:'s'}});return {ok:`a:${seq}`}}
- if(name==='api.retract'){own.delete(args.subject);return {ok:null}}
+ if(name==='api.rate-as'){if(writeDelay)await new Promise(r=>setTimeout(r,writeDelay));own.set(args.subject,{milli:args.value.milli,seq:++seq});handler({type:'event',function:'scores-changed',args:{scale:'s'}});return {ok:`a:${seq}`}}
+ if(name==='api.retract'){if(writeDelay)await new Promise(r=>setTimeout(r,writeDelay));own.delete(args.subject);return {ok:null}}
  return {err:'unexpected call'};
 }};
 """
@@ -96,6 +96,45 @@ def other_cell(browser, url, width):
             width, "Entry 0's inspection carries Entry 1's digit", now)
 
 
+def delayed_choices(browser, url, width):
+    """Every inspect reply takes 3 s and every write 1.5 s, across two cells and a retract."""
+    view = opened(browser, url, width)
+    view.evaluate('window.probe.setDelays(3000,1500)')
+
+    def await_state(subject, digit, expected, note):
+        deadline = time.monotonic() + 13
+        last = None
+        while time.monotonic() < deadline:
+            if view.locator('.inspect-rate').count():
+                last = shown(view)
+                stored = view.evaluate('window.probe.own')
+                if (f'Entry {subject}' in last['head'] and last['your'] == f'Your rating: {digit}'
+                    and last['slider'] == str(5 if digit == 'none' else digit)
+                    and last['pressed'] == ([] if digit == 'none' else [str(digit)])
+                    and note in last['text'] and stored == expected):
+                    return
+            time.sleep(0.2)
+        raise AssertionError((width, subject, digit, expected, note, last, view.evaluate('window.probe.own')))
+
+    def type_cell(subject, digit):
+        cell = view.locator(f'tr[data-subject="item{subject}"] button[data-dimension="d"]')
+        cell.focus()
+        view.keyboard.press(str(digit))
+
+    type_cell(0, 5)
+    await_state(0, 5, {'item0': 5000}, 'Counts now.')
+    type_cell(1, 7)
+    time.sleep(0.6)
+    waiting = shown(view)
+    assert 'Entry 0' in waiting['head'] and waiting['slider'] == '5' and 'Counts now.' in waiting['text'], (width, waiting)
+    await_state(1, 7, {'item0': 5000, 'item1': 7000}, 'Counts now.')
+    view.locator('.retract-own').click()
+    await_state(1, 'none', {'item0': 5000}, 'Taken back.')
+    type_cell(0, 8)
+    await_state(0, 8, {'item0': 8000}, 'Counts now.')
+    view.close()
+
+
 def main():
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT / 'ui')))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -105,7 +144,7 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(args=['--no-sandbox'])
             for width in (375, 1280):
-                for check in (same_cell_twice, other_cell):
+                for check in (same_cell_twice, other_cell, delayed_choices):
                     try:
                         check(browser, url, width)
                     except AssertionError as error:

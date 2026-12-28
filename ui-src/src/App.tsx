@@ -577,15 +577,16 @@ export default function App() {
     await call('allow-kind', { scale: current.id, kind: existingKind() });
     await refresh();
   });
+  type RatingOutcome = { ok: true; note: string } | { ok: false; error: string };
   type RatingJob = { scale: string; subject: string; dimension: string;
-    inspected?: { version: number; space: string } } & (
+    inspected?: { version: number; space: string; counted: boolean; matrix: boolean };
+    settle?: (outcome: RatingOutcome) => void } & (
     | { kind: 'rate'; digit: number; basis: string; staged: boolean; panel?: Work }
     | { kind: 'retract' }
   );
   const rateQueue: RatingJob[] = [];
   const originalWorkOrder = new Map<string, number>();
   let draining = false;
-  let inspectionQueued = false;
   const enqueueRating = (job: RatingJob) => {
     rateQueue.push(job);
     setPendingSaves(count => count + 1);
@@ -596,6 +597,8 @@ export default function App() {
       do {
         while (rateQueue.length) {
           const next = rateQueue.shift()!;
+          let outcome: RatingOutcome = { ok: true, note: next.kind === 'retract' ? 'Taken back.'
+            : next.staged ? 'Saved on this home. Share to count.' : 'Counts now.' };
           try {
             if (next.kind === 'retract') {
               await call('retract', { scale: next.scale, subject: next.subject, dimension: next.dimension });
@@ -624,9 +627,15 @@ export default function App() {
               }
             }
           } catch (reason) {
+            const where = next.inspected?.space ?? scale()?.space ?? space();
+            const refusal = next.kind === 'retract' ? message(reason, where) : saveMessage(reason, where);
+            outcome = { ok: false, error: refusal };
             if (next.inspected) {
-              if (next.inspected.version === inspectionChoiceVersion)
-                setInspectionError(next.kind === 'retract' ? message(reason, next.inspected.space) : saveMessage(reason, next.inspected.space));
+              if (next.inspected.version === inspectionChoiceVersion && scale()?.id === next.scale &&
+                  inspection()?.subject === next.subject && inspection()?.dimension === next.dimension)
+                setInspectionError(refusal);
+              else if (!next.inspected.matrix || next.inspected.version !== inspectionChoiceVersion)
+                fail(`${label(next.subject)}: ${refusal}`, where);
             } else if (next.kind === 'rate' && next.panel) {
               const panel = next.panel;
               if (!next.staged && reason instanceof Error && reason.message === 'self_state_not_granted') {
@@ -639,7 +648,8 @@ export default function App() {
               setActive(restored[0] ?? null);
             }
           } finally {
-            if (next.inspected) setInspectionSaving(count => count - 1);
+            next.settle?.(outcome);
+            if (next.inspected?.counted) setInspectionSaving(count => count - 1);
             setPendingSaves(count => count - 1);
           }
         }
@@ -648,7 +658,6 @@ export default function App() {
       } while (rateQueue.length);
       draining = false;
       setSettlingRatings(false);
-      if (inspectionQueued) { setBusy(false); inspectionQueued = false; }
       if (autoPick) setActive(current => current ?? ownWork()[0] ?? null);
     })();
   };
@@ -679,21 +688,32 @@ export default function App() {
     enqueueRating({ kind: 'rate', scale: current.id, subject: item.subject, dimension: item.dimension, digit,
       basis: assessment() ? 'assessment' : 'opinion', staged: sharedNow(), panel: item });
   };
-  const inspect = async (subject: string, dimension: string, chosenDigit?: number) => run(async () => {
+  const inspect = async (subject: string, dimension: string, chosenDigit?: number,
+    choiceVersion = ++inspectionChoiceVersion, settled?: Promise<RatingOutcome>) => run(async () => {
     const current = scale(); if (!current) return;
     const version = navigationVersion;
-    const records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
-    if (version !== navigationVersion) return;
+    const stillCurrent = () => version === navigationVersion && choiceVersion === inspectionChoiceVersion;
+    let records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
+    if (!stillCurrent()) return;
+    const outcome = await settled;
+    if (!stillCurrent()) return;
+    if (outcome?.ok && chosenDigit !== undefined &&
+        records.find(row => isOwn(row) && row.value !== null)?.value !== chosenDigit * 1000) {
+      records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
+      if (!stillCurrent()) return;
+    }
     await fetchAttributions(current.id, records.filter(row => showScores() || isOwn(row)), version);
     await refreshJudgeAnnotations(current.id, version);
-    if (version !== navigationVersion) return;
+    if (!stillCurrent()) return;
     setInspection({ subject, title: label(subject), dimension, records });
     setInspectionDigit(chosenDigit ?? (records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
-    if (chosenDigit === undefined) { setInspectionNote(''); setInspectionError(''); }
+    setInspectionNote(outcome?.ok ? outcome.note : '');
+    setInspectionError(outcome && !outcome.ok ? outcome.error : '');
     writeAddress(current.id, subject, dimension);
     queueMicrotask(() => { inspectionEl?.scrollIntoView?.({ block: 'start' }); inspectionSlider?.focus(); });
   });
   const closeInspection = () => {
+    ++inspectionChoiceVersion;
     const open = inspection();
     setInspection(null); setInspectionNote(''); setInspectionError('');
     if (open) {
@@ -702,14 +722,21 @@ export default function App() {
     }
   };
   let inspectionChoiceVersion = 0;
-  const queueInspected = (subject: string, dimension: string, digit: number, basis: string) => {
-    const current = scale(); if (!current) return;
+  const queueInspected = (subject: string, dimension: string, digit: number, basis: string, matrix = false) => {
+    const current = scale(); if (!current) return null;
     const choiceVersion = ++inspectionChoiceVersion;
-    setInspectionDigit(digit);
-    setInspectionNote(''); setInspectionError(''); setError('');
-    setInspectionSaving(count => count + 1); setBusy(true); inspectionQueued = true;
+    const counted = inspection()?.subject === subject && inspection()?.dimension === dimension;
+    if (counted) {
+      setInspectionDigit(digit);
+      setInspectionNote(''); setInspectionError('');
+      setInspectionSaving(count => count + 1);
+    }
+    setError('');
+    let settle!: (outcome: RatingOutcome) => void;
+    const settled = new Promise<RatingOutcome>(resolve => { settle = resolve; });
     enqueueRating({ kind: 'rate', scale: current.id, subject, dimension, digit, basis, staged: sharedNow(),
-      inspected: { version: choiceVersion, space: current.space } });
+      inspected: { version: choiceVersion, space: current.space, counted, matrix }, settle });
+    return { choiceVersion, settled };
   };
   const rateInspected = (digit: number) => {
     const open = inspection(); if (!open) return;
@@ -719,9 +746,9 @@ export default function App() {
     const current = scale(); const open = inspection(); if (!current || !open || sharedNow()) return;
     const choiceVersion = ++inspectionChoiceVersion;
     setInspectionNote(''); setInspectionError(''); setError('');
-    setInspectionSaving(count => count + 1); setBusy(true); inspectionQueued = true;
+    setInspectionSaving(count => count + 1);
     enqueueRating({ kind: 'retract', scale: current.id, subject: open.subject, dimension: open.dimension,
-      inspected: { version: choiceVersion, space: current.space } });
+      inspected: { version: choiceVersion, space: current.space, counted: true, matrix: false } });
   };
   const demo = async () => {
     const navigation = beginNavigation();
@@ -1073,8 +1100,8 @@ export default function App() {
         event.preventDefault();
         const dimension = cell.dataset.dimension!;
         const basis = selectedCell(subject, dimension)?.ratings.find(row => isOwn(row) && row.value !== null)?.basis ?? 'opinion';
-        queueInspected(subject, dimension, digit, basis);
-        void inspect(subject, dimension, digit);
+        const queued = queueInspected(subject, dimension, digit, basis, true);
+        if (queued) void inspect(subject, dimension, digit, queued.choiceVersion, queued.settled);
         return;
       }
       const focusedWork = target.closest<HTMLButtonElement>('.work-panel button[data-subject]');
@@ -1140,14 +1167,14 @@ export default function App() {
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''}{memberState(member, !!scale() && showScores()) ? ` · ${memberState(member, !!scale() && showScores())}` : ''}</li>}</For></ul><Show when={!scale() || !showScores()}><p>What members shared shows inside a scale once its scores show.</p></Show></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
-    <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setCheckingLink(false); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
+    <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setCheckingLink(false); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy() || pendingSaves() > 0}>Open Eisenhower scale</button></div></section></Show>
     <Show when={scale()}>{current => <>
       <div class="actions"><button class="secondary" onClick={() => showList()} disabled={pendingSaves() > 0}>All scales</button><button class="secondary" onClick={() => { const next = !showScores(); const id = current().id; setScoresChosen(next); setScoresHiddenByChoice(!next); setShowScores(next); setOpenedScales(previous => next ? previous.includes(id) ? previous : [...previous, id] : previous.filter(item => item !== id)); setHiddenScales(previous => next ? previous.filter(item => item !== id) : previous.includes(id) ? previous : [...previous, id]); }}>{showScores() ? 'Hide scores' : 'Show scores'}</button><button class="secondary" onClick={() => void run(async () => { await call('archive', { scale: current().id, on: true }); clearSelection(); setScale(null); await refresh(); })} disabled={pendingSaves() > 0}>Archive</button></div>
       <h2 class="scale-heading" tabIndex={-1} ref={el => { scaleHeadingEl = el; }}>{current().frame.title}</h2><p>{current().frame.purpose}</p>
       <Show when={sharedNow() && !active()}><section class="panel"><ShareBox /></section></Show>
       <Show when={!showScores()}><p class="progress-count" aria-live="polite"><strong>{progressLine()}</strong>{progressLine().endsWith('…') ? '' : '.'} Other ratings stay hidden until you rate every entry or show scores.</p></Show>
       <LensSwitch {...lens()} onChange={next => { setLens(next); void run(() => refresh(undefined, false)); }} />
-      <section class="panel"><h3>Entries</h3><Show when={sharedNow() ? ownKey() !== '' && current().creator === ownKey() : current().frame['open-entries'] || current().creator === 'page'} fallback={<p>Only the creator of this scale adds entries.</p>}><div class="form-row"><label>Title<input value={entryTitle()} onInput={event => setEntryTitle(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter' && !busy() && entryTitle().trim()) { event.preventDefault(); void createEntry(); } }} /></label><label>Link<input value={entryLink()} onInput={event => setEntryLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()} disabled={busy() || !entryTitle().trim()}>Create entry</button></div><label>Body<textarea value={entryBody()} onInput={event => setEntryBody(event.currentTarget.value)} /></label><div class="form-row"><label>Existing subject kind<input value={existingKind()} onInput={event => setExistingKind(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void allowKind()} disabled={busy() || !existingKind().trim()}>Request read access</button><label>Existing subject ID<input value={existingId()} onInput={event => setExistingId(event.currentTarget.value)} /></label><button onClick={() => void addExisting()} disabled={busy() || !existingId().trim()}>Add subject</button></div><p>Approve the requested kind on the <a href={attitudesUrl(scale()?.space ?? space())} target="_blank" rel="noopener">attitudes page</a> before adding another mod's subject.</p></Show></section>
+      <section class="panel"><h3>Entries</h3><Show when={sharedNow() ? ownKey() !== '' && current().creator === ownKey() : current().frame['open-entries'] || current().creator === 'page'} fallback={<p>Only the creator of this scale adds entries.</p>}><div class="form-row"><label>Title<input value={entryTitle()} onInput={event => setEntryTitle(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter' && !busy() && pendingSaves() === 0 && entryTitle().trim()) { event.preventDefault(); void createEntry(); } }} /></label><label>Link<input value={entryLink()} onInput={event => setEntryLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()} disabled={busy() || pendingSaves() > 0 || !entryTitle().trim()}>Create entry</button></div><label>Body<textarea value={entryBody()} onInput={event => setEntryBody(event.currentTarget.value)} /></label><div class="form-row"><label>Existing subject kind<input value={existingKind()} onInput={event => setExistingKind(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void allowKind()} disabled={busy() || pendingSaves() > 0 || !existingKind().trim()}>Request read access</button><label>Existing subject ID<input value={existingId()} onInput={event => setExistingId(event.currentTarget.value)} /></label><button onClick={() => void addExisting()} disabled={busy() || pendingSaves() > 0 || !existingId().trim()}>Add subject</button></div><p>Approve the requested kind on the <a href={attitudesUrl(scale()?.space ?? space())} target="_blank" rel="noopener">attitudes page</a> before adding another mod's subject.</p></Show></section>
       <Show when={showScores() && current().frame.preset === 'eisenhower'}><section class="panel"><h3>Eisenhower quadrants</h3><svg aria-label="Eisenhower quadrant plot" viewBox="0 0 400 240" class="quadrants"><path d="M200 0V240M0 120H400" stroke="currentColor" /><text x="45" y="30">schedule</text><text x="245" y="30">do</text><text x="45" y="150">drop</text><text x="245" y="150">delegate</text><text x="395" y="236" text-anchor="end" class="axis">urgency →</text><text x="4" y="12" class="axis">↑ importance</text><For each={scores().filter(row => row.quadrant)}>{row => <g class="quadrant-point" transform={`translate(${quadrantPoint(row).x},${quadrantPoint(row).y})`}><circle cx="0" cy="0" r="5" /><title>{label(row.subject)}</title></g>}</For></svg></section></Show>
       <div class="grid"><section class="panel table-scroll"><h3>Matrix and scores</h3><table><thead><tr><th>Entry</th><For each={visibleDimensions()}>{dim => <th>{dim.name}<br /><small>{dim.low} → {dim.high}</small></th>}</For><th>Score</th></tr></thead><tbody><For each={orderedEntries()}>{entry => <><tr data-subject={entry.subject} tabIndex={-1} classList={{ "linked-entry": linked()?.subject === entry.subject && !linked()?.dimension }} ref={el => rowEls.set(entry.subject, el)}><td data-label="Entry"><Subject id={entry.subject} title={entry.title} /><Show when={entry.link}>{link => <> · <a href={link()} target="_blank" rel="noopener noreferrer">link</a></>}</Show><br /><small>{entry.origin}</small><br /><button class="secondary" onClick={() => void removeEntry(entry.subject)}>Remove</button></td><For each={visibleDimensions()}>{dim => { const cell = () => visibleCell(entry.subject, dim.id); return <td data-label={dim.name}><div class="cell"><button class="secondary" data-dimension={dim.id} classList={{ changed: changed().has(`cell:${entry.subject}:${dim.id}`), "linked-cell": linked()?.subject === entry.subject && linked()?.dimension === dim.id }} onClick={() => void inspect(entry.subject, dim.id)}>{number(cell()?.mean ?? null) + ' · ' + plural(cell()?.count ?? 0, 'rating')}</button><Show when={showScores() && lens().voices === 'people-first' && cell()?.['decided-by']}><small>{cell()?.['decided-by'] === 'people' ? 'People decided' : 'Agents decided'}</small></Show><div class="dots" aria-label="Authored ratings"><For each={cell()?.ratings.filter(rating => rating.value !== null) ?? []}>{rating => <span class={`dot ${rating.voice === 'self' ? 'person' : 'agent'} ${rating.basis}${rating.state === 'pending' ? ' pending' : ''}`} data-voice={rating.voice} data-state={rating.state} title={`${attributionLabel(rating) ?? `${rating.author} · ${rating.voice}`} · ${rating.basis}${rating.state === 'pending' ? ' · pending, on this home only' : ''}: ${rating.value! / 1000}`} style={{ left: `${((rating.value! / 1000 - 1) / 8) * 100}%` }} />}</For></div><Show when={cell()?.split}><span class="split">Split</span></Show><Show when={cell()?.divergence}><span class="divergence">People ↔ agents</span></Show></div></td>; }}</For><td data-label="Score"><Show when={showScores()} fallback={<small class="hidden-score" title="Hidden until you rate every entry or show scores">hidden</small>}><span class="score" classList={{ changed: changed().has(`score:${entry.subject}`) }}>{selectedScore(entry.subject)?.place ? `#${selectedScore(entry.subject)?.place} · ` : ''}{number(selectedScore(entry.subject)?.['override-value'] != null ? selectedScore(entry.subject)!['override-value']! / 1000 : selectedScore(entry.subject)?.score ?? null)}</span><Show when={moved().get(entry.subject)}>{from => <small class="moved"> {from() > (selectedScore(entry.subject)?.place ?? 0) ? '↑' : '↓'} from #{from()}</small>}</Show><Show when={selectedScore(entry.subject)?.['override-value'] != null}><small> override · computed {number(selectedScore(entry.subject)?.score ?? null)}</small></Show><div class="parts"><Show when={rowParts(selectedScore(entry.subject), dimsOf()).some(part => part.share !== null)}><div class="share-bar" role="img" aria-label={`Share of the score: ${rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null).map(part => `${part.name} ${percent(part.share!)}`).join(', ')}`}><For each={rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null)}>{(part, index) => <span class={`share share-${index() % 3}`} style={{ width: percent(part.share!) }} title={`${part.name} ${percent(part.share!)}`} />}</For></div></Show><Show when={phone()}><ul class="part-list share-list"><For each={rowParts(selectedScore(entry.subject), dimsOf()).filter(part => part.share !== null)}>{part => <li><strong>{part.name}</strong> {percent(part.share!)} of score</li>}</For></ul></Show><details class="part-details" open={!phone()}><summary>Parts and formula</summary><small>Value {number(selectedScore(entry.subject)?.value ?? null)} × factor {number(selectedScore(entry.subject)?.factor ?? null)} ÷ cost {number(selectedScore(entry.subject)?.cost ?? null)}</small><br /><small>{selectedScore(entry.subject)?.quadrant}</small><Show when={selectedScore(entry.subject)?.missing.length}><small> · missing: {selectedScore(entry.subject)?.missing.join(', ')}</small></Show><ul class="part-list"><For each={rowParts(selectedScore(entry.subject), dimsOf())}>{(part) => <li><strong>{part.name}</strong> <small>{part.direction}</small> · {plural(part.count, 'rating')} · mean {number(part.mean)} · spread {number(part.spread)}<Show when={part.share !== null}> · <strong>{percent(part.share!)} of score</strong></Show></li>}</For></ul></details><button class="secondary" onClick={() => setInside(inside() === entry.subject ? null : entry.subject)} aria-expanded={inside() === entry.subject}>Inside view</button></div><details class="override" open={!phone()}><summary>Creator override</summary><label>Creator override<input type="number" min="0.001" max="9" step="0.001" value={overrideText()[entry.subject] ?? ''} onInput={event => setOverrideText({ ...overrideText(), [entry.subject]: event.currentTarget.value })} /></label><button class="secondary" onClick={() => void setOverride(entry.subject)}>Set / clear override</button></details></Show></td></tr><Show when={showScores() && inside() === entry.subject}><tr class="inside-row"><td colSpan={current().dimensions.filter(dim => !dim.dropped).length + 2}><InsidePanel subject={entry.subject} /></td></tr></Show></>}</For></tbody></table></section>
       <section class="panel work-panel"><aside aria-label="Worklist"><h2>Your next ratings</h2><For each={ownWorkRows}>{item => <p><button class="secondary" data-subject={item.subject} data-dimension={item.dimension} onClick={() => pick(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button></p>}</For><Show when={showScores()}><h3>Splits and second looks</h3><For each={workRows.filter(item => item.need !== 'rate')}>{item => <p><button class="secondary" data-subject={item.subject} data-dimension={item.dimension} onClick={() => pick(item)}>{label(item.subject)} · {current().dimensions.find(dim => dim.id === item.dimension)?.name}</button> {item.need} · {item.reason}</p>}</For></Show></aside><Show when={!phone()}><RatePanel /></Show></section></div>
