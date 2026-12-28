@@ -2846,8 +2846,8 @@ impl changes::Guest for Mod {
         for space in spaces {
             let scales = by_space.remove(&space).unwrap_or_default();
             let missed = unread.remove(&space).unwrap_or_default();
-            let listing_complete = !failed_listings.contains(&space)
-                && !(shared_listing_unknown && shared::is_shared(&space));
+            let listing_complete =
+                space_listing_complete(&space, &failed_listings, shared_listing_unknown);
             let print = read_space_print(&space).await;
             if print.is_none() {
                 complete = false;
@@ -2993,6 +2993,14 @@ fn pending_scale_events(
 struct SpaceEventStep {
     events: Vec<String>,
     writes: Vec<(String, Vec<u8>)>,
+}
+
+fn space_listing_complete(
+    space: &str,
+    failed_listings: &std::collections::BTreeSet<String>,
+    shared_listing_unknown: bool,
+) -> bool {
+    !failed_listings.contains(space) && !(shared_listing_unknown && shared::is_shared(space))
 }
 
 /// One space's checked frames, unread misses and print form one pure state plan.
@@ -3439,6 +3447,15 @@ mod tests {
         assert_eq!(state.borrow()["rating-space-print:shared:s"], b"new");
         assert!(step(&["b".into(), "c".into()], &[], true).is_empty());
         assert_eq!(writes.get(), 1, "unchanged space state is not rewritten");
+    }
+
+    #[test]
+    fn s645_r2_listing_completeness_is_per_space() {
+        let failed = std::collections::BTreeSet::from(["shared:failed".to_string()]);
+        assert!(!space_listing_complete("shared:failed", &failed, false));
+        assert!(!space_listing_complete("shared:other", &failed, true));
+        assert!(space_listing_complete("shared:other", &failed, false));
+        assert!(space_listing_complete("local", &failed, true));
     }
 
     #[test]

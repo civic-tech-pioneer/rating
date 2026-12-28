@@ -133,6 +133,22 @@ test('s645_f_pag_3_enter_in_entry_title_submits_once', async () => {
   await vi.waitFor(() => expect(calls.filter(name => name === 'api.create')).toHaveLength(1)); // F-PAG-3: Enter creates the shown entry once.
 });
 
+test('s645_r2_pending_rating_keeps_entry_creation_locked', async () => {
+  const { root, calls, releaseFirst } = mount();
+  await vi.waitFor(() => expect(root.textContent).toContain('8 entries'));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('8 entries'))!.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+  const title = Array.from(root.querySelectorAll('label')).find(label => label.textContent?.trim() === 'Title')!.querySelector('input')!;
+  title.value = 'New idea'; title.dispatchEvent(new Event('input', { bubbles: true }));
+  root.querySelector<HTMLButtonElement>('.rate-panel .actions button')!.click();
+  const create = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Create entry')!;
+  await vi.waitFor(() => expect(create.disabled).toBe(true));
+  title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(calls).not.toContain('api.create');
+  releaseFirst();
+  await vi.waitFor(() => expect(create.disabled).toBe(false));
+});
+
 test('s645_f_rat_3_mismatched_deep_link_never_paints_the_wrong_scale', async () => {
   history.replaceState(null, '', '/?space=another&scale=s');
   let release!: () => void;

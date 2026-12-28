@@ -620,6 +620,8 @@ those reads, and progress says saving until the final reconciliation.
 
 Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
+If the host interleaves a member frame write between a listing read and its print read, the print can advance before that listing sees the new scale.
+If `sharing::spaces` omits a still-readable indexed shared space, a full walk can save its print without discovering an unopened scale there.
 Those values were saved while readable; the checked C1-SP set gates every
 later use, and rating does not return the stored values to a caller.
 With a missing or damaged scale-space index and a transient frame failure in the same full walk, a neighbor can advance the print before that scale's event is recorded.
