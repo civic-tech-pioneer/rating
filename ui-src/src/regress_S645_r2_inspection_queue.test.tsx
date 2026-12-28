@@ -20,7 +20,12 @@ test('s645_r2_late_inspect_read_does_not_show_an_older_digit', async () => {
     if (name === 'api.run-demo') return { err: 'not_demo' };
     if (name === 'api.get') return { ok: { id: 's', space: 'default', creator: 'page', frame, dimensions, entries, roles: [] } };
     if (name === 'api.worklist') return { ok: args.taker === 'self' ? entries.filter(entry => !saved.has(entry.subject)).map(entry => ({ subject: entry.subject, dimension: 'd', need: 'rate', reason: '', priority: 1 })) : [] };
-    if (name === 'api.inspect') { if (inspects++ === 0) await oldGate; return { ok: [] }; }
+    if (name === 'api.inspect') {
+      const value = saved.get(args.subject);
+      const records = value === undefined ? [] : [{ id: `a:${args.subject}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: 1 }];
+      if (inspects++ === 0) await oldGate;
+      return { ok: records };
+    }
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.attributions' || name === 'api.agent-judges') return { ok: [] };
     if (name === 'api.rate-as') { saved.set(args.subject, args.value.milli); return { ok: args.subject }; }
     return { err: 'unexpected call' };

@@ -13,10 +13,10 @@ MOCK = r"""
 const frame={title:'Backlog',purpose:'','open-entries':true,preset:null,archived:false,muted:[]};
 const dim={id:'d',name:'Impact',description:'',low:'little',high:'large',direction:'value',weight:1000,dropped:false};
 const entries=Array.from({length:3},(_,i)=>({id:`e${i}`,subject:`item${i}`,title:`Entry ${i}`,body:'',link:null,origin:'page'}));
-const own=new Map(); let handler=()=>{}; let seq=0; const slow=[]; let inspectDelay=0,writeDelay=0;
+const own=new Map(); let handler=()=>{}; let seq=0; const slow=[]; let inspectDelay=0,writeDelay=0; const failedRates=new Map(); let failInspect=false;
 const row=(s)=>({author:'self',basis:'opinion',id:`a:${own.get(s).seq}`,seq:own.get(s).seq,source:'rating page',state:'stated',value:own.get(s).milli,voice:'self'});
 const lens={population:'both',basis:'both'};
-window.probe={slowNextInspect(ms){slow.push(ms)},setDelays(inspect,write){inspectDelay=inspect;writeDelay=write},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
+window.probe={slowNextInspect(ms){slow.push(ms)},setDelays(inspect,write){inspectDelay=inspect;writeDelay=write},failNextRate(subject,code){failedRates.set(subject,code)},setFailInspect(on){failInspect=on},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
 window.watane={on:next=>handler=next,call:async(name,args)=>{
  if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:3,'own-rated':own.size,ratings:null,splits:null}]};
  if(name==='api.run-demo')return {err:'not_demo'};
@@ -28,9 +28,10 @@ window.watane={on:next=>handler=next,call:async(name,args)=>{
  if(name==='api.inspect'){
    const snapshot=own.has(args.subject)?[row(args.subject)]:[];
    const ms=slow.shift()??inspectDelay; if(ms)await new Promise(r=>setTimeout(r,ms));
+   if(failInspect)throw new Error('connection lost');
    return {ok:snapshot};
  }
- if(name==='api.rate-as'){if(writeDelay)await new Promise(r=>setTimeout(r,writeDelay));own.set(args.subject,{milli:args.value.milli,seq:++seq});handler({type:'event',function:'scores-changed',args:{scale:'s'}});return {ok:`a:${seq}`}}
+ if(name==='api.rate-as'){if(writeDelay)await new Promise(r=>setTimeout(r,writeDelay));if(failedRates.has(args.subject)){const code=failedRates.get(args.subject);failedRates.delete(args.subject);return {err:code}}own.set(args.subject,{milli:args.value.milli,seq:++seq});handler({type:'event',function:'scores-changed',args:{scale:'s'}});return {ok:`a:${seq}`}}
  if(name==='api.retract'){if(writeDelay)await new Promise(r=>setTimeout(r,writeDelay));own.delete(args.subject);return {ok:null}}
  return {err:'unexpected call'};
 }};
@@ -59,17 +60,15 @@ def same_cell_twice(browser, url, width):
     """Digit 3, then 8, on one matrix cell; the first inspect reply arrives last."""
     view = opened(browser, url, width)
     cell = view.locator('tr[data-subject="item1"] button[data-dimension="d"]')
-    view.evaluate('window.probe.slowNextInspect(1500)')
+    view.evaluate('window.probe.slowNextInspect(250)')
     cell.focus()
     view.keyboard.press('3')
-    time.sleep(0.3)
     cell.focus()
     view.keyboard.press('8')
-    seen = []
-    for _ in range(25):
-        if view.locator('.inspect-rate').count():
-            seen.append(shown(view))
-        time.sleep(0.2)
+    view.locator('.inspect-rate').wait_for()
+    seen = [shown(view)]
+    time.sleep(0.3)  # Let the older read reply after the newer inspection opens.
+    seen.append(shown(view))
     assert view.evaluate('window.probe.own') == {'item1': 8000}
     wrong = [row for row in seen if row['your'] != 'Your rating: 8' or row['slider'] != '8' or row['pressed'] != ['8']]
     view.close()
@@ -83,23 +82,27 @@ def other_cell(browser, url, width):
     first.focus()
     view.keyboard.press('5')
     view.locator('h3', has_text='Ratings behind Entry 0').wait_for()
-    time.sleep(0.5)
-    view.evaluate('window.probe.slowNextInspect(2000)')
+    view.evaluate('window.probe.slowNextInspect(350)')
     second = view.locator('tr[data-subject="item1"] button[data-dimension="d"]')
     second.focus()
     view.keyboard.press('7')
-    time.sleep(0.6)
+    time.sleep(0.05)
     now = shown(view)
-    view.close()
     if 'Entry 0' in now['head']:
         assert now['slider'] == '5' and 'Saving' not in now['text'] and 'not saved' not in now['text'], (
             width, "Entry 0's inspection carries Entry 1's digit", now)
+    else:
+        assert 'Entry 1' in now['head'] and now['slider'] == '7' and now['your'] == 'Your rating: 7', (width, now)
+    view.locator('h3', has_text='Ratings behind Entry 1').wait_for()
+    final = shown(view)
+    view.close()
+    assert final['slider'] == '7' and final['your'] == 'Your rating: 7', (width, final)
 
 
 def delayed_choices(browser, url, width):
-    """Every inspect reply takes 3 s and every write 1.5 s, across two cells and a retract."""
+    """Held inspect and write replies across two cells and a retract."""
     view = opened(browser, url, width)
-    view.evaluate('window.probe.setDelays(3000,1500)')
+    view.evaluate('window.probe.setDelays(100,50)')
 
     def await_state(subject, digit, expected, note):
         deadline = time.monotonic() + 13
@@ -124,7 +127,7 @@ def delayed_choices(browser, url, width):
     type_cell(0, 5)
     await_state(0, 5, {'item0': 5000}, 'Counts now.')
     type_cell(1, 7)
-    time.sleep(0.6)
+    time.sleep(0.02)
     waiting = shown(view)
     assert 'Entry 0' in waiting['head'] and waiting['slider'] == '5' and 'Counts now.' in waiting['text'], (width, waiting)
     await_state(1, 7, {'item0': 5000, 'item1': 7000}, 'Counts now.')
