@@ -71,6 +71,7 @@ if [ -f wit/world.wit ]; then
     step python3 tests/page_flow.py  # slow: only a browser shows the page's refusals and handoff links.
     step python3 tests/regress_S645_inspect_order.py  # delayed inspection replies and matrix choices.
     step python3 tests/regress_S645_matrix_refusal_told.py  # refused matrix writes stay visible across cell changes.
+    step python3 tests/regress_S645_notice_covers_focus.py  # compact refusal notice leaves focused rating controls visible.
     step python3 tests/regress_S645_fast_rate.py  # slow: real C1 and a same-scale outside update prove eight page saves stay fast.
   else echo "== tests/page_flow.py: python playwright not installed: skipped"; fi
 fi

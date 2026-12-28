@@ -1,18 +1,28 @@
-"""S645 r4: the sticky refusal notice never covers the control that has the focus or the open inspection's heading and Close (TECHNICAL 6)."""
+"""S645 r4: a compact sticky refusal notice keeps focused rating controls visible (TECHNICAL 6)."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
+import sys
+import time
 
 from playwright.sync_api import sync_playwright
-from regress_S645_inspect_order import ROOT, opened
+from regress_S645_inspect_order import opened
+
+ROOT = Path(__file__).resolve().parents[1]
 
 COVERED = '''(() => {
   const notice = document.querySelector('.rating-refusals');
   if (!notice) return [];
   const n = notice.getBoundingClientRect();
-  const h3 = [...document.querySelectorAll('h3')].find(h => /Ratings behind/.test(h.textContent));
-  const parts = {focus: document.activeElement, heading: h3,
-                 close: h3 && [...h3.parentElement.querySelectorAll('button')].find(b => b.textContent === 'Close')};
+  const inspection = document.querySelector('.inspection');
+  const parts = {focus: document.activeElement,
+    heading: inspection?.querySelector('h3'),
+    close: [...(inspection?.querySelectorAll('button') ?? [])].find(b => b.textContent === 'Close'),
+    yourRating: inspection?.querySelector('.inspect-rate p'),
+    slider: inspection?.querySelector('.inspect-rate input[type=range]'),
+    ...Object.fromEntries([...(inspection?.querySelectorAll('.inspect-rate button[data-digit]') ?? [])]
+      .map(b => [`digit ${b.textContent}`, b]))};
   return Object.entries(parts).filter(([, el]) => el && el !== document.body && !notice.contains(el)).flatMap(([name, el]) => {
     const r = el.getBoundingClientRect();
     const hidden = Math.max(0, Math.min(r.bottom, n.bottom) - Math.max(r.top, n.top));
@@ -21,38 +31,72 @@ COVERED = '''(() => {
 })()'''
 
 
-def two_refused_then_next(browser, url):
-    view = opened(browser, url, 375)
-    for subject in ('item0', 'item1'):
-        view.evaluate(f"window.probe.failNextRate('{subject}','entry_missing')")
-        view.locator(f'tr[data-subject="{subject}"] button[data-dimension="d"]').focus()
-        view.keyboard.press('4')
-        view.wait_for_timeout(150)
-    view.locator('tr[data-subject="item2"] button[data-dimension="d"]').focus()
-    view.keyboard.press('6')
-    view.locator('h3', has_text='Ratings behind Entry 2').wait_for()
-    view.locator('.rating-refusals .rating-refusal').nth(1).wait_for()
-    view.wait_for_timeout(300)
-    seen = {'after digit': view.evaluate(COVERED)}
-    view.keyboard.press('Shift+Tab')  # From the slider back to Close.
-    seen['Shift+Tab to Close'] = view.evaluate(COVERED)
-    view.close()
-    return {step: rows for step, rows in seen.items() if rows}
+def check(view, step, width, count):
+    covered = view.evaluate(COVERED)
+    assert not covered, (width, count, step, covered)
+
+
+def refused_then_next(browser, url, width, count, screenshots):
+    view = opened(browser, url, width, scale=2 if screenshots else 1)
+    try:
+        cell = lambda i: view.locator(f'tr[data-subject="item{i}"] button[data-dimension="d"]')
+        for i in range(count):
+            view.evaluate(f"window.probe.failNextRate('item{i}','entry_missing')")
+            cell(i).focus()
+            view.keyboard.press('4')
+            view.wait_for_function('(n) => document.querySelectorAll(".rating-refusal").length >= n', arg=i + 1)
+        cell(count).focus()
+        view.keyboard.press('6')
+        view.locator('h3', has_text=f'Ratings behind Entry {count}').wait_for()
+        view.wait_for_function('(n) => document.querySelectorAll(".rating-refusals .rating-refusal").length === n', arg=count)
+        assert view.locator('.rating-refusals').evaluate('(el) => el.getBoundingClientRect().height <= 104')
+        assert view.evaluate('parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)') >= 112
+        if count > 1:
+            assert view.locator('.rating-refusal-count').inner_text() == f'{count} ratings not saved'
+        if count == 5:
+            assert view.locator('.rating-refusals').evaluate('(el) => el.scrollHeight > el.clientHeight')
+        check(view, 'after digit', width, count)
+        view.locator('.rate-panel').focus()
+        check(view, 'rate panel focus', width, count)
+        cell(count).focus()
+        check(view, 'matrix cell focus', width, count)
+        cell(count).click()  # Pointer opening the same inspection also scrolls it into view.
+        view.locator('h3', has_text=f'Ratings behind Entry {count}').wait_for()
+        check(view, 'pointer opening', width, count)
+        view.keyboard.press('Shift+Tab')
+        check(view, 'Shift+Tab to Close', width, count)
+        view.keyboard.press('Tab')
+        check(view, 'Tab to slider', width, count)
+        view.locator('.inspect-rate button[data-digit="1"]').focus()
+        check(view, 'digit focus', width, count)
+        view.locator('.inspect-rate input[type=range]').focus()
+        if screenshots and count in (1, 5):
+            path = Path(ROOT) / 'factory' / 'screenshots' / 'S645' / f'notice-{width}-{count}.png'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            view.screenshot(path=str(path))
+    finally:
+        view.close()
 
 
 def main():
+    start = time.monotonic()
+    screenshots = '--screenshots' in sys.argv
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT / 'ui')))
     Thread(target=server.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{server.server_port}/'
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(args=['--no-sandbox'])
-            covered = two_refused_then_next(browser, url)
+            for width in (375, 1280):
+                for count in (1, 2, 5):
+                    refused_then_next(browser, url, width, count, screenshots)
             browser.close()
     finally:
         server.shutdown()
-    assert not covered, ('the sticky notice hides what the person works with', covered)
-    print('regress_S645_notice_covers_focus: ok')
+    elapsed = time.monotonic() - start
+    if not screenshots:
+        assert elapsed < 15, f'notice focus proof took {elapsed:.1f}s (limit 15s)'
+    print(f'regress_S645_notice_covers_focus: ok ({elapsed:.1f}s)')
 
 
 if __name__ == '__main__':

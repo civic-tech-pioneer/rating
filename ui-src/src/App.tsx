@@ -1162,11 +1162,27 @@ export default function App() {
     return [{ ...row, title: [...new Set(same.map(other => other.title))].join(', '),
       subjects: same.length > 1 ? same.map(other => other.subject) : undefined }];
   });
-  const dismissRatingRefusal = (row: RatingRefusal) => row.subjects?.length
-    ? setRatingRefusals(rows => rows.filter(other => other.scale !== row.scale || other.space !== row.space || other.code !== row.code))
-    : clearRatingRefusal(row.scale, row.subject, row.dimension);
+  const dismissRatingRefusal = (row: RatingRefusal, button: HTMLButtonElement) => {
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]'));
+    const nextIndex = buttons.indexOf(button);
+    const origin = inInspection(row) ? inspectionSlider : isPanelApproval(row) ? ratePanelEl
+      : Array.from(rowEls.get(row.subject)?.querySelectorAll<HTMLButtonElement>('button[data-dimension]') ?? [])
+        .find(cell => cell.dataset.dimension === row.dimension);
+    if (row.subjects?.length)
+      setRatingRefusals(rows => rows.filter(other => other.scale !== row.scale || other.space !== row.space || other.code !== row.code));
+    else clearRatingRefusal(row.scale, row.subject, row.dimension);
+    if (row.code === 'self_state_not_granted' && scale()?.id === row.scale &&
+        (row.subjects?.includes(active()?.subject ?? '') || active()?.subject === row.subject)) {
+      setRateApprovalNeeded(false); setRateChoice(null);
+    }
+    queueMicrotask(() => {
+      const remaining = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label^="Dismiss rating error for"]'));
+      const target = remaining[nextIndex] ?? remaining[0] ?? (origin?.isConnected ? origin : scaleHeadingEl);
+      target?.focus();
+    });
+  };
   const isPanelApproval = (row: RatingRefusal) => !row.subjects?.length && row.code === 'self_state_not_granted' &&
-    scale()?.id === row.scale && active()?.subject === row.subject && active()?.dimension === row.dimension;
+    scale()?.id === row.scale && active()?.subject === row.subject && active()?.dimension === row.dimension && !inInspection(row);
   const pageRatingRefusals = () => shownRatingRefusals().filter(row => scale()?.id === row.scale &&
     !inInspection(row) && !isPanelApproval(row));
   const RefusalMessage = (props: { row: RatingRefusal; panel?: boolean }) =>
@@ -1174,7 +1190,7 @@ export default function App() {
       {props.row.title}: {props.row.text}
       <Show when={/attitudes page/.test(props.row.text)}> <a href={attitudesUrl(props.row.space)} target="_blank" rel="noopener">Open approval on Attitudes</a></Show>
       {' '}<button class="secondary" aria-label={`Dismiss rating error for ${props.row.title}`}
-        onClick={() => dismissRatingRefusal(props.row)}>Dismiss</button>
+        onClick={event => dismissRatingRefusal(props.row, event.currentTarget)}>Dismiss</button>
     </p>;
   /** The active rating: beside the worklist, or first under the header on a phone (F-PAG-5). */
   const RatePanel = () => <Show when={scale()}>{current => <Show when={active()}>{item => <div role="status" class="panel rate-panel" tabIndex={0} onClick={event => { if (event.target instanceof HTMLElement && !event.target.closest("button,input,a,select,textarea,label")) ratePanelEl?.focus({ preventScroll: true }); }} ref={el => { ratePanelEl = el; }}><strong>Rate {label(item().subject)}</strong><p>{current().dimensions.find(dim => dim.id === item().dimension)?.name} · Select this panel to press 1–9</p><p>1: {current().dimensions.find(dim => dim.id === item().dimension)?.low} · 9: {current().dimensions.find(dim => dim.id === item().dimension)?.high}</p><Show when={active()} keyed><RatingSlider onRate={rateVisible} initial={rateChoice() ?? undefined} /></Show><label><input type="checkbox" checked={assessment()} onChange={event => setAssessment(event.currentTarget.checked)} /> Assessment</label><div class="actions"><For each={[1,2,3,4,5,6,7,8,9]}>{digit => <button aria-pressed={rateApprovalNeeded() && rateChoice() === digit} onClick={() => rateVisible(digit)}>{digit}</button>}</For></div><Show when={sharedNow()}><ShareBox /></Show><Show when={rateApprovalNeeded() && rateChoice() !== null}><p class="chosen-rating">Chosen rating: {rateChoice()}</p></Show><For each={shownRatingRefusals().filter(row => isPanelApproval(row))}>{row => <RefusalMessage row={row} panel />}</For><Show when={current().roles.some(role => role.name === roleName() && role.dimension === item().dimension)}><div class="actions"><button class="secondary" onClick={() => void turnRole(item())} disabled={busy() || pendingSaves() > 0}>Run {roleName()} role turn</button></div></Show></div>}</Show>}</Show>;
@@ -1196,7 +1212,7 @@ export default function App() {
     <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => { if (busy() || pendingSaves() > 0) return; setDemoInFlight(true); void demo().finally(() => setDemoInFlight(false)); }} disabled={(busy() && !demoInFlight()) || pendingSaves() > 0} aria-disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
     <Show when={demoNote()}><p role="status">{demoNote()}</p></Show>
     <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(errorSpace())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
-    <Show when={pageRatingRefusals().length}><div class="rating-refusals"><For each={pageRatingRefusals()}>{row => <RefusalMessage row={row} />}</For></div></Show>
+    <Show when={pageRatingRefusals().length}><div class="rating-refusals"><Show when={pageRatingRefusals().length > 1}><p class="rating-refusal-count">{pageRatingRefusals().length} ratings not saved</p></Show><For each={pageRatingRefusals()}>{row => <RefusalMessage row={row} />}</For></div></Show>
     <Show when={retryLink()}><button class="secondary retry-link" onClick={() => void openInitialAddress()}>Try again</button></Show>
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''}{memberState(member, !!scale() && showScores()) ? ` · ${memberState(member, !!scale() && showScores())}` : ''}</li>}</For></ul><Show when={!scale() || !showScores()}><p>What members shared shows inside a scale once its scores show.</p></Show></section></Show>
