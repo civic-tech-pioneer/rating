@@ -323,11 +323,27 @@ test('s645_f_scl_3_remote_drop_needs_a_second_press_before_saving_the_edit', asy
   type(input(root, 'Name'), 'My impact');
   changeDim({ dropped: true });
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
-  await vi.waitFor(() => expect(root.textContent).toContain('Not saved: Dimension changed elsewhere'));
+  await vi.waitFor(() => expect(root.textContent).toContain('Not saved: Dimension was dropped elsewhere'));
   expect(calls.some(call => call.name === 'api.set-dim')).toBe(false); // F-SCL-3: first press stores nothing.
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-dim')).toBe(true));
   expect(calls.find(call => call.name === 'api.set-dim')!.args.dimension.dropped).toBe(true);
+});
+
+test('s645_r1_f_scl_3_restore_clears_the_remote_drop_warning', async () => {
+  const { root, calls, changeDim, emit } = mount();
+  await open(root);
+  type(input(root, 'Name'), 'My impact');
+  changeDim({ dropped: true }); emit();
+  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('[data-editor^="dim:"] button:last-child')?.textContent).toBe('Restore'));
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Save dimension')!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain('Dimension was dropped elsewhere'));
+  expect(root.textContent).toContain('stays dropped, or Restore it');
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Restore')!.click();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(1));
+  await vi.waitFor(() => expect(Array.from(root.querySelectorAll<HTMLButtonElement>('button')).some(button => button.textContent === 'Drop')).toBe(true));
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Drop')!.click();
+  await vi.waitFor(() => expect(calls.filter(call => call.name === 'api.set-dim')).toHaveLength(2)); // F-SCL-3: own Drop needs no stale warning.
 });
 
 test('s642_r1_back_waits_while_a_rating_saves', async () => {

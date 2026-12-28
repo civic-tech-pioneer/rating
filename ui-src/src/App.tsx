@@ -210,7 +210,10 @@ export default function App() {
   const stoppedSave = (scope: string, key: string) => {
     const field = fieldLabel(key);
     const control = scope.startsWith('mute:') ? `${latestView?.frame.muted.includes(`agent:local/rating/for:${scope.slice(5)}`) ? 'Unmute' : 'Mute'} agent` : 'Save again';
-    setSaveIssue({ scope, key, text: `Not saved: ${field} changed elsewhere. Press ${control} to replace it.` });
+    const text = key.endsWith(':dropped')
+      ? 'Not saved: Dimension was dropped elsewhere. Press Save again to change its text while it stays dropped, or Restore it.'
+      : `Not saved: ${field} changed elsewhere. Press ${control} to replace it.`;
+    setSaveIssue({ scope, key, text });
     queueMicrotask(() => {
       if (scope.startsWith('mute:')) { Array.from(document.querySelectorAll<HTMLElement>('[data-mute-mod]')).find(el => el.dataset.muteMod === scope.slice(5))?.focus(); return; }
       const editor = Array.from(document.querySelectorAll<HTMLElement>('[data-editor]')).find(el => el.dataset.editor === scope);
@@ -454,7 +457,7 @@ export default function App() {
     const current = () => version === navigationVersion;
     const writeAtStart = visibilityWriteVersion;
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { setDrafts({}); droppedDuringEdit.clear(); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { setDrafts({}); droppedDuringEdit.clear(); latestView = null; locallyRated.clear(); originalWorkOrder.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     const listKey = `${space()}\0${showArchived()}`;
     if (!id || listLoadedFor !== listKey) {
       // A deep link loads the list once so the person can choose another scale while its get waits.
@@ -552,6 +555,7 @@ export default function App() {
   }));
   const makeScale = async () => {
     const navigation = beginNavigation();
+    setCheckingLink(false);
     return run(async () => {
     const id = await call<string>('open-scale', { space: space(), frame: defaultFrame(title()), dimensions: [] });
     setShowScores(false); await refresh(id); writeAddress(id);
@@ -573,15 +577,77 @@ export default function App() {
     await call('allow-kind', { scale: current.id, kind: existingKind() });
     await refresh();
   });
-  const rateQueue: { item: Work; digit: number; basis: string }[] = [];
+  type RatingJob = {
+    scale: string; subject: string; dimension: string; digit: number; basis: string; staged: boolean;
+    panel?: Work; inspected?: { version: number; space: string };
+  };
+  const rateQueue: RatingJob[] = [];
+  const originalWorkOrder = new Map<string, number>();
   let draining = false;
+  let inspectionQueued = false;
+  const enqueueRating = (job: RatingJob) => {
+    rateQueue.push(job);
+    setPendingSaves(count => count + 1);
+    if (draining) return;
+    draining = true;
+    setSettlingRatings(true);
+    void (async () => {
+      do {
+        while (rateQueue.length) {
+          const next = rateQueue.shift()!;
+          try {
+            const args = { scale: next.scale, subject: next.subject, dimension: next.dimension,
+              value: { milli: next.digit * 1000 }, basis: next.basis, source: 'rating page' };
+            if (next.staged) await call('rate', { ...args, draft: true });
+            else await call('rate-as', { ...args, voice: 'self' });
+            if (next.inspected && next.inspected.version === inspectionChoiceVersion && scale()?.id === next.scale) {
+              if (active()?.subject === next.subject && active()?.dimension === next.dimension) {
+                autoPick = true;
+                setActive(null);
+              }
+              if (inspection()?.subject === next.subject && inspection()?.dimension === next.dimension) {
+                setInspectionDigit(next.digit);
+                setInspectionNote(next.staged ? 'Saved on this home. Share to count.' : 'Counts now.');
+              }
+            }
+          } catch (reason) {
+            if (next.inspected) {
+              if (next.inspected.version === inspectionChoiceVersion)
+                setInspectionError(saveMessage(reason, next.inspected.space));
+            } else if (next.panel) {
+              const panel = next.panel;
+              if (!next.staged && reason instanceof Error && reason.message === 'self_state_not_granted') {
+                setRateApprovalNeeded(true); setRateChoice(next.digit); setError('');
+              } else fail(saveMessage(reason));
+              locallyRated.delete(cellKey(panel));
+              const restored = [...ownWork().filter(row => cellKey(row) !== cellKey(panel)), panel]
+                .sort((left, right) => (originalWorkOrder.get(cellKey(left)) ?? Infinity) - (originalWorkOrder.get(cellKey(right)) ?? Infinity));
+              setOwnWork(restored); setOwnWorkRows(reconcile(restored.map(workRow), { key: 'key' }));
+              setActive(restored[0] ?? null);
+            }
+          } finally {
+            if (next.inspected) setInspectionSaving(count => count - 1);
+            setPendingSaves(count => count - 1);
+          }
+        }
+        // Change events may arrive during writes; reconcile once after the queue drains.
+        try { await refresh(); } catch (reason) { failWith(reason); }
+      } while (rateQueue.length);
+      draining = false;
+      setSettlingRatings(false);
+      if (inspectionQueued) { setBusy(false); inspectionQueued = false; }
+      if (autoPick) setActive(current => current ?? ownWork()[0] ?? null);
+    })();
+  };
   const rateVisible = (digit: number) => {
     const item = active();
-    if (!item || !scale()) return;
+    const current = scale();
+    if (!item || !current) return;
     const focusSlider = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range';
     autoPick = true;
     setRateApprovalNeeded(false);
     setRateChoice(null);
+    for (const row of ownWork()) if (!originalWorkOrder.has(cellKey(row))) originalWorkOrder.set(cellKey(row), originalWorkOrder.size);
     const key = cellKey(item);
     locallyRated.add(key);
     const remaining = ownWork().filter(row => !locallyRated.has(cellKey(row)));
@@ -597,54 +663,10 @@ export default function App() {
       }
     });
     setShareNote('');
-    rateQueue.push({ item, digit, basis: assessment() ? 'assessment' : 'opinion' });
-    setPendingSaves(count => count + 1);
-    if (draining) return;
-    draining = true;
-    setSettlingRatings(true);
-    void (async () => {
-      do {
-      while (rateQueue.length) {
-        const next = rateQueue.shift()!;
-        let submitted = false;
-        try {
-          const current = scale();
-          if (current) {
-            if (sharedNow()) {
-              await call('rate', { scale: current.id, subject: next.item.subject, dimension: next.item.dimension, value: { milli: next.digit * 1000 }, basis: next.basis, draft: true, source: 'rating page' });
-            } else {
-              await call('rate-as', { scale: current.id, subject: next.item.subject, dimension: next.item.dimension, value: { milli: next.digit * 1000 }, basis: next.basis, voice: 'self', source: 'rating page' });
-            }
-            submitted = true;
-          }
-        } catch (reason) {
-          if (!sharedNow() && reason instanceof Error && reason.message === 'self_state_not_granted') {
-            setRateApprovalNeeded(true);
-            setRateChoice(next.digit);
-            setError('');
-          } else {
-            fail(saveMessage(reason));
-          }
-          if (!submitted) {
-            locallyRated.delete(cellKey(next.item));
-            const restored = [next.item, ...ownWork().filter(row => cellKey(row) !== cellKey(next.item))];
-            setOwnWork(restored); setOwnWorkRows(reconcile(restored.map(workRow), { key: 'key' }));
-            setActive(next.item);
-          }
-        } finally {
-          setPendingSaves(count => count - 1);
-        }
-      }
-      // The write queue must not wait on a read after every digit. Change events
-      // can arrive during any call; one final read reconciles their order.
-      try { await refresh(); } catch (reason) { failWith(reason); }
-      } while (rateQueue.length);
-      draining = false;
-      setSettlingRatings(false);
-      if (autoPick) setActive(current => current ?? ownWork()[0] ?? null);
-    })();
+    enqueueRating({ scale: current.id, subject: item.subject, dimension: item.dimension, digit,
+      basis: assessment() ? 'assessment' : 'opinion', staged: sharedNow(), panel: item });
   };
-  const inspect = async (subject: string, dimension: string) => run(async () => {
+  const inspect = async (subject: string, dimension: string, chosenDigit?: number) => run(async () => {
     const current = scale(); if (!current) return;
     const version = navigationVersion;
     const records = await call<History[]>('inspect', { scale: current.id, subject, dimension });
@@ -653,8 +675,8 @@ export default function App() {
     await refreshJudgeAnnotations(current.id, version);
     if (version !== navigationVersion) return;
     setInspection({ subject, title: label(subject), dimension, records });
-    setInspectionDigit((records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
-    setInspectionNote(''); setInspectionError('');
+    setInspectionDigit(chosenDigit ?? (records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
+    if (chosenDigit === undefined) { setInspectionNote(''); setInspectionError(''); }
     writeAddress(current.id, subject, dimension);
     queueMicrotask(() => { inspectionEl?.scrollIntoView?.({ block: 'start' }); inspectionSlider?.focus(); });
   });
@@ -667,29 +689,18 @@ export default function App() {
     }
   };
   let inspectionChoiceVersion = 0;
-  const rateInspected = async (digit: number) => {
-    const current = scale(); const open = inspection(); if (!current || !open) return;
+  const queueInspected = (subject: string, dimension: string, digit: number, basis: string) => {
+    const current = scale(); if (!current) return;
     const choiceVersion = ++inspectionChoiceVersion;
-    setInspectionNote(''); setInspectionError(''); setError(''); setInspectionSaving(count => count + 1); setBusy(true);
-    const args = { scale: current.id, subject: open.subject, dimension: open.dimension, value: { milli: digit * 1000 }, basis: ownInspectedRating()?.basis ?? 'opinion', source: 'rating page' };
-    const staged = sharedNow();
-    try {
-      if (staged) await call('rate', { ...args, draft: true });
-      else await call('rate-as', { ...args, voice: 'self' });
-      await refresh();
-      if (choiceVersion === inspectionChoiceVersion && scale()?.id === current.id && inspection()?.subject === open.subject && inspection()?.dimension === open.dimension) {
-        if (active()?.subject === open.subject && active()?.dimension === open.dimension) {
-          autoPick = true;
-          setActive(ownWork()[0] ?? null);
-        }
-        setInspectionDigit(digit);
-        setInspectionNote(staged ? 'Saved on this home. Share to count.' : 'Counts now.');
-      }
-    } catch (reason) {
-      if (choiceVersion === inspectionChoiceVersion) setInspectionError(saveMessage(reason, current.space));
-    } finally {
-      setInspectionSaving(count => count - 1); setBusy(false);
-    }
+    setInspectionDigit(digit);
+    setInspectionNote(''); setInspectionError(''); setError('');
+    setInspectionSaving(count => count + 1); setBusy(true); inspectionQueued = true;
+    enqueueRating({ scale: current.id, subject, dimension, digit, basis, staged: sharedNow(),
+      inspected: { version: choiceVersion, space: current.space } });
+  };
+  const rateInspected = (digit: number) => {
+    const open = inspection(); if (!open) return;
+    queueInspected(open.subject, open.dimension, digit, ownInspectedRating()?.basis ?? 'opinion');
   };
   const retractInspected = async () => {
     const current = scale(); const open = inspection(); if (!current || !open || sharedNow()) return;
@@ -886,6 +897,7 @@ export default function App() {
     const restoring = prior?.dropped && !dimension.dropped;
     if (restoring) hideScoresForProgress();
     await saveRecord(`dim:${dimension.id}`, dimension.id, stored => prior?.dropped === dimension.dropped ? stored : ({ ...stored, dropped: dimension.dropped }));
+    if (restoring) droppedDuringEdit.delete(dimension.id);
   });
   const removeEntry = async (subject: string) => run(async () => {
     const current = scale(); if (!current) return;
@@ -982,10 +994,13 @@ export default function App() {
       return;
     }
     setRetryLink(false);
+    let linkVersion = navigationVersion;
     try {
       if (!id || (dimension && !subject)) throw new Error('bad_link');
-      await refresh(id);
-      if (requestedScale !== id) return;
+      const read = refresh(id);
+      linkVersion = navigationVersion;
+      await read;
+      if (navigationVersion !== linkVersion || requestedScale !== id) return;
       const view = scale();
       if (!view || view.space !== space() || (subject && !view.entries.some(entry => entry.subject === subject)) ||
           (dimension && !view.dimensions.some(dim => dim.id === dimension && !dim.dropped))) throw new Error('bad_link');
@@ -1012,7 +1027,7 @@ export default function App() {
       setCheckingLink(false);
       setLinkError(false); setError('');
     } catch (reason) {
-      if (requestedScale !== undefined && requestedScale !== id) return;
+      if (navigationVersion !== linkVersion || (requestedScale !== undefined && requestedScale !== id)) return;
       const code = reason instanceof Error ? reason.message : String(reason);
       const temporary = code === 'state_unavailable' || code === 'caller_unavailable';
       clearSelection();
@@ -1053,7 +1068,10 @@ export default function App() {
       const subject = cell?.closest<HTMLTableRowElement>('tr[data-subject]')?.dataset.subject;
       if (cell && subject) {
         event.preventDefault();
-        void (async () => { await inspect(subject, cell.dataset.dimension!); if (inspection()?.subject === subject && inspection()?.dimension === cell.dataset.dimension) await rateInspected(digit); })();
+        const dimension = cell.dataset.dimension!;
+        const basis = selectedCell(subject, dimension)?.ratings.find(row => isOwn(row) && row.value !== null)?.basis ?? 'opinion';
+        queueInspected(subject, dimension, digit, basis);
+        void inspect(subject, dimension, digit);
         return;
       }
       const focusedWork = target.closest<HTMLButtonElement>('.work-panel button[data-subject]');
@@ -1092,7 +1110,7 @@ export default function App() {
   };
   const showList = () => {
     const navigation = beginNavigation();
-    clearSelection(); setLinkError(false); setLinked(null); setScale(null); setActive(null); setInspection(null); writeAddress();
+    clearSelection(); setCheckingLink(false); setLinkError(false); setLinked(null); setScale(null); setActive(null); setInspection(null); writeAddress();
     void run(async () => { await refresh(); queueMicrotask(() => focusAfterLoad(navigation, 'list')); });
   };
   /** The active rating: beside the worklist, or first under the header on a phone (F-PAG-5). */
@@ -1119,12 +1137,12 @@ export default function App() {
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''}{memberState(member, !!scale() && showScores()) ? ` · ${memberState(member, !!scale() && showScores())}` : ''}</li>}</For></ul><Show when={!scale() || !showScores()}><p>What members shared shows inside a scale once its scores show.</p></Show></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
-    <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
+    <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setCheckingLink(false); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
     <Show when={scale()}>{current => <>
       <div class="actions"><button class="secondary" onClick={() => showList()} disabled={pendingSaves() > 0}>All scales</button><button class="secondary" onClick={() => { const next = !showScores(); const id = current().id; setScoresChosen(next); setScoresHiddenByChoice(!next); setShowScores(next); setOpenedScales(previous => next ? previous.includes(id) ? previous : [...previous, id] : previous.filter(item => item !== id)); setHiddenScales(previous => next ? previous.filter(item => item !== id) : previous.includes(id) ? previous : [...previous, id]); }}>{showScores() ? 'Hide scores' : 'Show scores'}</button><button class="secondary" onClick={() => void run(async () => { await call('archive', { scale: current().id, on: true }); clearSelection(); setScale(null); await refresh(); })} disabled={pendingSaves() > 0}>Archive</button></div>
       <h2 class="scale-heading" tabIndex={-1} ref={el => { scaleHeadingEl = el; }}>{current().frame.title}</h2><p>{current().frame.purpose}</p>
       <Show when={sharedNow() && !active()}><section class="panel"><ShareBox /></section></Show>
-      <Show when={!showScores()}><p class="progress-count" aria-live="polite"><strong>{progressLine()}</strong>. Other ratings stay hidden until you rate every entry or show scores.</p></Show>
+      <Show when={!showScores()}><p class="progress-count" aria-live="polite"><strong>{progressLine()}</strong>{progressLine().endsWith('…') ? '' : '.'} Other ratings stay hidden until you rate every entry or show scores.</p></Show>
       <LensSwitch {...lens()} onChange={next => { setLens(next); void run(() => refresh(undefined, false)); }} />
       <section class="panel"><h3>Entries</h3><Show when={sharedNow() ? ownKey() !== '' && current().creator === ownKey() : current().frame['open-entries'] || current().creator === 'page'} fallback={<p>Only the creator of this scale adds entries.</p>}><div class="form-row"><label>Title<input value={entryTitle()} onInput={event => setEntryTitle(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter' && !busy() && entryTitle().trim()) { event.preventDefault(); void createEntry(); } }} /></label><label>Link<input value={entryLink()} onInput={event => setEntryLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()} disabled={busy() || !entryTitle().trim()}>Create entry</button></div><label>Body<textarea value={entryBody()} onInput={event => setEntryBody(event.currentTarget.value)} /></label><div class="form-row"><label>Existing subject kind<input value={existingKind()} onInput={event => setExistingKind(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void allowKind()} disabled={busy() || !existingKind().trim()}>Request read access</button><label>Existing subject ID<input value={existingId()} onInput={event => setExistingId(event.currentTarget.value)} /></label><button onClick={() => void addExisting()} disabled={busy() || !existingId().trim()}>Add subject</button></div><p>Approve the requested kind on the <a href={attitudesUrl(scale()?.space ?? space())} target="_blank" rel="noopener">attitudes page</a> before adding another mod's subject.</p></Show></section>
       <Show when={showScores() && current().frame.preset === 'eisenhower'}><section class="panel"><h3>Eisenhower quadrants</h3><svg aria-label="Eisenhower quadrant plot" viewBox="0 0 400 240" class="quadrants"><path d="M200 0V240M0 120H400" stroke="currentColor" /><text x="45" y="30">schedule</text><text x="245" y="30">do</text><text x="45" y="150">drop</text><text x="245" y="150">delegate</text><text x="395" y="236" text-anchor="end" class="axis">urgency →</text><text x="4" y="12" class="axis">↑ importance</text><For each={scores().filter(row => row.quadrant)}>{row => <g class="quadrant-point" transform={`translate(${quadrantPoint(row).x},${quadrantPoint(row).y})`}><circle cx="0" cy="0" r="5" /><title>{label(row.subject)}</title></g>}</For></svg></section></Show>
