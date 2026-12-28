@@ -599,6 +599,19 @@ read-only `run-demo(space, [])` call to find the stored demo mark; it makes
 none for an empty list. This single C1 frame read is inside the event
 budget above, and neither creates a scale nor replays an answer.
 
+A transient frame-read failure for one tracked scale leaves that scale in a
+per-space unread set. A changed print still emits for other readable scales;
+when the failed frame becomes readable and matches the checked space, the
+pending scale emits even if the space print has not moved again. The marker
+stays held on an incomplete walk. A stored unread id alone never authorizes
+an emission. On the page, the earlier slow path awaited a complete refresh
+after *each* queued rating. An outside `scores-changed` event could already
+have a read in flight, so each digit waited behind C1 reads of the scale,
+cells, scores and worklists. The write queue now drains its ratings in order
+and reconciles in one final refresh. Event reads may finish in any order
+relative to the write reply; local work choices and editor drafts survive
+those reads, and progress says saving until the final reconciliation.
+
 Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
 Those values were saved while readable; the checked C1-SP set gates every

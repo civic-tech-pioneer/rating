@@ -2710,6 +2710,9 @@ impl changes::Guest for Mod {
                 .collect::<std::collections::BTreeSet<_>>()
         });
         let mut by_space = std::collections::BTreeMap::<String, Vec<String>>::new();
+        // A failed frame read must not consume this scale's event when another scale in
+        // the same space advances the space print (#134).
+        let mut unread = std::collections::BTreeMap::<String, Vec<String>>::new();
         let mut complete = true;
         let next_index = if walk_is_scoped(changes.as_ref(), index.as_ref(), marker.as_deref()) {
             let selected = readable.as_ref().ok_or(changes::Code::Internal)?;
@@ -2718,6 +2721,9 @@ impl changes::Guest for Mod {
             for (space, ids) in scoped_scales(index, selected) {
                 for id in ids {
                     let frame = model::scale_frame(&id).await;
+                    if frame.as_ref().is_err_and(|code| !gone_frame_error(code)) {
+                        unread.entry(space.clone()).or_default().push(id.clone());
+                    }
                     complete &= update_index_from_frame(
                         &mut retained,
                         &id,
@@ -2764,6 +2770,11 @@ impl changes::Guest for Mod {
                     continue;
                 }
                 let frame = model::scale_frame(&id).await;
+                if frame.as_ref().is_err_and(|code| !gone_frame_error(code))
+                    && let Some(space) = index.as_ref().and_then(|known| known.get(&id))
+                {
+                    unread.entry(space.clone()).or_default().push(id.clone());
+                }
                 complete &= update_index_from_frame(
                     &mut rebuilt,
                     &id,
@@ -2809,16 +2820,47 @@ impl changes::Guest for Mod {
                 continue;
             };
             let key = format!("rating-space-print:{space}");
-            if state_get(&key).as_deref() == Some(print.as_bytes()) {
-                continue;
-            }
-            state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
+            let pending_key = format!("rating-space-unread:{space}");
+            let mut pending: Vec<String> = state_get(&pending_key)
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or_default();
+            pending.extend(unread.remove(&space).unwrap_or_default());
+            pending.sort();
+            pending.dedup();
+            let print_moved = state_get(&key).as_deref() != Some(print.as_bytes());
             let mut scales = scales;
             scales.sort();
             scales.dedup();
-            for id in scales {
+            let (to_emit, still_unread) = pending_scale_events(&scales, &pending, print_moved);
+            // A retry emits only a frame checked in this walk. Never trust a stored id
+            // to widen a read or emit after its grant was withdrawn.
+            for id in to_emit {
                 changed(&id).await;
             }
+            state_put(
+                &pending_key,
+                &serde_json::to_vec(&still_unread).map_err(|_| changes::Code::Internal)?,
+            )
+            .map_err(|_| changes::Code::Internal)?;
+            if print_moved {
+                state_put(&key, print.as_bytes()).map_err(|_| changes::Code::Internal)?;
+            }
+        }
+        // A space with no readable frame still holds the missed scale until a checked
+        // frame read recovers it; the marker remains held by `complete` above.
+        for (space, ids) in unread {
+            let key = format!("rating-space-unread:{space}");
+            let mut pending: Vec<String> = state_get(&key)
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or_default();
+            pending.extend(ids);
+            pending.sort();
+            pending.dedup();
+            state_put(
+                &key,
+                &serde_json::to_vec(&pending).map_err(|_| changes::Code::Internal)?,
+            )
+            .map_err(|_| changes::Code::Internal)?;
         }
         let (index_to_save, marker_to_save) =
             committed_change_state(complete, next_index.as_ref(), changes.as_ref());
@@ -2877,6 +2919,25 @@ fn update_index_from_frame(
         }
         Err(_) => false,
     }
+}
+
+/// Emit a saved miss only after this walk checked its frame in the same readable space.
+fn pending_scale_events(
+    readable: &[String],
+    pending: &[String],
+    print_moved: bool,
+) -> (Vec<String>, Vec<String>) {
+    let emit = readable
+        .iter()
+        .filter(|id| print_moved || pending.contains(id))
+        .cloned()
+        .collect();
+    let still_unread = pending
+        .iter()
+        .filter(|id| !readable.contains(id))
+        .cloned()
+        .collect();
+    (emit, still_unread)
 }
 
 fn committed_change_state<'a>(
@@ -3139,6 +3200,10 @@ mod tests {
             record("duplicate", scale, "subject"),
             record("hostile", scale, "hostile"),
             record("foreign", "other", "foreign"),
+            attitudes::SubjectRecord {
+                space: "shared:another".into(),
+                ..record("foreign-space", scale, "foreign-space")
+            },
         ];
         let inclusion = |id: &str, author: &str, included: bool| attitudes::Attitude {
             subject: id.into(),
@@ -3154,6 +3219,7 @@ mod tests {
             inclusion("duplicate", "maker", false),
             inclusion("hostile", "attacker", true),
             inclusion("foreign", "maker", true),
+            inclusion("foreign-space", "maker", true),
         ];
         let index = ready(rebuild_entry_index(scale, space, inclusions, async |id| {
             records
@@ -3166,6 +3232,20 @@ mod tests {
         assert_eq!(index.len(), 2);
         assert_eq!(index["old"], "removed");
         assert_eq!(index["subject"], "included");
+        assert!(!index.contains_key("foreign-space")); // F-SCL-6: a foreign-space entry cannot join this scale.
+    }
+
+    #[test]
+    fn s645_ac1_f_api_1_failed_scale_emits_on_retry_after_its_neighbor_advanced_the_print() {
+        let (first, pending) = pending_scale_events(&["b".into()], &["a".into()], true);
+        assert_eq!(first, ["b"]); // F-API-1: the readable neighbor emits now.
+        assert_eq!(pending, ["a"]);
+        let (retry, pending) = pending_scale_events(&["a".into(), "b".into()], &pending, false);
+        assert_eq!(retry, ["a"]); // F-API-1: unchanged space print cannot swallow A's event.
+        assert!(pending.is_empty());
+        let (unread, pending) = pending_scale_events(&["b".into()], &["a".into()], false);
+        assert!(unread.is_empty()); // F-API-1: a stored id alone never authorizes an event.
+        assert_eq!(pending, ["a"]);
     }
 
     #[test]
@@ -4078,6 +4158,10 @@ mod tests {
         assert!(work.iter().any(|item| item.dimension == "b"
             && item.need == "rate"
             && item.decided_by == Some(api::Population::Agents))); // F-PF-2: agent-decided work item keeps its decider
+        assert!(
+            work.iter()
+                .all(|item| item.lens.basis == api::BasisFilter::Both)
+        ); // F-PF-2: work keeps the requested basis.
         for (population, mean, decider) in [
             (api::Population::People, Some(3.0), api::Population::People),
             (api::Population::Agents, Some(8.0), api::Population::Agents),
@@ -4214,6 +4298,11 @@ mod tests {
         );
         assert_eq!(scores[0].quadrant.as_deref(), Some("delegate")); // F-PF-1: quadrant uses the selected people's importance and urgency
         assert_eq!(scores[0].splits, ["confidence"]); // F-PF-1: only the selected spread reaches the score row
+        assert!(
+            cell_work(cells, lens)
+                .iter()
+                .any(|item| item.dimension == "confidence" && item.need == "split")
+        ); // F-WRK-1: the split has a work item.
         let both = api::Lens {
             population: api::Population::Both,
             basis: api::BasisFilter::Both,
