@@ -74,3 +74,31 @@ test('regress_S642_back_to_list_keeps_a_field_chosen_during_load', async () => {
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).toBeNull());
   expect(document.activeElement).toBe(space);
 });
+
+test('s642_r2_a_focused_open_control_can_hand_focus_to_the_loaded_scale', async () => {
+  const { root } = mount({ enabled: false, promise: Promise.resolve() });
+  await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+  const open = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!;
+  open.focus(); open.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+  expect(document.activeElement).toBe(root.querySelector('.rate-panel'));
+});
+
+for (const direction of ['Back', 'Forward'] as const) {
+  test(`s642_r2_${direction}_keeps_focus_in_a_field_already_being_typed`, async () => {
+    const { root, calls } = mount({ enabled: false, promise: Promise.resolve() });
+    await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
+    if (direction === 'Back') {
+      Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('1 entry'))!.click();
+      await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
+    }
+    const demoSpace = Array.from(root.querySelectorAll('label')).find(row => row.textContent?.startsWith('Demo space'))!.querySelector('input')!;
+    demoSpace.focus();
+    history.replaceState(null, '', direction === 'Back' ? '/?space=default' : '/?space=default&scale=s');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await vi.waitFor(() => expect(root.querySelector('.rate-panel') === null).toBe(direction === 'Back'));
+    expect(document.activeElement).toBe(demoSpace);
+    demoSpace.dispatchEvent(new KeyboardEvent('keydown', { key: '7', bubbles: true }));
+    expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
+  });
+}

@@ -49,7 +49,7 @@ test('adv_S642_hidden_members_panel_reveals_another_member_rated', async () => {
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   expect(root.textContent).toContain('Show scores');
   const before = panel(root).innerHTML;
-  expect(before).toContain('What members shared shows with the scores.');
+  expect(before).toContain('What members shared shows inside a scale once its scores show.');
   expect(before).not.toContain('missing');
   bobRates();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -60,7 +60,7 @@ test('adv_S642_hidden_members_panel_reveals_another_member_rated', async () => {
 test('adv_S642_hidden_list_members_panel_reveals_another_member_rated', async () => {
   const { root, bobRates } = mount();
   await vi.waitFor(() => expect(root.textContent).toContain('2 entries'));
-  await vi.waitFor(() => expect(panel(root)?.textContent).toContain('What members shared shows with the scores.'));
+  await vi.waitFor(() => expect(panel(root)?.textContent).toContain('What members shared shows inside a scale once its scores show.'));
   expect(panel(root).textContent).not.toContain('missing');
   const before = panel(root).innerHTML;
   bobRates();
