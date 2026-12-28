@@ -165,3 +165,14 @@ test('r3 role controls stay locked while a rating save is pending', async () => 
   await vi.waitFor(() => expect(all.disabled).toBe(false));
   await vi.waitFor(() => expect(one.disabled).toBe(false));
 });
+
+test('r4 matrix digit refused for a missing grant on the active panel cell is told once', async () => {
+  const { root } = mount({ refused: { 'api.rate-as:item0': 'self_state_not_granted' } });
+  await open(root);
+  expect(root.querySelector('.rate-panel strong')?.textContent).toContain('Entry 0');
+  press(root, 'item0', 4);
+  await vi.waitFor(() => expect(root.querySelector('.inspection h3')?.textContent).toContain('Entry 0'));
+  await vi.waitFor(() => expect(messages(root).length).toBeGreaterThan(0));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(messages(root).map(row => row.textContent)).toHaveLength(1);
+});
