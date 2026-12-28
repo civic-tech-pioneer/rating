@@ -210,3 +210,28 @@ test('r4 dismissing the last inspection notice returns focus to its slider', asy
   root.querySelector<HTMLButtonElement>('.inspection .rating-refusal button')!.click();
   await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.inspection input[type="range"]')));
 });
+
+test('r5 dismissing the last of three page notices focuses the one before it', async () => {
+  const { root } = mount({ refused: {
+    'api.rate-as:item0': 'entry_missing', 'api.rate-as:item1': 'entry_missing', 'api.rate-as:item2': 'entry_missing',
+  } });
+  await open(root);
+  press(root, 'item0', 4); press(root, 'item1', 5); press(root, 'item2', 6);
+  await vi.waitFor(() => expect(messages(root)).toHaveLength(3));
+  root.querySelector<HTMLButtonElement>('.inspection button.secondary')!.click();
+  await vi.waitFor(() => expect(root.querySelectorAll('.rating-refusals .rating-refusal')).toHaveLength(3));
+  const notices = Array.from(root.querySelectorAll<HTMLElement>('.rating-refusals .rating-refusal'));
+  const last = notices[2].querySelector<HTMLButtonElement>('button')!;
+  last.focus(); last.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(notices[1].querySelector('button')));
+});
+
+test('r5 dismissing the inspection notice keeps focus in the inspection while page notices remain', async () => {
+  const { root } = mount({ refused: { 'api.rate-as:item1': 'entry_missing', 'api.rate-as:item2': 'entry_missing' } });
+  await open(root);
+  press(root, 'item1', 4); press(root, 'item2', 6);
+  await vi.waitFor(() => expect(root.querySelector('.rating-refusals .rating-refusal')).not.toBeNull());
+  await vi.waitFor(() => expect(root.querySelector('.inspection .rating-refusal')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.inspection .rating-refusal button')!.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.inspection input[type="range"]')));
+});

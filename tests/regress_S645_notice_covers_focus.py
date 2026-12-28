@@ -74,6 +74,9 @@ def refused_then_next(browser, url, width, count, screenshots):
         if count == 5:
             assert view.locator('.rating-refusals').evaluate('(el) => el.scrollHeight > el.clientHeight')
         check(view, 'after digit', width, count)
+        if count == 2:
+            view.locator('.work-panel aside button[data-subject]').first.click()
+            check(view, 'after worklist pick', width, count)
         view.locator('.rate-panel').focus()
         check(view, 'rate panel focus', width, count)
         cell(count).focus()
@@ -92,6 +95,24 @@ def refused_then_next(browser, url, width, count, screenshots):
             path = Path(ROOT) / 'factory' / 'screenshots' / 'S645' / f'notice-{width}-{count}.png'
             path.parent.mkdir(parents=True, exist_ok=True)
             view.screenshot(path=str(path))
+        if count == 5:
+            view.locator('.rating-refusals').evaluate('(el) => { el.scrollTop = el.scrollHeight; }')
+            view.locator('.rating-refusals .rating-refusal button').last.focus()
+            view.keyboard.press('Shift+Tab')
+            overlap = view.evaluate('''() => {
+              const focus = document.activeElement.getBoundingClientRect();
+              const count = document.querySelector('.rating-refusal-count').getBoundingClientRect();
+              return Math.max(0, Math.min(focus.bottom, count.bottom) - Math.max(focus.top, count.top)) / focus.height;
+            }''')
+            assert overlap <= 1 / 3, (width, 'count covers Dismiss', overlap)
+        if count == 1:
+            view.locator('.rating-refusals .rating-refusal button').click()
+            assert view.evaluate('getComputedStyle(document.documentElement).scrollPaddingTop') == 'auto'
+            focused = view.evaluate('document.activeElement?.closest("tr")?.dataset.subject')
+            assert focused == 'item0', (width, focused)
+            view.keyboard.press('7')
+            view.wait_for_function("window.probe.own.item0 === 7000")
+            assert view.evaluate('window.probe.own') == {'item0': 7000, 'item1': 6000}, width
     finally:
         view.close()
 
