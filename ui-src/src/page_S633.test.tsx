@@ -345,6 +345,18 @@ test('s642_r1_back_to_a_scale_address_closes_its_inspection', async () => {
   expect(root.querySelector('.scale-heading')).not.toBeNull();
 });
 
+test('s642_r2_escape_closes_inspection_and_replaces_its_address', async () => {
+  const { root } = mount();
+  await openCell(root);
+  expect(location.search).toContain('entry=item');
+  const historyLength = history.length;
+  root.querySelector<HTMLInputElement>('.inspection input[type="range"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).toBeNull());
+  expect(location.search).not.toContain('entry=');
+  expect(location.search).not.toContain('dimension=');
+  expect(history.length).toBe(historyLength);
+});
+
 test('r1_latest_scale_request_wins_a_waiting_refresh', async () => {
   let release!: () => void;
   const getGate = new Promise<void>(resolve => { release = resolve; });
@@ -447,9 +459,24 @@ test('s642_r1_stopped_mute_names_its_button_and_leaves_no_editor_draft', async (
   root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Not saved: Muted agent voices changed elsewhere. Press Mute agent'));
   expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Mute agent');
+  expect(root.querySelector('.save-hint')).toBeNull();
+  expect(Array.from(root.querySelectorAll('[role="alert"], [role="status"]')).filter(el => el.textContent?.includes('Not saved: Muted agent voices'))).toHaveLength(1);
   frame.muted = ['agent:local/rating/for:local/other']; emit();
   await vi.waitFor(() => expect(Array.from(root.querySelectorAll('label')).find(label => label.textContent?.startsWith('Muted agent voices'))?.querySelector('input')?.value).toContain('local/other'));
   expect(root.textContent).not.toContain('Changed elsewhere to agent:local/rating/for:local/other');
+});
+
+test('s642_r2_mute_label_reads_the_stored_frame_not_a_typed_draft', async () => {
+  const { root } = mount({ outside: true });
+  await openCell(root);
+  const details = root.querySelector<HTMLDetailsElement>('.agent-judges')!;
+  details.open = true; details.dispatchEvent(new Event('toggle'));
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')).not.toBeNull());
+  const muted = Array.from(root.querySelectorAll('label')).find(label => label.textContent?.startsWith('Muted agent voices'))!.querySelector('input')!;
+  muted.value = 'agent:local/rating/for:local/triage'; muted.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Mute agent');
+  root.querySelector<HTMLButtonElement>('.mute-opinion-mod')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.mute-opinion-mod')?.textContent).toContain('Unmute agent'));
 });
 
 test('r1_local_refusal_is_at_the_control_and_retract_resets_an_unsaved_choice', async () => {

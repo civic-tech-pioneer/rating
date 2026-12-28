@@ -64,7 +64,7 @@ test('ac1_F-SHA-4_members_listed_in_words_for_a_shared_space_only', async () => 
   const text = root.querySelector('.members-panel')!.textContent!;
   expect(calls.find(c => c.name === 'api.members')?.args).toEqual({ space: 'shared:team' });
   expect(text).toContain('you');
-  expect(text).toContain('What members shared shows with the scores.'); // F-SHA-4: C2 cannot separate reachability from rating.
+  expect(text).toContain('What members shared shows inside a scale once its scores show.'); // F-SHA-4: C2 cannot separate reachability from rating.
   expect(text).not.toContain('shared, batch');
   expect(text).not.toContain('batch 2'); // F-RAT-3: hidden scores disclose no batch detail.
   expect(text).not.toContain('received');

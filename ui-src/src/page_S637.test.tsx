@@ -300,7 +300,9 @@ test('s642_r1_dimension_not_saved_stays_beside_its_field', async () => {
   type(input(root, 'Name'), 'My impact');
   changeDim({ name: 'Their impact' });
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
-  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.querySelector('.save-hint')?.textContent).toContain('Not saved: Name'));
+  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.nextElementSibling?.textContent).toContain('Not saved: Name'));
+  expect(input(root, 'Name').closest('label')?.textContent).toBe('Name');
+  expect(Array.from(root.querySelectorAll('[role="alert"], [role="status"]')).filter(el => el.textContent?.includes('Not saved: Name'))).toHaveLength(1);
   expect(document.activeElement).toBe(input(root, 'Name'));
 });
 
@@ -310,7 +312,8 @@ test('s642_r1_lost_dimension_write_preserves_the_typed_name', async () => {
   type(input(root, 'Name'), 'My impact');
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save dimension')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.set-dim')).toBe(true));
-  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.textContent).toContain('Not saved: Name'));
+  await vi.waitFor(() => expect(input(root, 'Name').closest('label')?.nextElementSibling?.textContent).toContain('Not saved: Name'));
+  expect(input(root, 'Name').closest('label')?.textContent).toBe('Name');
   expect(input(root, 'Name').value).toBe('My impact');
 });
 
@@ -336,6 +339,23 @@ test('s642_r1_back_waits_while_a_rating_saves', async () => {
   expect(root.querySelector('.scale-heading')).not.toBeNull();
   rate.release();
   await vi.waitFor(() => expect(root.textContent).not.toContain('Saving 1 rating'));
+  await vi.waitFor(() => expect(root.textContent).not.toContain('Wait for your rating to finish saving'));
+});
+
+test('s642_r2_back_updates_the_address_guard_used_by_forward_during_a_save', async () => {
+  const rate = deferred();
+  const { root, calls } = mount({ rate });
+  await open(root);
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'All scales')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.scale-heading')).toBeNull());
+  history.back();
+  await vi.waitFor(() => expect(root.querySelector('.scale-heading')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.rate-panel .actions button')!.click();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as')).toBe(true));
+  history.forward();
+  await vi.waitFor(() => expect(root.textContent).toContain('Wait for your rating to finish saving'));
+  expect(location.search).toContain('scale=s');
+  rate.release();
 });
 
 test('s637_r1_typing_during_own_save_keeps_text_without_a_false_conflict', async () => {

@@ -398,7 +398,7 @@ worklist button, inspection or rate panel, and rates that control's cell. Focus 
 including the page body, makes the digit do nothing. Rating from the panel or a worklist button returns focus to the panel,
 or to the scale heading when no work remains. Reads never move focus to the panel; when a read
 reorders a focused row, it restores focus to that same control if it is still on the page.
-Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale and browser Back focus the rating panel or scale heading after loading; All scales and Back to the list focus its heading only if focus is on the body, the control that started navigation, or an element that left the page. The focused panel is scrolled into view. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
+Picking a worklist item focuses the rating panel and brings it into view at every width. Demo, opening a scale, Create, All scales, Back and Forward move focus after loading only if the person has not moved it since starting navigation; Back and Forward never move focus out of a field the person was typing in. If the person moves to a place that leaves the page, focus stays on the body and a digit does nothing. When focus does move, it reaches the rating panel or scale heading inside a scale, or the list heading outside one, and scrolls into view. The list stays in place while a scale loads. Remove focuses the scale heading when its control disappears; the rating slider keeps focus as work advances. Restore hides scores before its save call.
 Scores show after the person finishes or chooses Show scores for that scale; that choice holds in the list and when the scale reopens until Hide scores or a reload. Hide scores holds for that scale until Show scores or a reload. Scores hide again, including
 in an open inspection, when the worklist becomes unfinished and the person did not choose to show them.
 Once scores show, a moved row's "from #n" names its place before the latest
@@ -813,6 +813,8 @@ Not protected or known limits:
 - C2 `members` also carries each member's batch seq and received time to any granted caller; the page masks these until scores show inside a scale.
 - Back accepts typed frame and dimension text loss as All scales does; while a rating is saving, Back waits for that save.
 - Member batch detail is space-wide: with scores shown on one scale, it may change when a member shares only on another scale.
+- `excluded` in a hidden member row can hint that a member shared conflicting batches, without revealing whether either batch held ratings.
+- Refreshes can rebuild the creator's frame controls and role-dimension selector when any member's batch changes; this does not identify a rating.
 - A scale with every dimension dropped counts as finished, and a “You, through <mod>” rating counts as the person's own; both match the open view's progress rule.
 - The demo path still checks the old C2 `scales` count of at least 36 ratings to recognize a completed demo in the demo space.
 - A frame or dimension save reads the newest record immediately before writing and checks its changed fields afterward, but C1 has no compare-and-set. A competing write after that check can still replace it without this page seeing the race until an event arrives.
