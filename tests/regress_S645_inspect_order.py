@@ -1,0 +1,121 @@
+"""S645 r2: a slow inspect read never shows an older rating, or another cell's, than the digit just typed (TECHNICAL 6)."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1] if len(sys.argv) < 2 else Path(sys.argv[1])
+MOCK = r"""
+const frame={title:'Backlog',purpose:'','open-entries':true,preset:null,archived:false,muted:[]};
+const dim={id:'d',name:'Impact',description:'',low:'little',high:'large',direction:'value',weight:1000,dropped:false};
+const entries=Array.from({length:3},(_,i)=>({id:`e${i}`,subject:`item${i}`,title:`Entry ${i}`,body:'',link:null,origin:'page'}));
+const own=new Map(); let handler=()=>{}; let seq=0; const slow=[];
+const row=(s)=>({author:'self',basis:'opinion',id:`a:${own.get(s).seq}`,seq:own.get(s).seq,source:'rating page',state:'stated',value:own.get(s).milli,voice:'self'});
+const lens={population:'both',basis:'both'};
+window.probe={slowNextInspect(ms){slow.push(ms)},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
+window.watane={on:next=>handler=next,call:async(name,args)=>{
+ if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:3,'own-rated':own.size,ratings:null,splits:null}]};
+ if(name==='api.run-demo')return {err:'not_demo'};
+ if(name==='api.get')return {ok:{id:'s',space:'default',creator:'page',frame,dimensions:[{...dim}],entries,roles:[]}};
+ if(name==='api.worklist')return {ok:args.taker==='self'?entries.filter(e=>!own.has(e.subject)).map(e=>({subject:e.subject,dimension:'d',need:'rate',reason:'',priority:1,'decided-by':null,lens})):[]};
+ if(name==='api.cells')return {ok:[...own.keys()].map(s=>({subject:s,dimension:'d',count:1,'decided-by':'people',divergence:false,lens,mean:own.get(s).milli/1000,ratings:[row(s)],split:false,spread:0}))};
+ if(name==='api.scores'||name==='api.agent-judges')return {ok:[]};
+ if(name==='api.attributions')return {ok:args.ids.map(id=>({id,'named-mod':null,'stated-by':'local/rating'}))};
+ if(name==='api.inspect'){
+   const snapshot=own.has(args.subject)?[row(args.subject)]:[];
+   const ms=slow.shift(); if(ms)await new Promise(r=>setTimeout(r,ms));
+   return {ok:snapshot};
+ }
+ if(name==='api.rate-as'){own.set(args.subject,{milli:args.value.milli,seq:++seq});handler({type:'event',function:'scores-changed',args:{scale:'s'}});return {ok:`a:${seq}`}}
+ if(name==='api.retract'){own.delete(args.subject);return {ok:null}}
+ return {err:'unexpected call'};
+}};
+"""
+
+
+def opened(browser, url, width):
+    view = browser.new_page(viewport={'width': width, 'height': 850})
+    view.route('**/watane.js', lambda route: route.fulfill(status=200, content_type='application/javascript', body=MOCK))
+    view.goto(url)
+    view.get_by_role('button', name='Backlog', exact=False).click()
+    view.locator('.rate-panel').wait_for()
+    return view
+
+
+def shown(view):
+    inspection = view.locator('.inspect-rate')
+    return {'head': view.locator('h3', has_text='Ratings behind').inner_text(),
+            'your': inspection.locator('p').first.inner_text(),
+            'slider': inspection.locator('input[type=range]').input_value(),
+            'pressed': inspection.locator('button[aria-pressed=true]').all_inner_texts(),
+            'text': inspection.inner_text()}
+
+
+def same_cell_twice(browser, url, width):
+    """Digit 3, then 8, on one matrix cell; the first inspect reply arrives last."""
+    view = opened(browser, url, width)
+    cell = view.locator('tr[data-subject="item1"] button[data-dimension="d"]')
+    view.evaluate('window.probe.slowNextInspect(1500)')
+    cell.focus()
+    view.keyboard.press('3')
+    time.sleep(0.3)
+    cell.focus()
+    view.keyboard.press('8')
+    seen = []
+    for _ in range(25):
+        if view.locator('.inspect-rate').count():
+            seen.append(shown(view))
+        time.sleep(0.2)
+    assert view.evaluate('window.probe.own') == {'item1': 8000}
+    wrong = [row for row in seen if row['your'] != 'Your rating: 8' or row['slider'] != '8' or row['pressed'] != ['8']]
+    view.close()
+    assert not wrong, (width, 'inspection showed an older rating than the last digit', wrong[0], wrong[-1])
+
+
+def other_cell(browser, url, width):
+    """The inspection shows Entry 0 (rated 5); a digit 7 on Entry 1 while its inspect read is slow."""
+    view = opened(browser, url, width)
+    first = view.locator('tr[data-subject="item0"] button[data-dimension="d"]')
+    first.focus()
+    view.keyboard.press('5')
+    view.locator('h3', has_text='Ratings behind Entry 0').wait_for()
+    time.sleep(0.5)
+    view.evaluate('window.probe.slowNextInspect(2000)')
+    second = view.locator('tr[data-subject="item1"] button[data-dimension="d"]')
+    second.focus()
+    view.keyboard.press('7')
+    time.sleep(0.6)
+    now = shown(view)
+    view.close()
+    if 'Entry 0' in now['head']:
+        assert now['slider'] == '5' and 'Saving' not in now['text'] and 'not saved' not in now['text'], (
+            width, "Entry 0's inspection carries Entry 1's digit", now)
+
+
+def main():
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT / 'ui')))
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_port}/'
+    failures = []
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(args=['--no-sandbox'])
+            for width in (375, 1280):
+                for check in (same_cell_twice, other_cell):
+                    try:
+                        check(browser, url, width)
+                    except AssertionError as error:
+                        failures.append(f'{check.__name__}: {error}')
+            browser.close()
+    finally:
+        server.shutdown()
+    assert not failures, '\n'.join(failures)
+    print('regress_S645_inspect_order: ok')
+
+
+if __name__ == '__main__':
+    main()
