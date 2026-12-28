@@ -334,6 +334,7 @@ export default function App() {
   const [demoItems, setDemoItems] = createSignal<{ role: string; item: string; cassette: string }[]>([]);
   const [markedDemo, setMarkedDemo] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
+  const [demoInFlight, setDemoInFlight] = createSignal(false);
   const [pendingSaves, setPendingSaves] = createSignal(0);
   const [settlingRatings, setSettlingRatings] = createSignal(false);
   const [rateApprovalNeeded, setRateApprovalNeeded] = createSignal(false);
@@ -363,7 +364,8 @@ export default function App() {
   /** How many of the person's ratings on the open scale wait to be shared. */
   const pendingOwn = () => cells().reduce((sum, row) => sum + row.ratings.filter(rating => rating.state === 'pending' && isOwn(rating)).length, 0);
   const progress = createMemo(() => ownProgress(scale()?.entries ?? [], ownWork()));
-  const progressLine = () => settlingRatings() ? 'Saving your ratings…' : ownRead() !== '' && ownRead() === scale()?.id ? progressText(progress()) : 'Counting your ratings…';
+  const progressLine = () => settlingRatings() && progress().total > 0 && progress().rated === progress().total
+    ? 'Saving your ratings…' : ownRead() !== '' && ownRead() === scale()?.id ? progressText(progress()) : 'Counting your ratings…';
   const numbers = (cellRows: Cell[], scoreRows: Score[]) => new Map<string, number | null>([
     ...cellRows.map(row => [`cell:${row.subject}:${row.dimension}`, row.mean] as const),
     ...scoreRows.map(row => [`score:${row.subject}`, row['override-value'] ?? row.score] as const)]);
@@ -473,6 +475,7 @@ export default function App() {
     }
     const view = await call<Scale>('get', { scale: id });
     if (!current()) return;
+    if (checkingLink() && view.space !== space()) throw new Error('bad_link');
     const nextMembers = await loadMembers(view.space);
     if (!current()) return;
     if (!sameScale) setMembers(nextMembers);
@@ -1109,15 +1112,15 @@ export default function App() {
     <Show when={linkError()}><p role="alert">That rating link cannot be opened here.</p></Show>
     <header><p class="eyebrow">Rating / collective decisions</p><h1>Rate what matters.</h1><p>Keep scores and disagreements together, across people and agents.</p></header>
     <Show when={phone()}><RatePanel /></Show>
-    <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => void demo()} disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
+    <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => { if (busy() || pendingSaves() > 0) return; setDemoInFlight(true); void demo().finally(() => setDemoInFlight(false)); }} disabled={(busy() && !demoInFlight()) || pendingSaves() > 0} aria-disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
     <Show when={demoNote()}><p role="status">{demoNote()}</p></Show>
     <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(errorSpace())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
     <Show when={retryLink()}><button class="secondary retry-link" onClick={() => void openInitialAddress()}>Try again</button></Show>
     <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="">Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''}{memberState(member, !!scale() && showScores()) ? ` · ${memberState(member, !!scale() && showScores())}` : ''}</li>}</For></ul><Show when={!scale() || !showScores()}><p>What members shared shows inside a scale once its scores show.</p></Show></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
-    <Show when={!scale() && !checkingLink()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
-    <Show when={checkingLink() ? null : scale()}>{current => <>
+    <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy()}>Open Eisenhower scale</button></div></section></Show>
+    <Show when={scale()}>{current => <>
       <div class="actions"><button class="secondary" onClick={() => showList()} disabled={pendingSaves() > 0}>All scales</button><button class="secondary" onClick={() => { const next = !showScores(); const id = current().id; setScoresChosen(next); setScoresHiddenByChoice(!next); setShowScores(next); setOpenedScales(previous => next ? previous.includes(id) ? previous : [...previous, id] : previous.filter(item => item !== id)); setHiddenScales(previous => next ? previous.filter(item => item !== id) : previous.includes(id) ? previous : [...previous, id]); }}>{showScores() ? 'Hide scores' : 'Show scores'}</button><button class="secondary" onClick={() => void run(async () => { await call('archive', { scale: current().id, on: true }); clearSelection(); setScale(null); await refresh(); })} disabled={pendingSaves() > 0}>Archive</button></div>
       <h2 class="scale-heading" tabIndex={-1} ref={el => { scaleHeadingEl = el; }}>{current().frame.title}</h2><p>{current().frame.purpose}</p>
       <Show when={sharedNow() && !active()}><section class="panel"><ShareBox /></section></Show>

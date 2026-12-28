@@ -53,8 +53,10 @@ test('regress_S642_demo_keeps_focus_the_person_moved_while_it_loads', async () =
   const { root, calls } = mount(gate);
   await vi.waitFor(() => expect(root.textContent).toContain('0 of 1 entry rated'));
   gate.enabled = true;
-  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rate twelve ideas'))!.click();
+  const demo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rate twelve ideas'))!;
+  demo.focus(); demo.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
+  expect(document.activeElement).toBe(demo); // S645: busy does not drop focus to the body.
   const space = spaceInput(root); space.focus();
   release();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());

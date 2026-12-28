@@ -530,18 +530,15 @@ async fn create_shared(
             text.push('\n');
             text.push_str(&link);
         }
-        let item = model::subject(space, model::ITEM, &title, &text, vec![scale.into()]).await?;
-        let entry = model::subject(
-            space,
-            model::ENTRY,
+        let (item, entry) = create_shared_pair(
+            scale,
             &title,
-            "",
-            vec![scale.into(), item.clone()],
+            &text,
+            async |kind, title, body, refs| model::subject(space, &kind, &title, &body, refs).await,
+            async || entry_index(scale, space).await,
+            |index| save_entry_index(scale, index),
         )
         .await?;
-        let mut index = entry_index(scale, space).await?;
-        record_created_entry(&mut index, &item, &entry);
-        save_entry_index(scale, &index)?;
         model::write(
             space,
             &entry,
@@ -554,6 +551,35 @@ async fn create_shared(
         Ok(item)
     })
     .await
+}
+
+/// Create both subjects and persist the item-to-entry lookup as one required step.
+async fn create_shared_pair(
+    scale: &str,
+    title: &str,
+    body: &str,
+    create: impl AsyncFn(String, String, String, Vec<String>) -> Result<String, String>,
+    load: impl AsyncFn() -> Result<EntryIndex, String>,
+    save: impl Fn(&EntryIndex) -> Result<(), String>,
+) -> Result<(String, String), String> {
+    let item = create(
+        model::ITEM.into(),
+        title.into(),
+        body.into(),
+        vec![scale.into()],
+    )
+    .await?;
+    let entry = create(
+        model::ENTRY.into(),
+        title.into(),
+        String::new(),
+        vec![scale.into(), item.clone()],
+    )
+    .await?;
+    let mut index = load().await?;
+    record_created_entry(&mut index, &item, &entry);
+    save(&index)?;
+    Ok((item, entry))
 }
 
 /// Why `rate` refuses this caller, before it reads the cell: in a shared space only the page rates,
@@ -2721,12 +2747,15 @@ impl changes::Guest for Mod {
             for (space, ids) in scoped_scales(index, selected) {
                 for id in ids {
                     let frame = model::scale_frame(&id).await;
-                    if frame.as_ref().is_err_and(|code| !gone_frame_error(code)) {
-                        unread.entry(space.clone()).or_default().push(id.clone());
+                    FrameFold {
+                        index: &mut retained,
+                        by_space: &mut by_space,
+                        unread: &mut unread,
+                        complete: &mut complete,
                     }
-                    complete &= update_index_from_frame(
-                        &mut retained,
+                    .add(
                         &id,
+                        Some(&space),
                         Some(&space),
                         frame
                             .as_ref()
@@ -2734,11 +2763,6 @@ impl changes::Guest for Mod {
                             .map_err(String::as_str),
                         Some(selected),
                     );
-                    if let Ok((subject, _)) = frame
-                        && subject.space == space
-                    {
-                        by_space.entry(space.clone()).or_default().push(id);
-                    }
                 }
             }
             // A joined shared space can hold scales this home never opened. Discover frames only
@@ -2764,32 +2788,27 @@ impl changes::Guest for Mod {
             };
             let mut rebuilt = index.clone().unwrap_or_default();
             for id in tracked_scales() {
-                if let Some(old_space) = index.as_ref().and_then(|index| index.get(&id))
-                    && !is_readable(full_readable, old_space)
-                {
+                let old_space = index.as_ref().and_then(|index| index.get(&id));
+                if !should_read_tracked_scale(old_space.map(String::as_str), full_readable) {
                     continue;
                 }
                 let frame = model::scale_frame(&id).await;
-                if frame.as_ref().is_err_and(|code| !gone_frame_error(code))
-                    && let Some(space) = index.as_ref().and_then(|known| known.get(&id))
-                {
-                    unread.entry(space.clone()).or_default().push(id.clone());
+                FrameFold {
+                    index: &mut rebuilt,
+                    by_space: &mut by_space,
+                    unread: &mut unread,
+                    complete: &mut complete,
                 }
-                complete &= update_index_from_frame(
-                    &mut rebuilt,
+                .add(
                     &id,
                     None,
+                    old_space.map(String::as_str),
                     frame
                         .as_ref()
                         .map(|(subject, _)| subject.space.as_str())
                         .map_err(String::as_str),
                     full_readable,
                 );
-                if let Ok((subject, _)) = frame
-                    && is_readable(full_readable, &subject.space)
-                {
-                    by_space.entry(subject.space).or_default().push(id);
-                }
             }
             // A member's new batch concerns scales on a home that never opened one (F-SHA-5).
             let shared_spaces = match sharing::spaces().await {
@@ -2892,6 +2911,48 @@ fn usable_change_marker(bytes: Option<Vec<u8>>, has_index: bool) -> Option<Strin
 
 fn is_readable(readable: Option<&std::collections::BTreeSet<String>>, space: &str) -> bool {
     readable.is_none_or(|spaces| spaces.contains(space))
+}
+
+fn should_read_tracked_scale(
+    old_space: Option<&str>,
+    readable: Option<&std::collections::BTreeSet<String>>,
+) -> bool {
+    old_space.is_none_or(|space| is_readable(readable, space))
+}
+
+struct FrameFold<'a> {
+    index: &'a mut std::collections::BTreeMap<String, String>,
+    by_space: &'a mut std::collections::BTreeMap<String, Vec<String>>,
+    unread: &'a mut std::collections::BTreeMap<String, Vec<String>>,
+    complete: &'a mut bool,
+}
+
+impl FrameFold<'_> {
+    /// Fold a checked frame result, its completeness and its per-scale notification together.
+    fn add(
+        &mut self,
+        id: &str,
+        expected_space: Option<&str>,
+        old_space: Option<&str>,
+        frame: Result<&str, &str>,
+        readable: Option<&std::collections::BTreeSet<String>>,
+    ) {
+        if frame.as_ref().is_err_and(|code| !gone_frame_error(code))
+            && let Some(space) = old_space
+        {
+            self.unread.entry(space.into()).or_default().push(id.into());
+        }
+        let checked = frame.ok().filter(|space| {
+            expected_space.is_none_or(|expected| expected == *space) && is_readable(readable, space)
+        });
+        *self.complete &= update_index_from_frame(self.index, id, expected_space, frame, readable);
+        if let Some(space) = checked {
+            self.by_space
+                .entry(space.into())
+                .or_default()
+                .push(id.into());
+        }
+    }
 }
 
 fn gone_frame_error(code: &str) -> bool {
@@ -3116,8 +3177,47 @@ mod tests {
     fn regress_s609_shared_create_then_readd_finds_its_entry() {
         let scale = "local/rating#rating.scale:maker.1";
         let space = "shared:space";
-        let mut index_after_shared_create = EntryIndex::new();
-        record_created_entry(&mut index_after_shared_create, "item-1", "entry-1");
+        let made = std::cell::Cell::new(0);
+        let saved = std::cell::RefCell::new(EntryIndex::new());
+        let (item, entry) = ready(create_shared_pair(
+            scale,
+            "Idea",
+            "body",
+            async |kind, title, body, refs| {
+                let next = made.get() + 1;
+                made.set(next);
+                assert_eq!(title, "Idea");
+                if next == 1 {
+                    assert_eq!(
+                        (kind.as_str(), body.as_str(), refs.as_slice()),
+                        (model::ITEM, "body", vec![scale.to_string()].as_slice())
+                    );
+                    Ok("item-1".into())
+                } else {
+                    assert_eq!(
+                        (kind.as_str(), body.as_str(), refs.as_slice()),
+                        (
+                            model::ENTRY,
+                            "",
+                            vec![scale.to_string(), "item-1".into()].as_slice()
+                        )
+                    );
+                    Ok("entry-1".into())
+                }
+            },
+            async || Ok(EntryIndex::new()),
+            |index| {
+                saved.replace(index.clone());
+                Ok(())
+            },
+        ))
+        .unwrap();
+        assert_eq!(
+            (item.as_str(), entry.as_str(), made.get()),
+            ("item-1", "entry-1", 2)
+        );
+        let index_after_shared_create = saved.into_inner();
+        assert_eq!(index_after_shared_create["item-1"], "entry-1"); // F-SCL-6: create_shared's pair helper persists the lookup.
         let c1_entry = attitudes::SubjectRecord {
             id: "entry-1".into(),
             space: space.into(),
@@ -3246,6 +3346,49 @@ mod tests {
         let (unread, pending) = pending_scale_events(&["b".into()], &["a".into()], false);
         assert!(unread.is_empty()); // F-API-1: a stored id alone never authorizes an event.
         assert_eq!(pending, ["a"]);
+    }
+
+    #[test]
+    fn s645_ac2_f_api_1_incomplete_frame_fold_holds_marker_and_skips_withdrawn_space() {
+        let selected = std::collections::BTreeSet::from(["x".into()]);
+        let mut index = std::collections::BTreeMap::from([
+            ("a".into(), "x".into()),
+            ("b".into(), "x".into()),
+            ("withdrawn".into(), "y".into()),
+        ]);
+        let mut by_space = std::collections::BTreeMap::new();
+        let mut unread = std::collections::BTreeMap::new();
+        let mut complete = true;
+        assert!(!should_read_tracked_scale(Some("y"), Some(&selected))); // F-API-1: no frame read of a withdrawn old space.
+        FrameFold {
+            index: &mut index,
+            by_space: &mut by_space,
+            unread: &mut unread,
+            complete: &mut complete,
+        }
+        .add(
+            "a",
+            Some("x"),
+            Some("x"),
+            Err("state_unavailable"),
+            Some(&selected),
+        );
+        FrameFold {
+            index: &mut index,
+            by_space: &mut by_space,
+            unread: &mut unread,
+            complete: &mut complete,
+        }
+        .add("b", Some("x"), Some("x"), Ok("x"), Some(&selected));
+        assert!(!complete); // F-API-1: a successful neighbor cannot erase a failed frame.
+        assert_eq!(by_space["x"], ["b"]);
+        assert_eq!(unread["x"], ["a"]);
+        assert_eq!(index["a"], "x");
+        assert!(
+            committed_change_state(complete, Some(&index), None)
+                .0
+                .is_none()
+        );
     }
 
     #[test]
@@ -4185,23 +4328,35 @@ mod tests {
             );
             assert_eq!(previous_row[0].mean, mean); // F-PF-4: existing lenses retain their arithmetic
             assert_eq!(previous_row[0].decided_by, Some(decider)); // F-PF-2: existing lenses name their actual decider
+            let previous_score = score_rows(
+                &view,
+                &json!({"muted":[],"roles":[]}),
+                &records,
+                &std::collections::BTreeMap::new(),
+                previous,
+            );
+            assert_eq!(previous_score[0].lens.population, previous.population); // F-PF-2: the old mixed lenses echo the requested population.
+            assert_eq!(previous_score[0].lens.basis, previous.basis);
+            if population == api::Population::People {
+                assert_eq!(previous_score[0].score, Some(3.0)); // F-PF-4: people-only score keeps its own one populated side.
+            }
         }
         let filtered = api::Lens {
             population: api::Population::PeopleFirst,
             basis: api::BasisFilter::Assessments,
         };
-        assert!(
-            cells_from_records(
-                &entries,
-                &dimensions,
-                &json!({"muted":[],"roles":[]}),
-                "scale",
-                &records,
-                filtered
-            )
-            .iter()
-            .all(|row| row.mean.is_none() && row.decided_by.is_none())
-        ); // F-PF-1: basis is applied before precedence
+        let assessed = cells_from_records(
+            &entries,
+            &dimensions,
+            &json!({"muted":[],"roles":[]}),
+            "scale",
+            &records,
+            filtered,
+        );
+        assert!(assessed.iter().all(|row| row.mean.is_none()
+            && row.decided_by.is_none()
+            && row.lens.population == filtered.population
+            && row.lens.basis == filtered.basis)); // F-PF-1 F-PF-2: basis is applied before precedence and echoed.
     }
 
     #[test]
