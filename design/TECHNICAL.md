@@ -607,10 +607,13 @@ pending scale emits even if the space print has not moved again. The marker
 stays held on an incomplete walk. A stored unread id alone never authorizes
 an emission. When a shared space's scale listing fails, its print stays old;
 checked scales may emit now and unopened scales emit when the listing recovers.
+Each per-space step plans its events and state writes from checked reads. The
+handler sends the events before writing the unread list and then the print;
+a stop before those writes leaves the old print for the next walk.
 On the page, the earlier slow path awaited a complete refresh
 after *each* queued rating. An outside `scores-changed` event could already
 have a read in flight, so each digit waited behind C1 reads of the scale,
-cells, scores and worklists. The one write queue now drains panel, matrix and inspection ratings in the order given
+cells, scores and worklists. The one write queue now drains panel, matrix and inspection ratings and inspection retractions in the order given
 and reconciles in one final refresh. Event reads may finish in any order
 relative to the write reply; local work choices and editor drafts survive
 those reads, and progress says saving until the final reconciliation.

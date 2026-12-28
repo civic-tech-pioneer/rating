@@ -2852,18 +2852,21 @@ impl changes::Guest for Mod {
             if print.is_none() {
                 complete = false;
             }
-            let to_emit = step_space_events(
+            let step = step_space_events(
                 &space,
                 &scales,
                 &missed,
                 listing_complete,
                 print.as_deref(),
                 state_get,
-                |key, bytes| state_put(key, bytes).map_err(|_| changes::Code::Internal),
             )?;
             // Only checked frames in this walk may emit, even when stored misses remain.
-            for id in to_emit {
+            for id in step.events {
                 changed(&id).await;
+            }
+            // A stop while emitting must leave the print old, so the retry emits again.
+            for (key, bytes) in step.writes {
+                state_put(&key, &bytes).map_err(|_| changes::Code::Internal)?;
             }
         }
         let (index_to_save, marker_to_save) =
@@ -2986,20 +2989,24 @@ fn pending_scale_events(
     (emit, still_unread)
 }
 
-/// One space's checked frames, unread misses and print form one state transition.
+/// A checked per-space plan; the caller sends every event before applying any write.
+struct SpaceEventStep {
+    events: Vec<String>,
+    writes: Vec<(String, Vec<u8>)>,
+}
+
+/// One space's checked frames, unread misses and print form one pure state plan.
 /// A failed listing leaves the old print in place, so an unopened scale can emit on retry.
-fn step_space_events<Get, Put>(
+fn step_space_events<Get>(
     space: &str,
     readable: &[String],
     newly_unread: &[String],
     listing_complete: bool,
     print: Option<&str>,
     mut get: Get,
-    mut put: Put,
-) -> Result<Vec<String>, changes::Code>
+) -> Result<SpaceEventStep, changes::Code>
 where
     Get: FnMut(&str) -> Option<Vec<u8>>,
-    Put: FnMut(&str, &[u8]) -> Result<(), changes::Code>,
 {
     let pending_key = format!("rating-space-unread:{space}");
     let print_key = format!("rating-space-print:{space}");
@@ -3022,16 +3029,20 @@ where
     } else {
         (Vec::new(), pending)
     };
+    let mut writes = Vec::new();
     if after != before {
-        put(
-            &pending_key,
-            &serde_json::to_vec(&after).map_err(|_| changes::Code::Internal)?,
-        )?;
+        writes.push((
+            pending_key,
+            serde_json::to_vec(&after).map_err(|_| changes::Code::Internal)?,
+        ));
     }
     if listing_complete && print_moved {
-        put(&print_key, print.unwrap_or_default().as_bytes())?;
+        writes.push((print_key, print.unwrap_or_default().as_bytes().to_vec()));
     }
-    Ok(to_emit)
+    Ok(SpaceEventStep {
+        events: to_emit,
+        writes,
+    })
 }
 
 fn committed_change_state<'a>(
@@ -3409,20 +3420,16 @@ mod tests {
         )]));
         let writes = std::cell::Cell::new(0);
         let step = |scales: &[String], missed: &[String], complete: bool| {
-            step_space_events(
-                "shared:s",
-                scales,
-                missed,
-                complete,
-                Some("new"),
-                |key| state.borrow().get(key).cloned(),
-                |key, value| {
-                    state.borrow_mut().insert(key.into(), value.to_vec());
-                    writes.set(writes.get() + 1);
-                    Ok(())
-                },
-            )
-            .unwrap()
+            let plan =
+                step_space_events("shared:s", scales, missed, complete, Some("new"), |key| {
+                    state.borrow().get(key).cloned()
+                })
+                .unwrap();
+            for (key, value) in plan.writes {
+                state.borrow_mut().insert(key, value);
+                writes.set(writes.get() + 1);
+            }
+            plan.events
         };
         let first = step(&by_space["shared:s"], &[], false);
         assert_eq!(first, ["b"]);
@@ -3442,20 +3449,15 @@ mod tests {
         )]));
         let writes = std::cell::Cell::new(0);
         let step = |scales: &[String], missed: &[String], print: Option<&str>| {
-            step_space_events(
-                "x",
-                scales,
-                missed,
-                true,
-                print,
-                |key| state.borrow().get(key).cloned(),
-                |key, value| {
-                    state.borrow_mut().insert(key.into(), value.to_vec());
-                    writes.set(writes.get() + 1);
-                    Ok(())
-                },
-            )
-            .unwrap()
+            let plan = step_space_events("x", scales, missed, true, print, |key| {
+                state.borrow().get(key).cloned()
+            })
+            .unwrap();
+            for (key, value) in plan.writes {
+                state.borrow_mut().insert(key, value);
+                writes.set(writes.get() + 1);
+            }
+            plan.events
         };
         assert_eq!(step(&["b".into()], &["a".into()], Some("new")), ["b"]);
         assert_eq!(state.borrow()["rating-space-unread:x"], br#"["a"]"#);
@@ -3473,16 +3475,34 @@ mod tests {
     #[test]
     fn s645_r1b_f_api_1_stop_before_emit_keeps_old_print_for_retry() {
         let state = std::cell::RefCell::new(std::collections::BTreeMap::from([(
-            "rating-space-print:x".to_string(), b"old".to_vec(),
+            "rating-space-print:x".to_string(),
+            b"old".to_vec(),
         )]));
-        let first = step_space_events(
-            "x", &["a".into()], &[], true, Some("new"),
-            |key| state.borrow().get(key).cloned(),
-            |key, value| { state.borrow_mut().insert(key.into(), value.to_vec()); Ok(()) },
-        ).unwrap();
-        assert_eq!(first, ["a"]);
+        let first = step_space_events("x", &["a".into()], &[], true, Some("new"), |key| {
+            state.borrow().get(key).cloned()
+        })
+        .unwrap();
+        assert_eq!(first.events, ["a"]);
         // Simulate a host stop here, before the caller sends the planned event.
         assert_eq!(state.borrow()["rating-space-print:x"], b"old"); // F-API-1: retry must still see the moved print.
+        let retry = step_space_events("x", &["a".into()], &[], true, Some("new"), |key| {
+            state.borrow().get(key).cloned()
+        })
+        .unwrap();
+        assert_eq!(retry.events, ["a"]); // F-API-1: the lost send is planned again.
+        for (key, value) in retry.writes {
+            state.borrow_mut().insert(key, value);
+        }
+        assert_eq!(state.borrow()["rating-space-print:x"], b"new");
+        assert!(
+            step_space_events("x", &["a".into()], &[], true, Some("new"), |key| state
+                .borrow()
+                .get(key)
+                .cloned(),)
+            .unwrap()
+            .events
+            .is_empty()
+        );
     }
 
     #[test]
