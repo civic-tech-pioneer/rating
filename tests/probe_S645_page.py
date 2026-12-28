@@ -95,7 +95,7 @@ def main():
                         view.evaluate('window.probe.drop()')
                         editor.get_by_role('button', name='Restore').wait_for()
                         editor.get_by_role('button', name='Save dimension').click()
-                        editor.get_by_text('Not saved: Dimension changed elsewhere').wait_for()
+                        editor.get_by_text('Not saved: Dimension was dropped elsewhere', exact=False).wait_for()
                         editor.screenshot(path=str(OUT / f'dropped-dimension-{width}.png'))
                         entry = view.locator('section.panel').filter(has=view.get_by_role('heading', name='Entries'))
                         entry.get_by_label('Title', exact=True).fill('New idea')
