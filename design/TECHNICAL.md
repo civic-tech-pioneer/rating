@@ -621,7 +621,10 @@ tells every refused rating or Retract once in that cell's open inspection, or at
 page level under its last known entry title; only another action on that cell,
 dismissal or leaving the scale removes it. A later successful write or read
 cannot erase that refusal, and the inspection shows stored ratings plus the
-save's note when it opens on its own cell.
+save's note when it opens on its own cell. A grant refusal on the active cell
+appears in the rate panel unless that cell's inspection is open. Grant refusals
+in one space share one page-level line and one approval link when several
+cells need the same grant.
 
 Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.

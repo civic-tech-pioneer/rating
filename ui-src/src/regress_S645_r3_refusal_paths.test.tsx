@@ -176,3 +176,37 @@ test('r4 matrix digit refused for a missing grant on the active panel cell is to
   await new Promise(resolve => setTimeout(resolve, 30));
   expect(messages(root).map(row => row.textContent)).toHaveLength(1);
 });
+
+test('r4 dismissing a panel grant clears its chosen digit and returns focus to the panel', async () => {
+  const { root } = mount({ refused: { 'api.rate-as:item0': 'self_state_not_granted' } });
+  await open(root);
+  root.querySelector<HTMLButtonElement>('.rate-panel .actions button[data-digit], .rate-panel .actions button')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel .approval-note')).not.toBeNull());
+  expect(root.querySelector('.rate-panel .chosen-rating')?.textContent).toContain('Chosen rating:');
+  root.querySelector<HTMLButtonElement>('.approval-note button[aria-label^="Dismiss rating error"]')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel .chosen-rating')).toBeNull());
+  expect(root.querySelector('.rate-panel button[aria-pressed="true"]')).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.rate-panel')));
+});
+
+test('r4 dismissing one of two notices focuses the next Dismiss', async () => {
+  const { root } = mount({ refused: { 'api.rate-as:item1': 'entry_missing', 'api.rate-as:item2': 'entry_missing' } });
+  await open(root);
+  press(root, 'item1', 4); press(root, 'item2', 6);
+  await vi.waitFor(() => expect(messages(root)).toHaveLength(2));
+  const first = messages(root)[0].querySelector<HTMLButtonElement>('button')!;
+  first.focus(); first.click();
+  await vi.waitFor(() => expect(messages(root)).toHaveLength(1));
+  await vi.waitFor(() => expect(document.activeElement).toBe(messages(root)[0].querySelector('button')));
+});
+
+test('r4 dismissing the last inspection notice returns focus to its slider', async () => {
+  const { root } = mount({ seed: { item0: 5000 }, refused: { 'api.rate-as:item0': 'entry_missing' } });
+  await open(root);
+  root.querySelector<HTMLButtonElement>('tr[data-subject="item0"] button[data-dimension="d"]')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.inspection .rating-refusal')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.inspection .rating-refusal button')!.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('.inspection input[type="range"]')));
+});

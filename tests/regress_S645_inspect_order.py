@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parents[1] if len(sys.argv) < 2 else Path(sys.ar
 MOCK = r"""
 const frame={title:'Backlog',purpose:'','open-entries':true,preset:null,archived:false,muted:[]};
 const dim={id:'d',name:'Impact',description:'',low:'little',high:'large',direction:'value',weight:1000,dropped:false};
-const entries=Array.from({length:3},(_,i)=>({id:`e${i}`,subject:`item${i}`,title:`Entry ${i}`,body:'',link:null,origin:'page'}));
+const entries=Array.from({length:7},(_,i)=>({id:`e${i}`,subject:`item${i}`,title:`Entry ${i}`,body:'',link:null,origin:'page'}));
 const own=new Map(); let handler=()=>{}; let seq=0; const slow=[]; let inspectDelay=0,writeDelay=0; const failedRates=new Map(); let failInspect=false;
 const row=(s)=>({author:'self',basis:'opinion',id:`a:${own.get(s).seq}`,seq:own.get(s).seq,source:'rating page',state:'stated',value:own.get(s).milli,voice:'self'});
 const lens={population:'both',basis:'both'};
 window.probe={slowNextInspect(ms){slow.push(ms)},setDelays(inspect,write){inspectDelay=inspect;writeDelay=write},failNextRate(subject,code){failedRates.set(subject,code)},setFailInspect(on){failInspect=on},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
 window.watane={on:next=>handler=next,call:async(name,args)=>{
- if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:3,'own-rated':own.size,ratings:null,splits:null}]};
+ if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:7,'own-rated':own.size,ratings:null,splits:null}]};
  if(name==='api.run-demo')return {err:'not_demo'};
  if(name==='api.get')return {ok:{id:'s',space:'default',creator:'page',frame,dimensions:[{...dim}],entries,roles:[]}};
  if(name==='api.worklist')return {ok:args.taker==='self'?entries.filter(e=>!own.has(e.subject)).map(e=>({subject:e.subject,dimension:'d',need:'rate',reason:'',priority:1,'decided-by':null,lens})):[]};
@@ -38,8 +38,8 @@ window.watane={on:next=>handler=next,call:async(name,args)=>{
 """
 
 
-def opened(browser, url, width):
-    view = browser.new_page(viewport={'width': width, 'height': 850})
+def opened(browser, url, width, scale=1):
+    view = browser.new_page(viewport={'width': width, 'height': 850}, device_scale_factor=scale)
     view.route('**/watane.js', lambda route: route.fulfill(status=200, content_type='application/javascript', body=MOCK))
     view.goto(url)
     view.get_by_role('button', name='Backlog', exact=False).click()
