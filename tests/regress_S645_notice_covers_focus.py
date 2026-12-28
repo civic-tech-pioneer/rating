@@ -36,6 +36,24 @@ def check(view, step, width, count):
     assert not covered, (width, count, step, covered)
 
 
+def refusal_arrives_near_top(browser, url, width):
+    view = opened(browser, url, width)
+    try:
+        cell = lambda i: f'tr[data-subject="item{i}"] button[data-dimension="d"]'
+        view.evaluate("window.probe.setDelays(0,600)")
+        view.evaluate("window.probe.failNextRate('item1','entry_missing')")
+        view.locator(cell(1)).focus(); view.keyboard.press('4')
+        view.wait_for_timeout(50)
+        view.locator(cell(0)).focus(); view.keyboard.press('3')  # inspection moves to item0
+        view.wait_for_timeout(100)
+        view.evaluate(f"(() => {{ const el=document.querySelector('{cell(2)}'); el.focus({{preventScroll:true}}); window.scrollBy(0, el.getBoundingClientRect().top - 30); }})()")
+        view.wait_for_function('document.querySelectorAll(".rating-refusals .rating-refusal").length === 1')
+        view.wait_for_timeout(100)
+        check(view, 'refusal arrives near top', width, 1)
+    finally:
+        view.close()
+
+
 def refused_then_next(browser, url, width, count, screenshots):
     view = opened(browser, url, width, scale=2 if screenshots else 1)
     try:
@@ -90,6 +108,7 @@ def main():
             for width in (375, 1280):
                 for count in (1, 2, 5):
                     refused_then_next(browser, url, width, count, screenshots)
+                refusal_arrives_near_top(browser, url, width)
             browser.close()
     finally:
         server.shutdown()
