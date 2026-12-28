@@ -7,7 +7,7 @@ import App from './App';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; history.replaceState(null, '', '/'); });
 
-test('adv_S642_back_to_shown_scale_in_other_space_shows_hidden_space_batch', async () => {
+test('adv_S642_back_to_shown_scale_in_other_space_keeps_previous_batch_hidden', async () => {
   const frame = { title: 'B scale', purpose: '', 'open-entries': true, preset: null, archived: false, muted: [] };
   const dimension = { id: 'd', name: 'Impact', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false };
   const entries = [{ id: 'e0', subject: 's0', title: 'First', body: '', link: null, origin: 'page' }];

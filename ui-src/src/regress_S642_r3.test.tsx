@@ -43,3 +43,27 @@ test('regress_S642_r3_escape_in_a_field_with_an_inspection_open_keeps_focus_and_
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(rates()).toHaveLength(0);
 });
+
+test('regress_S642_r4_escape_on_the_page_body_closes_the_inspection', async () => {
+  const { root } = mount();
+  await openScale(root);
+  (root.querySelector('.cell button') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).not.toBeNull());
+  (document.activeElement as HTMLElement).blur();
+  expect(document.activeElement).toBe(document.body);
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).toBeNull());
+});
+
+test('regress_S642_r4_back_from_the_rating_slider_moves_focus_to_the_list_heading', async () => {
+  const { root } = mount();
+  await openScale(root);
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel input[type="range"]')).not.toBeNull());
+  const slider = root.querySelector('.rate-panel input[type="range"]') as HTMLInputElement;
+  slider.focus();
+  history.replaceState(null, '', '/?space=default');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await vi.waitFor(() => expect(root.querySelector('.rate-panel')).toBeNull());
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(document.activeElement?.tagName).toBe('H2');
+});
