@@ -221,10 +221,13 @@ test('s645_r1b_f_rat_6_retract_waits_for_a_queued_rating_of_the_same_cell', asyn
   await openCell(root);
   root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.rate-as')).toBe(true));
+  root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="5"]')!.click(); // This rating still waits in the queue.
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
   expect(calls.some(call => call.name === 'api.retract')).toBe(false); // F-RAT-6: Retract waits behind the rating.
   releaseRate();
   await vi.waitFor(() => expect(calls.some(call => call.name === 'api.retract')).toBe(true));
+  expect(calls.filter(call => call.name === 'api.rate-as' || call.name === 'api.retract').map(call =>
+    call.name === 'api.retract' ? 'retract' : call.args.value.milli)).toEqual([4000, 5000, 'retract']);
   await vi.waitFor(() => expect(root.textContent).toContain('Taken back.'));
   expect(root.textContent).toContain('Your rating: none');
 });

@@ -577,10 +577,11 @@ export default function App() {
     await call('allow-kind', { scale: current.id, kind: existingKind() });
     await refresh();
   });
-  type RatingJob = {
-    scale: string; subject: string; dimension: string; digit: number; basis: string; staged: boolean;
-    panel?: Work; inspected?: { version: number; space: string };
-  };
+  type RatingJob = { scale: string; subject: string; dimension: string;
+    inspected?: { version: number; space: string } } & (
+    | { kind: 'rate'; digit: number; basis: string; staged: boolean; panel?: Work }
+    | { kind: 'retract' }
+  );
   const rateQueue: RatingJob[] = [];
   const originalWorkOrder = new Map<string, number>();
   let draining = false;
@@ -596,25 +597,37 @@ export default function App() {
         while (rateQueue.length) {
           const next = rateQueue.shift()!;
           try {
-            const args = { scale: next.scale, subject: next.subject, dimension: next.dimension,
-              value: { milli: next.digit * 1000 }, basis: next.basis, source: 'rating page' };
-            if (next.staged) await call('rate', { ...args, draft: true });
-            else await call('rate-as', { ...args, voice: 'self' });
-            if (next.inspected && next.inspected.version === inspectionChoiceVersion && scale()?.id === next.scale) {
-              if (active()?.subject === next.subject && active()?.dimension === next.dimension) {
-                autoPick = true;
-                setActive(null);
+            if (next.kind === 'retract') {
+              await call('retract', { scale: next.scale, subject: next.subject, dimension: next.dimension });
+              hideScoresForProgress(); autoPick = true;
+              locallyRated.delete(`${next.subject}:${next.dimension}`);
+              if (next.inspected?.version === inspectionChoiceVersion && scale()?.id === next.scale &&
+                  inspection()?.subject === next.subject && inspection()?.dimension === next.dimension) {
+                setInspectionDigit(5);
+                setInspectionNote('Taken back.');
+                queueMicrotask(() => inspectionSlider?.focus());
               }
-              if (inspection()?.subject === next.subject && inspection()?.dimension === next.dimension) {
-                setInspectionDigit(next.digit);
-                setInspectionNote(next.staged ? 'Saved on this home. Share to count.' : 'Counts now.');
+            } else {
+              const args = { scale: next.scale, subject: next.subject, dimension: next.dimension,
+                value: { milli: next.digit * 1000 }, basis: next.basis, source: 'rating page' };
+              if (next.staged) await call('rate', { ...args, draft: true });
+              else await call('rate-as', { ...args, voice: 'self' });
+              if (next.inspected && next.inspected.version === inspectionChoiceVersion && scale()?.id === next.scale) {
+                if (active()?.subject === next.subject && active()?.dimension === next.dimension) {
+                  autoPick = true;
+                  setActive(null);
+                }
+                if (inspection()?.subject === next.subject && inspection()?.dimension === next.dimension) {
+                  setInspectionDigit(next.digit);
+                  setInspectionNote(next.staged ? 'Saved on this home. Share to count.' : 'Counts now.');
+                }
               }
             }
           } catch (reason) {
             if (next.inspected) {
               if (next.inspected.version === inspectionChoiceVersion)
-                setInspectionError(saveMessage(reason, next.inspected.space));
-            } else if (next.panel) {
+                setInspectionError(next.kind === 'retract' ? message(reason, next.inspected.space) : saveMessage(reason, next.inspected.space));
+            } else if (next.kind === 'rate' && next.panel) {
               const panel = next.panel;
               if (!next.staged && reason instanceof Error && reason.message === 'self_state_not_granted') {
                 setRateApprovalNeeded(true); setRateChoice(next.digit); setError('');
@@ -663,7 +676,7 @@ export default function App() {
       }
     });
     setShareNote('');
-    enqueueRating({ scale: current.id, subject: item.subject, dimension: item.dimension, digit,
+    enqueueRating({ kind: 'rate', scale: current.id, subject: item.subject, dimension: item.dimension, digit,
       basis: assessment() ? 'assessment' : 'opinion', staged: sharedNow(), panel: item });
   };
   const inspect = async (subject: string, dimension: string, chosenDigit?: number) => run(async () => {
@@ -695,30 +708,20 @@ export default function App() {
     setInspectionDigit(digit);
     setInspectionNote(''); setInspectionError(''); setError('');
     setInspectionSaving(count => count + 1); setBusy(true); inspectionQueued = true;
-    enqueueRating({ scale: current.id, subject, dimension, digit, basis, staged: sharedNow(),
+    enqueueRating({ kind: 'rate', scale: current.id, subject, dimension, digit, basis, staged: sharedNow(),
       inspected: { version: choiceVersion, space: current.space } });
   };
   const rateInspected = (digit: number) => {
     const open = inspection(); if (!open) return;
     queueInspected(open.subject, open.dimension, digit, ownInspectedRating()?.basis ?? 'opinion');
   };
-  const retractInspected = async () => {
+  const retractInspected = () => {
     const current = scale(); const open = inspection(); if (!current || !open || sharedNow()) return;
     const choiceVersion = ++inspectionChoiceVersion;
-    setInspectionNote(''); setInspectionError(''); setError(''); setBusy(true);
-    try {
-      await call('retract', { scale: current.id, subject: open.subject, dimension: open.dimension });
-      hideScoresForProgress(); autoPick = true;
-      locallyRated.delete(`${open.subject}:${open.dimension}`);
-      await refresh();
-      if (choiceVersion === inspectionChoiceVersion && scale()?.id === current.id && inspection()?.subject === open.subject && inspection()?.dimension === open.dimension) {
-        setInspectionDigit(5);
-        setInspectionNote('Taken back.');
-        queueMicrotask(() => inspectionSlider?.focus());
-      }
-    } catch (reason) {
-      if (choiceVersion === inspectionChoiceVersion) setInspectionError(message(reason, current.space));
-    } finally { setBusy(false); }
+    setInspectionNote(''); setInspectionError(''); setError('');
+    setInspectionSaving(count => count + 1); setBusy(true); inspectionQueued = true;
+    enqueueRating({ kind: 'retract', scale: current.id, subject: open.subject, dimension: open.dimension,
+      inspected: { version: choiceVersion, space: current.space } });
   };
   const demo = async () => {
     const navigation = beginNavigation();
