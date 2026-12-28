@@ -72,6 +72,7 @@ test('regress_S642_back_to_list_keeps_a_field_chosen_during_load', async () => {
   window.dispatchEvent(new PopStateEvent('popstate'));
   const space = spaceInput(root); space.focus();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).toBeNull());
+  await new Promise(resolve => setTimeout(resolve, 50));
   expect(document.activeElement).toBe(space);
 });
 
@@ -97,6 +98,7 @@ for (const direction of ['Back', 'Forward'] as const) {
     history.replaceState(null, '', direction === 'Back' ? '/?space=default' : '/?space=default&scale=s');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.waitFor(() => expect(root.querySelector('.rate-panel') === null).toBe(direction === 'Back'));
+    if (direction === 'Back') await new Promise(resolve => setTimeout(resolve, 50));
     expect(document.activeElement).toBe(demoSpace);
     demoSpace.dispatchEvent(new KeyboardEvent('keydown', { key: '7', bubbles: true }));
     expect(calls.filter(call => call.name === 'api.rate-as')).toHaveLength(0);
