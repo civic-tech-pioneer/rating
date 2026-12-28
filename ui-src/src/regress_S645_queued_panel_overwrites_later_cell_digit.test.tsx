@@ -44,10 +44,12 @@ test('regress_S645_queued_panel_overwrites_later_cell_digit', async () => {
   const cell = root.querySelector('tr[data-subject="item2"] button[data-dimension="d"]') as HTMLButtonElement;
   cell.focus();
   cell.dispatchEvent(new KeyboardEvent('keydown', { key: '9', bubbles: true }));
-  await vi.waitFor(() => expect(root.querySelector('.inspect-rate .chosen-rating')?.textContent).toBe('9'));
   expect(saved.get('item2')).toBeUndefined(); // The one ordered queue holds 9 behind the first reply.
+  expect(root.querySelector('.inspection')).toBeNull(); // Its inspection waits for that cell's save and read.
   releaseFirst();
   await vi.waitFor(() => expect(saved.get('item2')).toBe(9000));
+  await vi.waitFor(() => expect(root.querySelector('.inspect-rate .chosen-rating')?.textContent).toBe('9'));
+  expect(root.querySelector('.inspect-rate')?.textContent).toContain('Counts now.');
   expect(saved.size).toBe(3);
   expect(saved.get('item2')).toBe(9000); // The later 9 is stored after the queued panel 3.
 });
