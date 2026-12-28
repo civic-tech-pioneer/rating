@@ -449,7 +449,7 @@ export default function App() {
     const current = () => version === navigationVersion;
     const writeAtStart = visibilityWriteVersion;
     const sameScale = ratedScale === (id ?? '');
-    if (!sameScale) { setDrafts({}); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMembers([]); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
+    if (!sameScale) { setDrafts({}); latestView = null; locallyRated.clear(); ratedScale = id ?? ''; autoPick = true; setActive(null); setEntryRows([]); setDimensionRows([]); setOwnWork([]); setOwnWorkRows([]); setOwnRead(''); setInspection(null); setAttributions(new Map()); setAgentJudges([]); setAgentJudgesKnown(false); setJudgeMod(''); setJudgeDimension(''); setScoresChosen(id !== undefined && openedScales().includes(id)); setScoresHiddenByChoice(id !== undefined && hiddenScales().includes(id)); setShowScores(id !== undefined && openedScales().includes(id) && !hiddenScales().includes(id)); setMoved(new Map()); setChanged(new Set<string>()); setInside(null); setCells([]); setScores([]); }
     const listKey = `${space()}\0${showArchived()}`;
     if (!id || listLoadedFor !== listKey) {
       // A deep link loads the list once so the person can choose another scale while its get waits.
@@ -472,6 +472,7 @@ export default function App() {
     if (!current()) return;
     const nextMembers = await loadMembers(view.space);
     if (!current()) return;
+    if (!sameScale) setMembers(nextMembers);
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     latestView = view;
     const editedView = mergeDrafts(view);
