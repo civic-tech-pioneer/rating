@@ -4,24 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S645: ratings keep saving fast while others rate, and the last small gaps on rating's page (#167, #134, #135, #140, #146, #147)
-Upkeep, within the cap (after S628, S633, S637 and S642). Sketched 2026-12-28 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: no boundary changes.
-Story: Merlijn rates eight cells with the number keys while a colleague rates too. His ratings are stored as fast as when he is alone, and after the last one he sees where he is.
-
-Outcomes:
-1. Eight ratings typed in a row, with one outside rating a second, are all stored within twice the time they take on a quiet scale (today about 50 s). Find the cause first and write it in TECHNICAL; a kept probe measures both. None is lost or stored twice, and the page still shows the outside ratings.
-2. The rated count never says all entries are rated while ratings are still being saved.
-3. After the last digit of a scale, the heading that gets the focus is in view at 375 and 1280 px.
-4. A dimension that was dropped in another tab while it is edited: Save says so beside its button and stores nothing until the person presses again or restores it.
-5. When one scale's read fails for a moment, its change still reaches the subscribers on the retry, also when another scale of the same space was read (#134).
-6. The rest of #167, except the check in a headed browser (r2 P2.9) and the ids of `openedScales`; the missing tests of #135, #140, #146 and #147.
-
-- Design (`deputy compares`; the page as it is, no new layout). Works at 375 px and by keyboard.
-- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`.
-- Constraints: C2 stays as it is. The digit rule of S633, the draft rule of S637, and the focus and Escape rules of S642 stay: change no line of them unless an outcome needs it, and say so in the PR. Order: a rating the person typed later on the same cell wins. Leaves out: any change in attitudes; if outcome 1 needs one, stop and say what.
-- PR body: `Fixes #134`, `Fixes #135`, `Fixes #140`, `Fixes #146`, `Fixes #147`, `Refs #167` with what stays open.
-
-
 ## Sketched
 
 ## Done
@@ -35,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-28 (Deputy Scissors) S645 merged on r6 approve (r1 2/10, r2 2/6, r3 1/4, r4 1/4, r5 1/2, r6 0/2; adversary BREACHED r1 (2: one fixed, one accepted as R1.1), HELD r2, then not run: the event step no longer changed; the r6 user-sim REJECTED (2) rests on P6.1, polish, and on R6.1, accepted: a save slower than the person's move lets a late inspection take the focus, so the next digit rewrites the earlier cell; older than the slice, first in #170). Decided: every rating and Retract of the page goes through one queue, the last one given is stored last; the queue itself tells each refusal once, until the person acts on that cell, dismisses it or leaves the scale; the notice stays in view, about two lines high. Accepted R1.1 to R1.4, R2.1, R2.2 (TECHNICAL 6). Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S642 merged on r5 approve (r1 2/15, r2 1/11, r3 2/6, r4 0/4, r5 0/0; adversary BREACHED r1 to r3 (1 each), HELD r4; user-sim ACCEPTED r4; neither ran at r5, a confirmation of the reviewer's own fix). Decided: F-RAT-3 wins over F-SHA-4, so a member's row says only who they are until scores show; after loading, the page moves focus only if the person has not moved it. Both r3 blockers came from polish the deputy took along in r2. Accepted: Back resets unsaved text; R2.2, R2.3, P3.3, P3.4, all in TECHNICAL 8. Leftovers #167. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S637 merged on r2 approve (r1 7/11, r2 0/7; adversary BREACHED r1, HELD r2). The r2 user-sim REJECTED (1) rests only on R2.1, accepted at r1 as R1.5: two of the same creator's tabs that save different fields within about 0.12 s lose one. Decided: F-RAT-3 wins over F-PAG-1, the list shows others' counts only for a finished scale or after Show scores; a save lays only the changed fields over the newest stored copy, and a conflict on the same field needs a second press. Accepted R1.2 to R1.5, R2.2. Leftovers #164, #163. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S633 merged on r5 approve (r1 4/11, r2 1/8, r3 1/8, r4 1/4, r5 0/6; adversary BREACHED r1 to r4, all fixed, HELD r5; user-sim ACCEPTED at r5). A digit rated the wrong cell in four rounds; decided after r4: a digit rates only from a focused cell, worklist button, inspection or rate panel, never with focus elsewhere, and the page focuses the panel after the person opened a scale or rated. F-RAT-6 amended: a person takes a rating back on rating's page or in Attitudes. "Hide scores" holds until shown again or another scale. Accepted: the short flicker of scores when a dropped dimension is restored; R5.1 until S637. Leftovers #159, #160. Undo: cheap.
