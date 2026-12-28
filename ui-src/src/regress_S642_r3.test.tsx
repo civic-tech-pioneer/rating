@@ -55,6 +55,18 @@ test('regress_S642_r4_escape_on_the_page_body_closes_the_inspection', async () =
   await vi.waitFor(() => expect(root.querySelector('.inspection')).toBeNull());
 });
 
+test('s645_f_pag_9_escape_on_a_matrix_cell_closes_its_inspection', async () => {
+  const { root } = mount();
+  await openScale(root);
+  const cell = root.querySelector('.cell button') as HTMLButtonElement;
+  cell.click();
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).not.toBeNull());
+  cell.focus();
+  cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await vi.waitFor(() => expect(root.querySelector('.inspection')).toBeNull());
+  expect(document.activeElement).toBe(cell);
+});
+
 test('regress_S642_r4_back_from_the_rating_slider_moves_focus_to_the_list_heading', async () => {
   const { root } = mount();
   await openScale(root);
