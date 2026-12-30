@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: ab2bb06af74dbe4f9d768e68ff45df0b1148554a # C1 provider: the same S646 main pin as factory gate
+          ref: 45ba0742f7e586480cf87bfd477e82aa612ff247 # C1 provider: the same S654 pin as factory gate
           persist-credentials: false
           path: attitudes
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
