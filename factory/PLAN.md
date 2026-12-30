@@ -4,6 +4,23 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S649: rating works when installed from a publisher (for dogfood-triage / T13)
+Main line, ahead of the rest: no published version of triage, rating, ranking or deliberation can write to Attitudes, so no published install can hold a board. A mod from a folder runs as `local/<slug>`, one from a publisher as `<publisher key>/<slug>`, and the mods write `local/<slug>` as a constant; attitudes refuses a kind its caller does not own (`kind_not_owned`). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs. No spec-check of its own. Why this way, with the traps found: https://github.com/civic-tech-pioneer/ranking/blob/main/factory/decisions/D003-own-identity.md
+
+Outcomes:
+1. Every kind, voice, role and source rating owns carries its installed name: scales, entries, scores, drafts, judges, muted voices, the worklist, what it declares to attitudes (C1), and the caches of what it declared.
+2. Under a publisher's name a person opens a scale and rates; a role rates; another mod rates in its own voice; the creator lets a mod judge, mutes a voice and takes a score back; the counts are right after each step (served).
+3. The page shows, filters and labels voices the same under both names. It gets rating's name from rating's own logic, not from an address or a build setting.
+4. The recorded demo runs under both names: only the fields that name the mod and its kinds are bound, the recorded answers stay as they are.
+5. As `local/rating` nothing changes: a home made by the version before this slice opens, reads and counts as before.
+
+- Rulings: the own name comes only from the host's `caller.self-identity`, read through one helper; when it fails the call refuses, it never falls back to `local/`. Who called (`caller.identity`) stays a separate question. Names under `local/<slug>` stay byte for byte as they are, so a home that runs the mod from a folder keeps reading its data. No stored record, id or approval is rewritten. Moving data from a `local/` install to a published one is not part of this.
+- Served check: attitudes S648 builds a small runner that installs built mods as signed releases under a throwaway key, headless on Linux. When it is on attitudes' `main` or passes on `slice/S648`, use it for the outcome marked (served); otherwise land the unit tests, say so in the PR, and do not build a second runner.
+- Known places: `logic/src/model.rs` 6 to 18; `logic/src/lib.rs` 119, 592, 938, 944, 2204, 2215, 2314, 2325; `ui-src/src/App.tsx` 212, 291, 299, 988; `ui-src/public/cassettes/`. Look for more. A check in the gate fails on a new `local/rating` outside tests and recordings.
+- Touches: `logic/src/`, `wit/` (at most one added read), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md` (the known limit goes), `design/LOG.md`.
+- Leaves out: other mods, publishing, a version bump.
+
+
 ## Sketched
 
 ## Done
