@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from urllib.parse import urlencode, urlparse, parse_qs
 
 import served_S649 as served
 
@@ -33,6 +34,69 @@ def snapshot(space, scale, subject, dimension, identity):
         'cells': served.ok('rating', 'api.cells', {'scale': scale, 'lens': LENS}),
         'scores': served.ok('rating', 'api.scores', {'scale': scale, 'lens': LENS}),
     }
+
+
+def check_page_after_upgrade(ready, space, scale, subject, old_dimension, identity, before):
+    """Use the real page for an older approval, then follow its Attitudes link."""
+    from playwright.sync_api import sync_playwright
+
+    view = before['view']
+    target = next(dim for dim in view['dimensions'] if dim['id'] != old_dimension and not dim['dropped'])
+    url = row(ready, 'rating')['url']
+    capture = os.environ.get('S655_CAPTURE_PATH')
+    with sync_playwright() as playwright:
+        chromium = Path(os.environ.get('CHROMIUM', '/usr/bin/chromium'))
+        browser = playwright.chromium.launch(
+            executable_path=str(chromium) if chromium.is_file() else None,
+            args=['--no-sandbox', '--host-resolver-rules=MAP *.localhost 127.0.0.1'])
+        try:
+            page = browser.new_page(viewport={'width': 1280, 'height': 850})
+            page.goto(url + '?' + urlencode({'space': space, 'scale': scale}))
+            panel = page.locator('.rate-panel')
+            panel.get_by_role('button', name='8', exact=True).wait_for()
+            assert target['name'] in panel.inner_text(), panel.inner_text()
+            panel.get_by_role('button', name='8', exact=True).click()
+            note = panel.locator('.approval-note')
+            note.get_by_text('Rating cannot state as you', exact=False).wait_for()
+            message = note.inner_text()
+            assert 'allow Rating to state as you, then rate again' in message, message
+            assert 'Chosen rating: 8' in panel.inner_text(), panel.inner_text()
+            assert panel.get_by_role('button', name='8', exact=True).get_attribute('aria-pressed') == 'true'
+            assert snapshot(space, scale, subject, old_dimension, identity) == before  # F-AGT-6: the refused click writes no statement or draft
+            link = note.get_by_role('link', name='Open approval on Attitudes')
+            address = urlparse(link.get_attribute('href'))
+            assert address.hostname == 'attitudes.localhost' and parse_qs(address.query)['space'] == [space]
+            if capture:
+                path = Path(capture)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                panel.scroll_into_view_if_needed()
+                page.screenshot(path=str(path))
+            with page.expect_popup() as opened:
+                link.click()
+            approval = opened.value
+            approval.get_by_role('heading', name='Attitudes', exact=True).wait_for()
+            entry = approval.locator('article').filter(
+                has=approval.get_by_role('heading', name=identity, exact=True))
+            button = entry.get_by_role('button', name='Let it state as you')
+            button.wait_for()
+            button.click()
+            approval.get_by_role('status').filter(
+                has_text=f'Allowed {identity} to state as you in {space}.').wait_for()
+            assert identity in served.ok('attitudes', 'owner.self-state-access', {'space': space})
+            panel.get_by_role('button', name='8', exact=True).click()
+            page.get_by_text('Chosen rating: 8').wait_for(state='hidden')
+            current = served.ok('rating', 'api.inspect', {
+                'scale': scale, 'subject': subject, 'dimension': target['id']})
+            for _ in range(50):
+                if any(record['voice'] == 'self' and record['value'] == 8000 for record in current):
+                    break
+                page.wait_for_timeout(100)
+                current = served.ok('rating', 'api.inspect', {
+                    'scale': scale, 'subject': subject, 'dimension': target['id']})
+            assert any(record['voice'] == 'self' and record['value'] == 8000 for record in current), current
+            assert served.ok('attitudes', 'api.drafts', {'space': space}) == before['drafts']
+        finally:
+            browser.close()
 
 
 def check(mode, staged, folder):
@@ -91,10 +155,8 @@ def check(mode, staged, folder):
                 'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
                 'voice': 'self', 'source': 'updated page'})
             assert result == {'err': 'self_state_not_granted'}, result  # F-AGT-6: new direct self path asks separately
-            served.ok('attitudes', 'owner.allow-self-state', {'space': space, 'identity': identity})
-            assert 'ok' in served.call('rating', 'api.rate-as', {'scale': scale, 'subject': subject,
-                'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
-                'voice': 'self', 'source': 'updated page'})
+            assert snapshot(space, scale, subject, dimension, identity) == before
+            check_page_after_upgrade(ready, space, scale, subject, dimension, identity, before)
             print(json.dumps({'mode': mode, 'identity': identity, 'kept': True,
                               'one_time': 'allow self-state'}), flush=True)
         finally:
