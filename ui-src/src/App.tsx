@@ -354,12 +354,14 @@ export default function App() {
   const [rateChoice, setRateChoice] = createSignal<number | null>(null);
   const [errorText, setErrorText] = createSignal('');
   const [errorReason, setErrorReason] = createSignal<{ code: string; where: string } | null>(null);
-  const namedText = (code: string, where: string) => code === 'not_granted' && !ownIdentity() && !identityIssue()
-    ? 'Rating is still learning its installed name. Approval details will appear shortly.'
+  const pendingNameGuardText = 'Rating is still learning its installed name. Wait for the name, then try again.';
+  const namedText = (code: string, where: string) => code === 'not_granted' && isShared(where) && !ownIdentity() && !identityIssue()
+    ? 'Rating is still learning its installed name. On the attitudes page, find rating for this shared space and choose Approve all requested; the installed name will appear shortly.'
     : readable(code, where, ownIdentity() || 'rating');
   const error = () => {
     const reason = errorReason();
-    return reason ? namedText(reason.code, reason.where) : errorText();
+    const message = reason ? namedText(reason.code, reason.where) : errorText();
+    return message === identityIssue() ? '' : message;
   };
   const setError = (text: string) => { setErrorReason(null); setErrorText(text); };
   type RatingRefusal = { scale: string; subject: string; dimension: string; title: string; text: string; space: string; code: string; subjects?: string[] };
@@ -1019,7 +1021,7 @@ export default function App() {
   });
   const guardInstalledName = () => {
     if (ownIdentity()) return true;
-    fail(identityIssue() || 'Rating is still learning its installed name. Wait for the name, then try again.');
+    if (!identityIssue()) fail(pendingNameGuardText);
     return false;
   };
   const configureAgentJudge = async (mod: string, dimension: string, on: boolean) => {
@@ -1150,9 +1152,13 @@ export default function App() {
     void openInitialAddress(false, started);
     identityReady = call<string>('own-identity', {});
     void identityReady.then(identity => {
+      if (errorText() === pendingNameGuardText) setError('');
       setOwnIdentity(identity);
       setIdentityIssue('');
-    }).catch(reason => setIdentityIssue(readable(reason instanceof Error ? reason.message : String(reason))));
+    }).catch(reason => {
+      if (errorText() === pendingNameGuardText) setError('');
+      setIdentityIssue(readable(reason instanceof Error ? reason.message : String(reason)));
+    });
     let disposed = false;
     const onBack = () => {
       if (pendingSaves() > 0) {
