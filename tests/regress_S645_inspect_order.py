@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+import os
 import sys
 import time
 
@@ -18,6 +19,7 @@ const row=(s)=>({author:'self',basis:'opinion',id:`a:${own.get(s).seq}`,seq:own.
 const lens={population:'both',basis:'both'};
 window.probe={slowNextInspect(ms){slow.push(ms)},setDelays(inspect,write){inspectDelay=inspect;writeDelay=write},failNextRate(subject,code){failedRates.set(subject,code)},setFailInspect(on){failInspect=on},get own(){return Object.fromEntries([...own].map(([k,v])=>[k,v.milli]))}};
 window.watane={on:next=>handler=next,call:async(name,args)=>{
+ if(name==='api.own-identity')return {ok:'local/rating'};
  if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:7,'own-rated':own.size,ratings:null,splits:null}]};
  if(name==='api.run-demo')return {err:'not_demo'};
  if(name==='api.get')return {ok:{id:'s',space:'default',creator:'page',frame,dimensions:[{...dim}],entries,roles:[]}};
@@ -145,7 +147,7 @@ def main():
     failures = []
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(args=['--no-sandbox'])
+            browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--no-sandbox'])
             for width in (375, 1280):
                 for check in (same_cell_twice, other_cell, delayed_choices):
                     try:

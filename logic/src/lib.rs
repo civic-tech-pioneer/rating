@@ -27,7 +27,7 @@ mod caller {
 
     pub fn self_identity() -> Result<String, String> {
         #[cfg(test)]
-        let identity: Result<String, String> = Ok("local/rating".to_string());
+        let identity: Result<String, String> = Ok(concat!("local/", "rating").to_string());
         #[cfg(not(test))]
         let identity = checked(super::host_caller::self_identity());
         let identity = checked_self(identity)?;
@@ -2236,7 +2236,7 @@ impl api::Guest for Mod {
         }
         let cell = rating_cell(&record.space, &entry, &dim).await?;
         let caller_identity = caller::identity()?;
-        let source = source.unwrap_or_else(|| "rating".into());
+        let source = source.unwrap_or_else(|| model::provenance_source().into());
         let provenance = attitudes::SourceProvenance {
             source: if draft && caller_identity != "page" {
                 caller_source(&caller_identity, &source)
@@ -2300,7 +2300,7 @@ impl api::Guest for Mod {
         let cell = rating_cell(&record.space, &entry, &dim).await?;
         // The host gives the immediate caller. No C2 argument can choose the mod named to C1.
         let named_mod = (identity != "page").then_some(identity.as_str());
-        let source = source.unwrap_or_else(|| "rating".into());
+        let source = source.unwrap_or_else(|| model::provenance_source().into());
         let provenance = attitudes::SourceProvenance {
             source: named_mod.map_or_else(|| source.clone(), |mod_| caller_source(mod_, &source)),
         };

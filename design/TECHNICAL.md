@@ -437,8 +437,8 @@ keep the last full declared read and write kind sets in host state and call C1 `
 shared-space joined-member path still declares after C1 returns `not_declared`.
 Every C2 call reads the executing mod's installed name from host
 `caller.self-identity`, separately from the immediate caller's identity. It
-refuses if the read fails. Owned kinds, role and external agent voices, and
-the C1 declaration payload use that name; the payload in host state is compared
+refuses if the read fails. Owned kinds, role and external agent voices, the default provenance source,
+and the C1 declaration payload use that name; the local source remains `rating`; the payload in host state is compared
 before reuse, so a changed name cannot reuse the previous declaration. A local
 install still uses the exact `local/rating` names held by existing homes. No
 record or approval is renamed when an install moves to a publisher.

@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {
+      "call": "api.own-identity",
+      "args": {},
+      "returns": { "ok": "local/rating" }
+    }
+  ]
+}

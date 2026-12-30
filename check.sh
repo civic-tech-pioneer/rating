@@ -6,6 +6,7 @@ set -eu
 cd "$(dirname "$0")"
 step() { echo "== $*"; "$@"; }
 [ -f .claude/factory/check-docs.sh ] && step sh .claude/factory/check-docs.sh
+step python3 tests/check_identity_literals.py
 if [ -f logic/Cargo.toml ]; then
   if [ -f ../attitudes/scripts/copy-agg.py ]; then
     step python3 ../attitudes/scripts/copy-agg.py 195f6e709186547cccd2aa7b0e12d81152317364 . --blob b6bdcd408ea7d53b6387d45fe404c495a5396bbe --check

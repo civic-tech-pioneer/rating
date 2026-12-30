@@ -2,7 +2,7 @@
 
 ## 2026-12-30, S649 installed identity (Codex build team)
 
-Rating binds its owned C1 kinds, voices, role matching and page labels to the host's
+Rating binds its owned C1 kinds, voices, default provenance sources, role matching and page labels to the host's
 `caller.self-identity`. A failed read refuses the call; the immediate caller is
 still checked separately. Demo cassette exports bind only rating's identity and
 owned item kind. Local names and stored records are unchanged. This removes the
