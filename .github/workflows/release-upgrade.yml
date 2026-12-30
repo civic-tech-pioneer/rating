@@ -1,0 +1,89 @@
+# Published rating and attitudes update through one preserved --home (TECHNICAL 6–7).
+name: rating release upgrade
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rating-release-upgrade-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  published-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: rating
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/rating
+          ref: a8c3ecf9b7e3885544f2451863fc1735a8c6d8cc
+          persist-credentials: false
+          path: rating-published
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: 16a2c0de5734a6125f17f0d3cbc0ae8819293ba7
+          persist-credentials: false
+          path: attitudes-published
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: 45ba0742f7e586480cf87bfd477e82aa612ff247
+          persist-credentials: false
+          path: attitudes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/agentic-harness
+          ref: 1b0843a34f35e7d85a48fede5907d140e78e5060
+          persist-credentials: false
+          path: agentic-harness
+      - name: Install pinned Watane and Wasm targets
+        env:
+          WATANE_SHA256: 4c96781a9c88bc3dfa56696dcef1fea3f3130f13dde118fee3573a761cbb9d68
+        run: |
+          set -euo pipefail
+          a=watane-0.2.0-x86_64-unknown-linux-gnu
+          u=https://github.com/civic-tech-pioneer/watane/releases/download/v0.2.0
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a.tar.gz" "$u/$a.tar.gz"
+          echo "$WATANE_SHA256  $RUNNER_TEMP/$a.tar.gz" | sha256sum --check -
+          tar xzf "$RUNNER_TEMP/$a.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
+          rustup target add wasm32-wasip2
+          rustup target add wasm32-wasip2 --toolchain stable
+          rustup target add wasm32-wasip3 --toolchain stable
+      - name: Build published and current mods
+        run: |
+          cp attitudes/wit/deps/watane-host/host.wit agentic-harness/mock/wit/deps/watane-host/host.wit
+          printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes-published/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes-published"}}' > rating-published/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes-published"}}' > rating-published/tests/consumer/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../../../../../attitudes-published"}}' > attitudes/tests/fixtures/s648/consumer/.watane-dev.json
+          watane-dev test --dir agentic-harness/mock --json
+          watane-dev test --dir attitudes-published --json
+          watane-dev test --dir rating-published --json
+          watane-dev test --dir rating-published/tests/consumer --json
+          watane-dev test --dir attitudes --json
+          watane-dev test --dir rating --json
+          watane-dev test --dir attitudes/tests/fixtures/s648/consumer --json
+      - name: Build pinned runner
+        run: cargo build --manifest-path attitudes/runner/Cargo.toml --locked
+      - name: Check both home identities
+        env:
+          S649_RUNNER_ROOT: ${{ github.workspace }}/attitudes
+          CURRENT_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes
+          PUBLISHED_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes-published
+          PUBLISHED_RATING_ROOT: ${{ github.workspace }}/rating-published
+          AGENT_MOCK_DIR: ${{ github.workspace }}/agentic-harness/mock
+        run: python3 rating/tests/release_upgrade.py
