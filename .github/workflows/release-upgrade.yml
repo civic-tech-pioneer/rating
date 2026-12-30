@@ -79,6 +79,12 @@ jobs:
           watane-dev test --dir attitudes/tests/fixtures/s648/consumer --json
       - name: Build pinned runner
         run: cargo build --manifest-path attitudes/runner/Cargo.toml --locked
+      - name: Install browser for the upgraded page
+        run: |
+          python3 -m venv "$RUNNER_TEMP/s655-python"
+          "$RUNNER_TEMP/s655-python/bin/pip" install 'playwright==1.62.0'
+          "$RUNNER_TEMP/s655-python/bin/python" -m playwright install chromium
+          echo "$RUNNER_TEMP/s655-python/bin" >> "$GITHUB_PATH"
       - name: Check both home identities
         env:
           S649_RUNNER_ROOT: ${{ github.workspace }}/attitudes

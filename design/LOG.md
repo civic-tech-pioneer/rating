@@ -3,15 +3,15 @@
 ## 2026-12-30: rating 0.3.1 release
 
 For people updating from 0.3.0:
-- Your page rating, or a rating from an approved mod, can count immediately; creators choose which mod assessments count as judging.
-- You can rate an inspected cell again, and a link from another mod can open its scale and entry.
-- The scale list shows your own progress without exposing others' counts while scores are hidden.
+- If you installed Rating from a publisher, it could not open a scale before. After this update, it can.
+- Update Attitudes first, then Rating; this Rating needs Attitudes 0.2.1 to start.
+- Your existing scales, entries, ratings, proposals, approvals and enabled agent roles stay. In a space approved before, a new number is not saved until you choose “Let it state as you” on Attitudes. Rating shows your choice and a link to the button; choose the number again afterward.
+- Approved mods can add ratings for you or as agents; creators choose which agent assessments count.
+- You can rate an entry again, and a link from another mod can open its scale and entry. The scale list shows your progress without exposing others’ numbers while scores are hidden.
 - Live updates keep unfinished edits, and rating saves and keyboard movement are steadier.
-- In each existing local space, open Attitudes and allow Rating to state as you once before using direct rating; old reads, drafts and role approvals remain.
-- A signed 0.3.0 install could not open a rating scale; after both updates it can. Its existing Attitudes records remain.
 For mod makers:
-- C2 0.3.1 adds identity, private scale progress, direct rating, mod judges and attribution calls; published 0.3.0 calls and records remain.
-- Pin Attitudes C1 0.2.1 with rating 0.3.1. A consumer built for rating 0.3.0 still links.
+- C2 0.3.1 adds identity, private scale progress, immediate ratings, mod judges and attribution calls; published 0.3.0 calls and records remain.
+- Pin Attitudes C1 0.2.1 with Rating 0.3.1. A consumer built for Rating 0.3.0 still links.
 
 ## 2026-12-30, S649 installed identity (Codex build team)
 
