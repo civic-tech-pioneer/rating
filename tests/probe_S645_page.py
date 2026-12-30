@@ -18,6 +18,7 @@ window.probe={emit(){outside++;handler({type:'event',function:'scores-changed',a
   drop(){dim.dropped=true;this.emit()}, hold(){hold=true}, release(){hold=false;release?.()},
   get writes(){return writes},get outside(){return outside},get saved(){return [...own.values()]}};
 window.watane={on:next=>handler=next,call:async(name,args)=>{
+ if(name==='api.own-identity')return {ok:'local/rating'};
  if(name==='api.page-scales')return {ok:[{id:'s',frame,entries:8,'own-rated':own.size,ratings:null,splits:null}]};
  if(name==='api.run-demo')return {err:'not_demo'};
  if(name==='api.get')return {ok:{id:'s',space:'default',creator:'page',frame,dimensions:[{...dim}],entries,roles:[]}};

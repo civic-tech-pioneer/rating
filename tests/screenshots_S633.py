@@ -19,6 +19,8 @@ const shared = new URL(location.href).searchParams.get('space')?.startsWith('sha
 const selfRating = () => ({id:'own',author:shared?'home-key':'self',voice:'self',basis:'opinion',state:shared?'pending':'stated',value:own,source:'rating page',seq:1});
 const agentRating = {id:'agent',author:'self',voice:'agent:local/rating/for:local/triage',basis:'opinion',state:'stated',value:2000,source:'triage',seq:2};
 window.watane = {on: () => undefined, call: async (name,args) => {
+  if (name === 'api.own-identity') return {ok:'local/rating'};
+  if (name === 'api.page-scales') return {ok:[{id:'s',frame,entries:2,'own-rated':1,ratings:2,splits:0}]};
   if (name === 'api.scales') return {ok:[{id:'s',frame,entries:2,ratings:2,splits:0}]};
   if (name === 'api.get') return args.scale === 's' ? {ok:{id:'s',space:shared?'shared:home':'default',creator:'page',frame,dimensions:[dim],entries,roles:[]}} : {err:'not_found'};
   if (name === 'api.cells') return {ok:[{subject:'item',dimension:'d',count:own === null ? 1 : 2,mean:own === null ? 2 : (own/1000+2)/2,spread:0,split:false,divergence:false,ratings:own === null ? [agentRating] : [selfRating(),agentRating],lens:args.lens,'decided-by':'both'},

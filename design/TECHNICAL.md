@@ -180,6 +180,7 @@ its links hand the participant to attitudes for approval and confirmation.
 
 | C2 call | Return | Caller rule |
 |---|---|---|
+| `own-identity()` | installed mod identity | Any C2 caller may read rating's installed `publisher/slug` or `local/slug`; the page uses it for voice labels and cassette binding. |
 | `scales(space, archived)` | `list<scale-row>` | Any granted C2 caller; rating's C1 read grant governs the space. |
 | `page-scales(space, archived, opened)` | `list<page-scale-row>` | Page only. The page names scales whose scores the person opened on purpose. Each row has own-rated entries; ratings and splits are absent until the person finished or deliberately opened its scores. Hide scores removes that disclosure from the page list, even for a finished scale. The ordinary `scales` call is unchanged for other callers. |
 | `open-scale(space, frame, dimensions)` | scale ID | Any granted caller with rating's C1 write approval becomes the creator, whether page or mod. Preset is in `frame`; custom dimensions are supplied in the list. |
@@ -246,17 +247,19 @@ coding agent names these twenty:
 | `open-scale` | an agent may open a scale for its own work (a backlog to triage); it becomes that scale's creator as `agent:<handle>` |
 | `set-frame`, `archive`, `set-dim`, `allow-kind`, `remove`, `override`, `configure-agent-judge` | creator calls: an agent may govern a scale it opened; on any other scale they are `creator_only` |
 
-And leaves these seven out:
+And leaves these nine out:
 
 | Not a tool | Why |
 |---|---|
+| `own-identity` | installed mod metadata for the page; an agent does not need it to work with a scale |
+| `page-scales` | page-only private list (`page_only` for an agent); agents use `scales` |
 | `retract` | no outside caller can succeed (`caller_voice_not_supported`, F-RAT-6); a person retracts locally on rating's page or on Attitudes |
 | `rate-as` | a person's coding agent is always `agent:<handle>` and receives `caller_requires_draft`; only an actual mod or page can state directly |
 | `configure-role`, `prepare-role-item`, `role-turn` | role wiring and the one awaited C1 role turn; the creator does it in the frame editor (F-PAG-2), where the participant enables each role |
 | `share` | page only (`shared_page_only`): it signs the person's staged ratings into their batch, so only the page that staged them asks for it (Shared spaces, below) |
 | `run-demo` | the page's one click: it needs the 36 cassettes shipped with the page and makes its caller the demo's creator |
 
-An entry `rating:api` also serves these seven. The three role calls require the
+An entry `rating:api` also serves these nine. The three role calls require the
 scale's creator; `retract` and `share` refuse every outside caller, while
 `run-demo` makes its caller the new scale's creator (tests/toolset_flow.py). A watane preview's
 implicit toolset `preview` holds every function of every enabled mod,
@@ -269,7 +272,7 @@ is the participant's, attitudes `F-APP-5`).
 `agent:<handle>`: the handle the app bound to the token (`preview` in a
 preview). Rating treats it as any outside caller. A scale it opens records
 creator `agent:<handle>`; a draft's source is `caller:agent:<handle>;
-<source>` (`source` defaults to `rating`); its `worklist` taker is
+<source>` (`source` defaults to `rating` for a local install and to the installed rating identity under a publisher); its `worklist` taker is
 `agent:<handle>` itself, not `agent:agent:<handle>`. C1 sees rating:
 the draft is in voice `agent:<installed rating identity>`, and the participant's
 confirmation makes it their `self` rating with source

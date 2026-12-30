@@ -124,6 +124,7 @@ export default function App() {
   const initialAddress = new URLSearchParams(window.location.search);
   const [space, setSpace] = createSignal(initialAddress.get('space') || 'default');
   const [ownIdentity, setOwnIdentity] = createSignal('');
+  let identityReady: Promise<string>;
   const ownVoice = () => ownIdentity() ? `agent:${ownIdentity()}` : '';
   const externalVoice = (mod: string) => `${ownVoice()}/for:${mod}`;
   const externalPrefix = () => `${ownVoice()}/for:`;
@@ -832,7 +833,7 @@ export default function App() {
       const response = await fetch(`./cassettes/${name}`);
       if (!response.ok) throw new Error('demo_answers_missing');
       const template = await response.json() as CassetteTemplate;
-      const bound = bindCassette(template, ownIdentity());
+      const bound = bindCassette(template, await identityReady);
       const url = URL.createObjectURL(new Blob([JSON.stringify(bound, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url; link.download = name; link.click();
@@ -998,6 +999,7 @@ export default function App() {
     if (!judgeDimension()) setJudgeDimension(current.dimensions.find(dim => !dim.dropped)?.id ?? '');
   });
   const configureAgentJudge = async (mod: string, dimension: string, on: boolean) => run(async () => {
+    if (!ownIdentity()) return;
     const current = scale(); if (!current) return;
     await call('configure-agent-judge', { scale: current.id, mod, dimension, on });
     setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: current.id }));
@@ -1005,6 +1007,7 @@ export default function App() {
     await refresh();
   });
   const toggleAgentJudgeMute = async (mod: string) => run(async () => {
+    if (!ownIdentity()) return;
     const current = scale(); if (!current) return;
     const voice = externalVoice(mod);
     await saveRecord(`mute:${mod}`, null, stored => {
@@ -1053,8 +1056,8 @@ export default function App() {
     await refresh();
     if (failures.length) throw new Error(`${failures.length} role ${failures.length === 1 ? 'turn' : 'turns'} did not finish: ${Array.from(new Set(failures)).join(' ')}`);
   });
-  const openInitialAddress = async (fromHistory = false) => {
-    const navigation = beginNavigation(fromHistory);
+  const openInitialAddress = async (fromHistory = false, started?: NavigationFocus) => {
+    const navigation = started ?? beginNavigation(fromHistory);
     const address = new URLSearchParams(window.location.search);
     const id = address.get('scale');
     const subject = address.get('entry');
@@ -1115,9 +1118,11 @@ export default function App() {
   onMount(() => {
     const onFocusMove = () => { focusEpoch++; };
     document.addEventListener('focusin', onFocusMove);
-    void call<string>('own-identity', {}).then(identity => {
+    const started = beginNavigation();
+    void openInitialAddress(false, started);
+    identityReady = call<string>('own-identity', {});
+    void identityReady.then(identity => {
       setOwnIdentity(identity);
-      void openInitialAddress();
     }).catch(reason => fail(readable(reason instanceof Error ? reason.message : String(reason))));
     let disposed = false;
     const onBack = () => {
@@ -1255,7 +1260,7 @@ export default function App() {
     <Show when={linkError()}><p role="alert">That rating link cannot be opened here.</p></Show>
     <header><p class="eyebrow">Rating / collective decisions</p><h1>Rate what matters.</h1><p>Keep scores and disagreements together, across people and agents.</p></header>
     <Show when={phone()}><RatePanel /></Show>
-    <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => { if (busy() || pendingSaves() > 0) return; setDemoInFlight(true); void demo().finally(() => setDemoInFlight(false)); }} disabled={!ownIdentity() || (busy() && !demoInFlight()) || pendingSaves() > 0} aria-disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
+    <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => { if (busy() || pendingSaves() > 0) return; setDemoInFlight(true); void demo().finally(() => setDemoInFlight(false)); }} disabled={(busy() && !demoInFlight()) || pendingSaves() > 0} aria-disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
     <Show when={demoNote()}><p role="status">{demoNote()}</p></Show>
     <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(errorSpace())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
     <Show when={pageRatingRefusals().length}><div class="rating-refusals"><Show when={pageRatingRefusals().length > 1}><p class="rating-refusal-count">{pageRatingRefusals().length} ratings not saved</p></Show><For each={pageRatingRefusals()}>{row => <RefusalMessage row={row} />}</For></div></Show>
