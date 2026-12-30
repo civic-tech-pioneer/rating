@@ -4,8 +4,16 @@
 # the rest, so it passes on a repository that has only its specs.
 set -eu
 cd "$(dirname "$0")"
-step() { echo "== $*"; "$@"; }
+GROUP=${1:-all}
+case "$GROUP" in
+  all|fast|live-core|live-events|live-demo|live-page|cost-s351|cost-s593|cost-s637|cost-s645) ;;
+  *) echo "unknown check group: $GROUP" >&2; exit 2 ;;
+esac
+STEP_GROUP=fast
+step() { if [ "$GROUP" = all ] || [ "$GROUP" = "$STEP_GROUP" ]; then echo "== $*"; "$@"; fi; }
 [ -f .claude/factory/check-docs.sh ] && step sh .claude/factory/check-docs.sh
+step python3 tests/check_proof_coverage.py
+step python3 -m unittest discover -s tests -p test_check_proof_coverage.py
 step python3 tests/check_identity_literals.py
 if [ -f logic/Cargo.toml ]; then
   if [ -f ../attitudes/scripts/copy-agg.py ]; then
@@ -52,30 +60,44 @@ if [ -f wit/world.wit ]; then
   step watane-dev test --dir tests/consumer --json
   step watane-dev test --dir tests/consumer-two --json
   step watane-dev test --dir tests/consumer-network --json
+  STEP_GROUP=live-demo
   step python3 tests/role_flow.py  # slow: only a live provider and P12 session prove distinct verified voices.
+  STEP_GROUP=live-core
   step python3 tests/review_flow.py  # 12 by 3 C1 ratings, golden score, re-add and creator calls.
   step python3 tests/add_cost_flow.py  # slow: real C1 checks batch add on fresh and established scales.
   step python3 tests/fuel_flow.py  # four full backlogs plus an unrated neighbor.
   step python3 tests/consumer_flow.py  # granted peer calls C2 and receives its event.
+  STEP_GROUP=live-events
   step python3 tests/changed_spaces_flow.py  # slow: real C1-SP events and 17 spaces compare scoped and failed-read full walks.
+  STEP_GROUP=cost-s593
   step python3 tests/regress_S593_cost_control_full_walk.py  # slow: the cost control must actually read all spaces.
+  STEP_GROUP=live-events
   step python3 tests/adv_S593_regrant_lost_scale.py  # slow: a live withdraw and identical regrant cannot lose a readable scale.
+  STEP_GROUP=live-core
   step python3 tests/joined_flow.py  # slow: only the real C1 refuses an undeclared rating for a joined member (S422).
+  STEP_GROUP=live-demo
   step python3 tests/toolset_flow.py  # slow: only the real host's /mcp route and C1 show an agent's tools, refusals and confirmed draft.
   step python3 tests/demo_flow.py  # slow: only the real C1 proves 36 replays precede rating's live records.
   step python3 tests/regress_S283_demo_fuel.py  # three demos in one app: run-demo stays within fuel.
   step python3 tests/regress_S283_handoff_fuel.py  # six demos, then the live-space handoff prepares all 36 items.
+  STEP_GROUP=cost-s351
   step python3 tests/regress_S351_scores_300.py  # slow: only the real C1 and host fuel show a per-entry read at 300 entries (#66).
+  STEP_GROUP=cost-s637
   step python3 tests/regress_S637_page_scales_40.py  # slow: page list cost stays within twice scales at 40 scales.
   # The built page in a browser: Playwright's own lookup, or $CHROMIUM when set.
-  if python3 -c 'import playwright' 2>/dev/null; then
+  if [ "$GROUP" = all ] || [ "$GROUP" = live-page ] || [ "$GROUP" = cost-s645 ]; then
+   if python3 -c 'import playwright' 2>/dev/null; then
+    STEP_GROUP=live-page
     step python3 tests/page_flow.py  # slow: only a browser shows the page's refusals and handoff links.
     step python3 tests/regress_S645_inspect_order.py  # delayed inspection replies and matrix choices.
     step python3 tests/regress_S645_matrix_refusal_told.py  # refused matrix writes stay visible across cell changes.
     step python3 tests/regress_S645_notice_covers_focus.py  # compact refusal notice leaves focused rating controls visible.
+    STEP_GROUP=cost-s645
     step python3 tests/regress_S645_fast_rate.py  # slow: real C1 and a same-scale outside update prove eight page saves stay fast.
-  else echo "== tests/page_flow.py: python playwright not installed: skipped"; fi
+   else echo "== tests/page_flow.py: python playwright not installed: skipped"; fi
+  fi
 fi
+STEP_GROUP=fast
 if [ -f ui-src/package.json ]; then
   if [ -f ../attitudes/scripts/copy-ui-kit.py ]; then
     step python3 ../attitudes/scripts/copy-ui-kit.py ui-src --check
