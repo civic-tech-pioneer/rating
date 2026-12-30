@@ -31,6 +31,7 @@ test.each([false, true])('s645_f_pag_9_prepare_handoff_focus_respects_person_mov
   await vi.waitFor(() => expect(root.textContent).toContain('Your scales'));
   const demo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rate twelve ideas'))!;
   await vi.waitFor(() => expect(demo.getAttribute('aria-disabled')).toBe('false'));
+  await vi.waitFor(() => expect(demo.disabled).toBe(false));
   demo.focus(); demo.click();
   await vi.waitFor(() => expect(gets).toBe(4));
   const space = Array.from(root.querySelectorAll('label')).find(label => label.textContent?.startsWith('Space'))!.querySelector('input')!;
