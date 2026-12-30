@@ -41,16 +41,15 @@ jobs:
           ref: 1b0843a34f35e7d85a48fede5907d140e78e5060 # scripted C5 agent mock
           persist-credentials: false
           path: agentic-harness
+      - name: Read the runner pin
+        id: runner-ref
+        run: echo "ref=$(cat rating/tests/served_S649_runner.ref)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: civic-tech-pioneer/attitudes
+          ref: ${{ steps.runner-ref.outputs.ref }}
           persist-credentials: false
           path: runner-source
-      - name: Pin the S648 runner independently of the C1 provider
-        run: |
-          pin=$(cat rating/tests/served_S649_runner.ref)
-          git -C runner-source fetch origin "$pin"
-          git -C runner-source checkout --detach "$pin"
       - name: Install Watane 0.2.0 and Wasm targets
         env:
           WATANE_SHA256: 4c96781a9c88bc3dfa56696dcef1fea3f3130f13dde118fee3573a761cbb9d68
