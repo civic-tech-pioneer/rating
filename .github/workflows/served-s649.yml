@@ -1,0 +1,88 @@
+# Signed installed-identity check. Keep its long runner build beside, never inside, factory's gate.
+name: S649 served
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s649-served-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  served:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: rating
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: cf84d1cf30d662e4a41e9dd006ba2cec7a571c9b # main before S649: the older local/rating home fixture
+          persist-credentials: false
+          path: rating-main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: ab2bb06af74dbe4f9d768e68ff45df0b1148554a # C1 provider: the same S646 main pin as factory gate
+          persist-credentials: false
+          path: attitudes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/agentic-harness
+          ref: 1b0843a34f35e7d85a48fede5907d140e78e5060 # scripted C5 agent mock
+          persist-credentials: false
+          path: agentic-harness
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          persist-credentials: false
+          path: runner-source
+      - name: Pin the S648 runner independently of the C1 provider
+        run: |
+          pin=$(cat rating/tests/served_S649_runner.ref)
+          git -C runner-source fetch origin "$pin"
+          git -C runner-source checkout --detach "$pin"
+      - name: Install Watane 0.2.0 and Wasm targets
+        env:
+          WATANE_SHA256: 4c96781a9c88bc3dfa56696dcef1fea3f3130f13dde118fee3573a761cbb9d68
+        run: |
+          set -euo pipefail
+          archive=watane-0.2.0-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/civic-tech-pioneer/watane/releases/download/v0.2.0/$archive"
+          echo "$WATANE_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
+          tar xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/watane-0.2.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+          rustup target add wasm32-wasip2
+          rustup target add wasm32-wasip3 --toolchain stable
+      - name: Build the four served mods
+        run: |
+          printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating-main/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes"}}' > rating/tests/consumer-two/.watane-dev.json
+          watane-dev test --dir rating/tests/consumer-two --json
+          watane-dev test --dir rating-main --json
+      - name: Build the pinned runner
+        run: cargo build --manifest-path runner-source/runner/Cargo.toml --locked
+      - name: Install browser for the published page
+        run: |
+          python3 -m venv "$RUNNER_TEMP/s649-python"
+          "$RUNNER_TEMP/s649-python/bin/pip" install 'playwright==1.62.0'
+          "$RUNNER_TEMP/s649-python/bin/python" -m playwright install chromium
+          echo "$RUNNER_TEMP/s649-python/bin" >> "$GITHUB_PATH"
+      - name: local, shared, per-mod and published page
+        env:
+          S649_RUNNER_ROOT: ${{ github.workspace }}/runner-source
+          S649_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes
+          S649_AGENT_ROOT: ${{ github.workspace }}/agentic-harness/mock
+          S649_MAIN_ROOT: ${{ github.workspace }}/rating-main
+        run: python3 rating/tests/served_S649.py
