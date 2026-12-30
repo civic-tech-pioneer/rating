@@ -247,3 +247,7 @@ Outcomes:
 - PR body: `Fixes #171`.
 - Done 2026-12-30 (PR #177, b5a79e26; builder Codex, reviewer Claude; 2 rounds: r1 2/5, r2 0/3; about 2 hours in flight).
 Digest: rating's checks take about 7 minutes instead of 20 to 30; every one still runs, and a red one still blocks a merge.
+
+### S649-fix: the served proof failed by chance on main, and the page while its name is not known (#175)
+- Done 2026-12-30 (PR #178, squash d56fe794; builder Codex, reviewer Claude; 2 rounds: r1 1/3, r2 0/1).
+Digest: the proof failed 6 of 36 runs before and 0 of 36 after; on a slow start the page says at once how to give access.
