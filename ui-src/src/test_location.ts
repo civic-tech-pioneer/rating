@@ -11,7 +11,7 @@ beforeEach(() => {
       get: () => watane,
       set: value => {
         watane = { ...value, call: (name: string, args: unknown) => name === 'api.own-identity'
-          ? Promise.resolve({ ok: Reflect.get(window, '__testOwnIdentity') ?? ['local', 'rating'].join('/') }) : value.call(name, args) };
+          ? Promise.resolve(Reflect.get(window, '__testOwnIdentity') ?? ['local', 'rating'].join('/')).then(identity => ({ ok: identity })) : value.call(name, args) };
       },
     });
   }

@@ -425,7 +425,7 @@ mod tests {
 
 #[cfg(test)]
 mod identity_tests {
-    use super::Names;
+    use super::{Names, install_identity};
 
     #[test]
     fn s649_ac1_published_kind_and_voice_names_use_exact_installed_identity() {
@@ -449,5 +449,38 @@ mod identity_tests {
         assert_eq!(local.worklist, "local/rating#rating.worklist");
         assert_eq!(local.voice, "agent:local/rating");
         assert_eq!(local.provenance_source(), "rating");
+    }
+
+    #[test]
+    fn s649_ac2_install_identity_refuses_malformed_and_changed_names() {
+        for bad in ["", "rating", "/rating", "local/"] {
+            assert_eq!(
+                install_identity(bad),
+                Err("self_identity_unavailable".into()),
+                "{bad}"
+            );
+        }
+        assert_eq!(install_identity("local/rating"), Ok(()));
+        assert_eq!(
+            install_identity("publisher/rating"),
+            Err("self_identity_changed".into())
+        );
+    }
+
+    #[test]
+    fn s649_ac3_a_local_declaration_cache_does_not_cover_a_publisher_install() {
+        let local = Names::new("local/rating").owned_kinds();
+        let published = Names::new("publisher/rating").owned_kinds();
+        let (cached, payload) = ((local.clone(), local), (published.clone(), published));
+        let declared = std::cell::Cell::new(0);
+        let declare = async || {
+            declared.set(declared.get() + 1);
+            Ok(())
+        };
+        assert_eq!(
+            crate::tests::ready(crate::declare_changed(Some(&cached), &payload, declare)),
+            Ok(true)
+        );
+        assert_eq!(declared.get(), 1);
     }
 }

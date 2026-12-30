@@ -145,8 +145,8 @@ test('s637_scale_link_does_not_take_focus_from_a_field_the_person_chose', async 
   const hold = deferred(); const gate = { enabled: true, promise: hold.promise };
   history.replaceState(null, '', '/?space=default&scale=s');
   const { root, calls } = mount({ getGate: gate });
-  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
   const space = input(root, 'Space'); space.focus();
+  await vi.waitFor(() => expect(calls.some(call => call.name === 'api.get')).toBe(true));
   hold.release();
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')).not.toBeNull());
   expect(document.activeElement).toBe(space);

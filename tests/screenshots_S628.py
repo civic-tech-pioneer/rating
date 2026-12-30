@@ -100,6 +100,8 @@ def main():
               on: () => undefined,
               call: async (name, args) => {
                 const frame = {title:'S628 example',purpose:'Rate this item','open-entries':true,preset:null,archived:false,muted:[]};
+                if (name === 'api.own-identity') return {ok:'local/rating'};
+                if (name === 'api.page-scales') return {ok:[{id:'s',frame,entries:1,'own-rated':0,ratings:0,splits:0}]};
                 if (name === 'api.scales') return {ok:[{id:'s',frame,entries:1,ratings:0,splits:0}]};
                 if (name === 'api.get') return {ok:{id:'s',space:'default',creator:'page',frame,
                   dimensions:[{id:'d',name:'Effort',description:'',low:'little',high:'a lot',direction:'cost',weight:1000,dropped:false}],

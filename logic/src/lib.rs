@@ -1854,6 +1854,8 @@ async fn c1_role_turn_detailed(
     attitudes::role_turn_detailed(space, internal, item, 3_600_000).await
 }
 
+// Every export checks the installed name before helpers use model::names();
+// tests/check_identity_literals.py keeps this ordering explicit as C2 grows.
 impl api::Guest for Mod {
     async fn own_identity() -> Result<String, String> {
         caller::self_identity()

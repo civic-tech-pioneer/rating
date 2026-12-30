@@ -284,6 +284,12 @@ def check(mode, ready, mutant=False):
         ok('rating', 'api.set-frame', {'scale': scale, 'frame': frame})
         assert cell()['count'] == 2, cell()
 
+    urgency = lambda: next(row for row in ok('rating', 'api.cells', {'scale': scale, 'lens': lens})
+                           if row['dimension'] == dims['urgency'])
+    assert urgency()['count'] == 2, urgency()  # self + installed role
+    ok('rating', 'api.retract', {'scale': scale, 'subject': item, 'dimension': dims['urgency']})
+    assert urgency()['count'] == 1, urgency()  # P1.1: taking back self leaves the role rating counted
+
     # The recorded demo uses the same answer bytes under the installed publisher.
     demo_space = f'{space}-demo'
     paths = sorted((ROOT / 'ui-src/public/cassettes').glob('idea-*.json'))
