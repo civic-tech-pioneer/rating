@@ -4,6 +4,16 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 violations = []
+
+def checks_identity(first, method):
+    # A bare expression is valid only for own-identity, which returns that result.
+    if method == 'own_identity' and first == 'caller::self_identity()':
+        return True
+    # All other exports must propagate a failed name read before doing anything else.
+    return bool(re.fullmatch(r'caller::self_identity\(\)(?:\.map_err\([^;]+\))?\?;', first))
+
+if checks_identity('caller::self_identity().ok();', 'get'):
+    violations.append('discarded identity error mutant passed the gate')
 for base, suffixes in [('logic/src', {'.rs'}), ('ui-src/src', {'.ts', '.tsx'})]:
     for path in (ROOT / base).rglob('*'):
         if path.suffix not in suffixes or '.test.' in path.name or path.name == 'test_location.ts':
@@ -34,7 +44,7 @@ for interface, source in [('api', api), ('changes', changes)]:
     for method in found:
         body = source[source.index('{', method.end()) + 1:]
         first = next((line.strip() for line in body.splitlines() if line.strip() and not line.lstrip().startswith('//')), '')
-        if not first.startswith('caller::self_identity()'):
+        if not checks_identity(first, method.group(1)):
             violations.append(f'{interface}.{method.group(1)} does not check installed identity first: {first}')
 if violations:
     raise SystemExit('installed identity boundary:\n' + '\n'.join(violations))
