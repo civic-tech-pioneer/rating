@@ -1,0 +1,120 @@
+# S653: rating's real-program proofs, split to keep each CI job below its limit.
+name: rating live proofs
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rating-live-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: rating
+      - name: Planning files only?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" != workflow_dispatch ] && [ -n "$BASE" ] \
+             && files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.files[].filename'); then
+            if printf '%s\n' "$files" | python3 rating/tests/ci_proof_policy.py planning; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "code changed: $code"
+
+  proof:
+    name: ${{ matrix.group }} proof
+    needs: scope
+    if: ${{ always() && needs.scope.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [live-core, live-events, live-demo, live-page, cost-s351, cost-s593, cost-s637, cost-s645]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: rating
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/attitudes
+          ref: ab2bb06af74dbe4f9d768e68ff45df0b1148554a
+          persist-credentials: false
+          path: attitudes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: civic-tech-pioneer/agentic-harness
+          ref: 1b0843a34f35e7d85a48fede5907d140e78e5060
+          persist-credentials: false
+          path: agentic-harness
+      - name: Install pinned watane-dev
+        env:
+          WATANE_VERSION: 0.2.0
+          WATANE_SHA256: 4c96781a9c88bc3dfa56696dcef1fea3f3130f13dde118fee3573a761cbb9d68
+        run: |
+          set -euo pipefail
+          a=watane-$WATANE_VERSION-x86_64-unknown-linux-gnu
+          u=https://github.com/civic-tech-pioneer/watane/releases/download/v$WATANE_VERSION
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a.tar.gz" "$u/$a.tar.gz"
+          echo "$WATANE_SHA256  $RUNNER_TEMP/$a.tar.gz" | sha256sum --check -
+          tar xzf "$RUNNER_TEMP/$a.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
+          rustup target add wasm32-wasip2
+          rustup target add wasm32-wasip2 --toolchain stable
+          rustup target add wasm32-wasip3 --toolchain stable
+      - name: Connect local providers
+        run: |
+          cp attitudes/wit/deps/watane-host/host.wit agentic-harness/mock/wit/deps/watane-host/host.wit
+          printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes"}}' > rating/tests/consumer/.watane-dev.json
+      - name: Install browser for page proofs
+        if: matrix.group == 'live-page' || matrix.group == 'cost-s645'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rating-page-python"
+          "$RUNNER_TEMP/rating-page-python/bin/pip" install 'playwright==1.62.0'
+          "$RUNNER_TEMP/rating-page-python/bin/python" -m playwright install chromium
+          echo "$RUNNER_TEMP/rating-page-python/bin" >> "$GITHUB_PATH"
+      - name: ${{ matrix.group }}
+        working-directory: rating
+        run: ./check.sh ${{ matrix.group }}
+
+  all-proofs:
+    name: all live proofs
+    if: always()
+    needs: [scope, proof]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: rating
+      - name: Require every proof group
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          CODE: ${{ needs.scope.outputs.code }}
+          PROOF_RESULT: ${{ needs.proof.result }}
+        run: python3 rating/tests/ci_proof_policy.py aggregate

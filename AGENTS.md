@@ -53,10 +53,20 @@ Start the logic, the WIT world and the page when the first story needs them, not
 
 ## Rules
 
-- **The gate is `./check.sh`.** Run it before every push; it is what CI and the factory run. It checks
-  what exists: links in the Markdown, nightly rustfmt, clippy with watane's lint set and
-  `-D warnings`, `cargo deny`, `watane-dev doctor` and `test`, and the page's typecheck, tests and a
-  build that leaves `ui/` unchanged.
+- **The whole local gate is `./check.sh`.** Run it before every push. It runs all checks in their
+  original order: links in the Markdown, nightly rustfmt, clippy with watane's lint set and
+  `-D warnings`, `cargo deny`, `watane-dev doctor` and `test`, live proofs, and the page's
+  typecheck, tests and a build that leaves `ui/` unchanged. `./check.sh <group>` runs one CI
+  group: `fast`, `live-core`, `live-events`, `live-demo`, `live-page`, `cost-s351`, `cost-s593`,
+  `cost-s637`, or `cost-s645`. The factory's `gate` job runs `fast`; `s653-proofs.yml` runs
+  the live groups in parallel and requires every group to pass. `served-s649.yml` runs the
+  separate S649 served proof. `tests/check_proof_coverage.py`, called by `fast`, rejects an
+  unassigned live proof file. A named group fails if its required tool or sibling attitudes
+  checkout is missing. The full local run may skip optional checks and names every skip on
+  its final line. If Playwright imports but Chromium is missing, the full local run skips the
+  browser proofs and reports that skip; named browser groups fail. Planning-only changes skip
+  the live groups while `all live proofs` reports green. CI's required `gate` waits for that
+  aggregate check on the same commit and event after its fast checks.
 - **The S637 list cost check is slow:** `tests/regress_S637_page_scales_40.py` builds 40 live scales and compares `page-scales` with `scales`; `check.sh` runs it.
 - **Lints live in `.cargo/config.toml`**, because watane-dev refuses a `[lints]` table in
   `logic/Cargo.toml`. Never silence one with `#[allow]` without a reason (`#[expect(..., reason = "...")]`).
