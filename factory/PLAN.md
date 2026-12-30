@@ -4,23 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S649: rating works when installed from a publisher (for dogfood-triage / T13)
-Main line, ahead of the rest: no published version of triage, rating, ranking or deliberation can write to Attitudes, so no published install can hold a board. A mod from a folder runs as `local/<slug>`, one from a publisher as `<publisher key>/<slug>`, and the mods write `local/<slug>` as a constant; attitudes refuses a kind its caller does not own (`kind_not_owned`). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs. No spec-check of its own. Why this way, with the traps found: https://github.com/civic-tech-pioneer/ranking/blob/main/factory/decisions/D003-own-identity.md
-
-Outcomes:
-1. Every kind, voice, role and source rating owns carries its installed name: scales, entries, scores, drafts, judges, muted voices, the worklist, what it declares to attitudes (C1), and the caches of what it declared.
-2. Under a publisher's name a person opens a scale and rates; a role rates; another mod rates in its own voice; the creator lets a mod judge, mutes a voice and takes a score back; the counts are right after each step (served).
-3. The page shows, filters and labels voices the same under both names. It gets rating's name from rating's own logic, not from an address or a build setting.
-4. The recorded demo runs under both names: only the fields that name the mod and its kinds are bound, the recorded answers stay as they are.
-5. As `local/rating` nothing changes: a home made by the version before this slice opens, reads and counts as before.
-
-- Rulings: the own name comes only from the host's `caller.self-identity`, read through one helper; when it fails the call refuses, it never falls back to `local/`. Who called (`caller.identity`) stays a separate question. Names under `local/<slug>` stay byte for byte as they are, so a home that runs the mod from a folder keeps reading its data. No stored record, id or approval is rewritten. Moving data from a `local/` install to a published one is not part of this.
-- Served check: attitudes S648 builds a small runner that installs built mods as signed releases under a throwaway key, headless on Linux. When it is on attitudes' `main` or passes on `slice/S648`, use it for the outcome marked (served); otherwise land the unit tests, say so in the PR, and do not build a second runner.
-- Known places: `logic/src/model.rs` 6 to 18; `logic/src/lib.rs` 119, 592, 938, 944, 2204, 2215, 2314, 2325; `ui-src/src/App.tsx` 212, 291, 299, 988; `ui-src/public/cassettes/`. Look for more. A check in the gate fails on a new `local/rating` outside tests and recordings.
-- Touches: `logic/src/`, `wit/` (at most one added read), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md` (the known limit goes), `design/LOG.md`.
-- Leaves out: other mods, publishing, a version bump.
-
-
 ## Sketched
 
 ## Done
@@ -34,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-30 (Deputy Scissors) S649 merged on r2 approve (r1 1/7, r2 0/4; adversary HELD r1; user-sim ACCEPTED r1, REJECTED r2 (2), both graded accepted risks by the review: they need a name read slower than the first list read, or one that fails alone). `own-identity` is a new public read (ranking D003). Accepted P2.1 and P2.2, in the leftovers issue. Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S645 merged on r6 approve (r1 2/10, r2 2/6, r3 1/4, r4 1/4, r5 1/2, r6 0/2; adversary BREACHED r1 (2: one fixed, one accepted as R1.1), HELD r2, then not run: the event step no longer changed; the r6 user-sim REJECTED (2) rests on P6.1, polish, and on R6.1, accepted: a save slower than the person's move lets a late inspection take the focus, so the next digit rewrites the earlier cell; older than the slice, first in #170). Decided: every rating and Retract of the page goes through one queue, the last one given is stored last; the queue itself tells each refusal once, until the person acts on that cell, dismisses it or leaves the scale; the notice stays in view, about two lines high. Accepted R1.1 to R1.4, R2.1, R2.2 (TECHNICAL 6). Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S642 merged on r5 approve (r1 2/15, r2 1/11, r3 2/6, r4 0/4, r5 0/0; adversary BREACHED r1 to r3 (1 each), HELD r4; user-sim ACCEPTED r4; neither ran at r5, a confirmation of the reviewer's own fix). Decided: F-RAT-3 wins over F-SHA-4, so a member's row says only who they are until scores show; after loading, the page moves focus only if the person has not moved it. Both r3 blockers came from polish the deputy took along in r2. Accepted: Back resets unsaved text; R2.2, R2.3, P3.3, P3.4, all in TECHNICAL 8. Leftovers #167. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S637 merged on r2 approve (r1 7/11, r2 0/7; adversary BREACHED r1, HELD r2). The r2 user-sim REJECTED (1) rests only on R2.1, accepted at r1 as R1.5: two of the same creator's tabs that save different fields within about 0.12 s lose one. Decided: F-RAT-3 wins over F-PAG-1, the list shows others' counts only for a finished scale or after Show scores; a save lays only the changed fields over the newest stored copy, and a conflict on the same field needs a second press. Accepted R1.2 to R1.5, R2.2. Leftovers #164, #163. Undo: cheap.
