@@ -103,6 +103,18 @@ jobs:
           printf '%s\n' '{"local_providers":{"agent":"../agentic-harness/mock"}}' > attitudes/.watane-dev.json
           printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
           printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes"}}' > rating/tests/consumer/.watane-dev.json
+      - name: Install pinned cargo-deny for rating's fast group
+        if: needs.scope.outputs.code != 'false'
+        env:
+          CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+        run: |
+          set -euo pipefail
+          a=cargo-deny-0.22.3-x86_64-unknown-linux-musl
+          u=https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a.tar.gz" "$u/$a.tar.gz"
+          echo "$CARGO_DENY_SHA256  $RUNNER_TEMP/$a.tar.gz" | sha256sum --check -
+          tar xzf "$RUNNER_TEMP/$a.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$a" >> "$GITHUB_PATH"
       - name: gate
         if: needs.scope.outputs.code != 'false'
         working-directory: rating

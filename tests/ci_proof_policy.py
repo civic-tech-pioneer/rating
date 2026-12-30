@@ -1,6 +1,6 @@
 """S653 planning scope and aggregate proof result policy (factory/PLAN.md S653)."""
-import re
 import os
+import re
 import sys
 
 
