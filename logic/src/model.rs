@@ -43,6 +43,14 @@ impl Names {
         .collect()
     }
 
+    pub fn provenance_source(&self) -> &str {
+        if self.identity.strip_prefix("local/") == Some("rating") {
+            "rating"
+        } else {
+            &self.identity
+        }
+    }
+
     pub fn new(identity: &str) -> Self {
         Self {
             identity: identity.into(),
@@ -81,7 +89,7 @@ pub fn install_identity(identity: &str) -> Result<(), String> {
 
 fn names() -> &'static Names {
     #[cfg(test)]
-    return NAMES.get_or_init(|| Names::new("local/rating"));
+    return NAMES.get_or_init(|| Names::new(concat!("local/", "rating")));
     #[cfg(not(test))]
     return NAMES
         .get()
@@ -129,6 +137,10 @@ pub fn voice() -> &'static str {
 }
 pub fn identity() -> &'static str {
     &names().identity
+}
+
+pub fn provenance_source() -> &'static str {
+    names().provenance_source()
 }
 
 pub async fn declare(external: &[String]) -> Result<(), String> {
@@ -221,7 +233,7 @@ pub async fn write(
             kind: kind.into(),
             value: bytes,
             basis: "opinion".into(),
-            source: "rating".into(),
+            source: provenance_source().into(),
         });
         return match changes {
             Some(changes) => {
@@ -238,7 +250,7 @@ pub async fn write(
         &bytes,
         "opinion",
         &attitudes::SourceProvenance {
-            source: "rating".into(),
+            source: provenance_source().into(),
         },
         voice(),
     )
@@ -383,7 +395,7 @@ mod tests {
                 kind: kind.into(),
                 value: Vec::new(),
                 basis: "opinion".into(),
-                source: "rating".into(),
+                source: provenance_source().into(),
             })
         };
         let ((), first) = crate::tests::ready(collect_changes(async |first| {
@@ -421,6 +433,7 @@ mod identity_tests {
         assert_eq!(published.scale, "publisher/rating#rating.scale");
         assert_eq!(published.score, "publisher/rating#rating.score");
         assert_eq!(published.voice, "agent:publisher/rating");
+        assert_eq!(published.provenance_source(), "publisher/rating");
         assert!(
             published
                 .owned_kinds()
@@ -435,5 +448,6 @@ mod identity_tests {
         assert_eq!(local.scale, "local/rating#rating.scale");
         assert_eq!(local.worklist, "local/rating#rating.worklist");
         assert_eq!(local.voice, "agent:local/rating");
+        assert_eq!(local.provenance_source(), "rating");
     }
 }

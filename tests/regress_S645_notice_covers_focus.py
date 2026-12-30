@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+import os
 import sys
 import time
 
@@ -155,7 +156,7 @@ def main():
     url = f'http://127.0.0.1:{server.server_port}/'
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(args=['--no-sandbox'])
+            browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--no-sandbox'])
             for width in (375, 1280):
                 for count in (1, 2, 5):
                     refused_then_next(browser, url, width, count, screenshots)
