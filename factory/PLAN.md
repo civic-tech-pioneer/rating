@@ -4,21 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S653: rating's checks finish well within their limit again (upkeep, guard: rating#171)
-Outside the upkeep cap: `gate` on `main` was cancelled at its 30 minute limit after S649 (run 52787438094) and after #169, with no failing test. On a slow runner the same checks take 1.5 times as long, so any merge can turn `main` red. Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary is touched. No spec-check: no contract changes.
-
-Outcomes:
-1. Every test and check that runs today still runs on every pull request and every push to `main`, none skipped, shortened or loosened. The PR lists each step of today's `check.sh` with the job that runs it now, and a check in the gate fails when a `tests/*_flow.py`, `regress_*.py`, `adv_*.py` or `served_*.py` file runs in no job.
-2. The longest job takes at most about 12 minutes on a normal runner and under 20 on a slow one, measured on at least three CI runs.
-3. `./check.sh` without arguments still runs everything in order, for a person and for a builder's machine; `./check.sh <group>` runs one group.
-4. A red group is as visible as a red gate: its own check with a name that says what it covers, and one job that is green only when every group is.
-
-- How, unless you find better: the served proofs as parallel groups in a workflow file of their own, as triage's `s355-proof.yml` does; `gate` keeps the fast checks, the contract tests and the page tests. The mods are built once per job, not once per proof, where the proofs allow it. The time tests (S351, S593, S637, S645 fast rate) run alone in their job, so that a neighbour cannot slow them.
-- Touches: `check.sh`, `.github/workflows/` (a new file; in `factory-ci.yml` only rating's own steps), `AGENTS.md`, a small check in `tests/`. Not `tests/served_S649.py`, `ui-src/` or `logic/`: slice/S649-fix edits those.
-- Leaves out: raising a limit, caching that the factory should own, other repositories.
-- PR body: `Fixes #171`.
-
-
 ## Sketched
 
 ## Done
@@ -32,6 +17,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-30 (Deputy Scissors) S653 merged on r2 approve (r1 2/5, r2 0/3; no adversary, no user-sim: nothing a person sees and no boundary). The live proofs run as eight parallel jobs; the required check `gate` waits for them, so no ruleset changes. Accepted: `gate` is a snapshot of the proofs. Undo: cheap.
 - 2026-12-30 (Deputy Scissors) S649 merged on r2 approve (r1 1/7, r2 0/4; adversary HELD r1; user-sim ACCEPTED r1, REJECTED r2 (2), both graded accepted risks by the review: they need a name read slower than the first list read, or one that fails alone). `own-identity` is a new public read (ranking D003). Accepted P2.1 and P2.2, in the leftovers issue. Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S645 merged on r6 approve (r1 2/10, r2 2/6, r3 1/4, r4 1/4, r5 1/2, r6 0/2; adversary BREACHED r1 (2: one fixed, one accepted as R1.1), HELD r2, then not run: the event step no longer changed; the r6 user-sim REJECTED (2) rests on P6.1, polish, and on R6.1, accepted: a save slower than the person's move lets a late inspection take the focus, so the next digit rewrites the earlier cell; older than the slice, first in #170). Decided: every rating and Retract of the page goes through one queue, the last one given is stored last; the queue itself tells each refusal once, until the person acts on that cell, dismisses it or leaves the scale; the notice stays in view, about two lines high. Accepted R1.1 to R1.4, R2.1, R2.2 (TECHNICAL 6). Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S642 merged on r5 approve (r1 2/15, r2 1/11, r3 2/6, r4 0/4, r5 0/0; adversary BREACHED r1 to r3 (1 each), HELD r4; user-sim ACCEPTED r4; neither ran at r5, a confirmation of the reviewer's own fix). Decided: F-RAT-3 wins over F-SHA-4, so a member's row says only who they are until scores show; after loading, the page moves focus only if the person has not moved it. Both r3 blockers came from polish the deputy took along in r2. Accepted: Back resets unsaved text; R2.2, R2.3, P3.3, P3.4, all in TECHNICAL 8. Leftovers #167. Undo: cheap.
