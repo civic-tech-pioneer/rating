@@ -745,6 +745,15 @@ person rates and shares as above, in one confirmation per share.
 attitudes' real logic; a preview cannot join a space, so seeing the
 creator's scale is checked by `tests/shared.json` and on real installs.
 
+The page starts its navigation and list reads before `own-identity` returns.
+Until that read completes, a published install can briefly show the wrong
+mute label, omit an external assessment's “not counted” note, or hide its own
+agent draft; those labels correct themselves when the name arrives. Approval
+instructions that need the installed name appear after that read. Judge and
+mute actions explain why they cannot run while it is pending, and a failed
+name read stays visible across later list reads. A cassette click shows that
+it is waiting for the name before binding the download.
+
 A staged rating is the person's own and is shown only on this home: in
 `cells` and `inspect` as a row with state `pending`, author this home's
 key, voice `self`, source `rating page`, never in a count, mean, spread,

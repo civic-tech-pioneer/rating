@@ -124,6 +124,7 @@ export default function App() {
   const initialAddress = new URLSearchParams(window.location.search);
   const [space, setSpace] = createSignal(initialAddress.get('space') || 'default');
   const [ownIdentity, setOwnIdentity] = createSignal('');
+  const [identityIssue, setIdentityIssue] = createSignal('');
   let identityReady: Promise<string>;
   const ownVoice = () => ownIdentity() ? `agent:${ownIdentity()}` : '';
   const externalVoice = (mod: string) => `${ownVoice()}/for:${mod}`;
@@ -343,6 +344,7 @@ export default function App() {
   const [demoSpace, setDemoSpace] = createSignal('rating-demo');
   const [demoNote, setDemoNote] = createSignal('');
   const [demoItems, setDemoItems] = createSignal<{ role: string; item: string; cassette: string }[]>([]);
+  const [cassetteWaitingForName, setCassetteWaitingForName] = createSignal(false);
   const [markedDemo, setMarkedDemo] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [demoInFlight, setDemoInFlight] = createSignal(false);
@@ -350,7 +352,18 @@ export default function App() {
   const [settlingRatings, setSettlingRatings] = createSignal(false);
   const [rateApprovalNeeded, setRateApprovalNeeded] = createSignal(false);
   const [rateChoice, setRateChoice] = createSignal<number | null>(null);
-  const [error, setError] = createSignal('');
+  const [errorText, setErrorText] = createSignal('');
+  const [errorReason, setErrorReason] = createSignal<{ code: string; where: string } | null>(null);
+  const pendingNameGuardText = 'Rating is still learning its installed name. Wait for the name, then try again.';
+  const namedText = (code: string, where: string) => code === 'not_granted' && isShared(where) && !ownIdentity() && !identityIssue()
+    ? 'Rating is still learning its installed name. On the attitudes page, find rating for this shared space and choose Approve all requested; the installed name will appear shortly.'
+    : readable(code, where, ownIdentity() || 'rating');
+  const error = () => {
+    const reason = errorReason();
+    const message = reason ? namedText(reason.code, reason.where) : errorText();
+    return message === identityIssue() ? '' : message;
+  };
+  const setError = (text: string) => { setErrorReason(null); setErrorText(text); };
   type RatingRefusal = { scale: string; subject: string; dimension: string; title: string; text: string; space: string; code: string; subjects?: string[] };
   const [ratingRefusals, setRatingRefusals] = createSignal<RatingRefusal[]>([]);
   const clearRatingRefusal = (scale: string, subject: string, dimension: string) =>
@@ -360,6 +373,10 @@ export default function App() {
   /** The space a shown failure concerns; its attitudes link opens there (review S422 F1.1). */
   const [errorSpace, setErrorSpace] = createSignal('');
   const fail = (text: string, where = scale()?.space ?? space()) => { setErrorSpace(where); setError(text); };
+  const failReason = (reason: unknown, where: string) => {
+    setErrorSpace(where);
+    setErrorReason({ code: reason instanceof Error ? reason.message : String(reason), where });
+  };
   createEffect(on(pendingSaves, (count, previous) => {
     if (count === 0 && previous !== undefined && previous > 0 && error() === 'Wait for your rating to finish saving, then go Back.') setError('');
   }));
@@ -429,7 +446,7 @@ export default function App() {
   const saveMessage = (reason: unknown, where = '') => reason instanceof Error && reason.message === 'state_unavailable'
     ? 'This rating could not be saved just now. Try again.' : message(reason, where);
   /** Show a failure, in the space it concerns: a refused list read carries its own (review S422 F1.1). */
-  const failWith = (reason: unknown) => { const target = reason instanceof SpaceRefusal ? reason.space : scale()?.space ?? space(); fail(message(reason, target), target); };
+  const failWith = (reason: unknown) => { const target = reason instanceof SpaceRefusal ? reason.space : scale()?.space ?? space(); failReason(reason, target); };
   const run = async (action: () => Promise<void>) => { setBusy(true); try { await action(); setError(''); } catch (reason) { failWith(reason); } finally { setBusy(false); } };
   /** The members of a shared space; a local space has none and makes no call (F-SHA-4). */
   const loadMembers = async (target: string) => isShared(target)
@@ -643,7 +660,9 @@ export default function App() {
               }
             }
           } catch (reason) {
-            const refusal = next.kind === 'retract' ? message(reason, next.space) : saveMessage(reason, next.space);
+            const code = reason instanceof Error ? reason.message : String(reason);
+            const refusal = code === 'not_granted' ? '' : next.kind === 'retract'
+              ? message(reason, next.space) : saveMessage(reason, next.space);
             outcome = { ok: false };
             // A newer action on this cell has already dismissed this attempt's refusal.
             if (!rateQueue.some(job => job.scale === next.scale && job.subject === next.subject && job.dimension === next.dimension)) {
@@ -651,7 +670,7 @@ export default function App() {
                 row.subject !== next.subject || row.dimension !== next.dimension),
                 { scale: next.scale, subject: next.subject, dimension: next.dimension,
                   title: next.title, text: refusal, space: next.space,
-                  code: reason instanceof Error ? reason.message : String(reason) }]);
+                  code }]);
               queueMicrotask(() => {
                 if (!pageRatingRefusals().some(row => row.scale === next.scale &&
                     (row.subjects?.includes(next.subject) || (row.subject === next.subject && row.dimension === next.dimension)))) return;
@@ -817,18 +836,19 @@ export default function App() {
       } catch (reason) {
         const code = reason instanceof Error ? reason.message : String(reason);
         setDemoNote('');
-        fail(demoReadable(code, target), target);
+        failReason(code, target);
         // The handoff is not the demo run: its refusals, a fuel stop too, read as ordinary ones (#37).
         if (code === 'live_attitudes_present' && found.length && !known) {
           fail(`Space “${target}” already holds live attitudes. Choose an empty demo space; the scales in “${target}” have not changed.`, target);
         } else if (code === 'live_attitudes_present') {
-          await prepareHandoff(target, navigation, known?.id).catch((failed: unknown) => { setDemoNote(''); fail(message(failed), target); });
+          await prepareHandoff(target, navigation, known?.id).catch((failed: unknown) => { setDemoNote(''); failReason(failed, target); });
         }
       }
-    } catch (reason) { setDemoNote(''); fail(demoReadable(reason instanceof Error ? reason.message : String(reason), target), target); } finally { setBusy(false); }
+    } catch (reason) { setDemoNote(''); failReason(reason, target); } finally { setBusy(false); }
   };
   const downloadCassette = async (event: MouseEvent, name: string) => {
     event.preventDefault();
+    setCassetteWaitingForName(!ownIdentity());
     try {
       const response = await fetch(`./cassettes/${name}`);
       if (!response.ok) throw new Error('demo_answers_missing');
@@ -838,7 +858,8 @@ export default function App() {
       const link = document.createElement('a');
       link.href = url; link.download = name; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-    } catch (reason) { fail(message(reason, space()), space()); }
+    } catch (reason) { failReason(reason, space()); }
+    finally { setCassetteWaitingForName(false); }
   };
   const loadDemoAnswers = async () => {
     const answers: DemoAnswer[] = [];
@@ -998,23 +1019,32 @@ export default function App() {
     if (!judgeMod() && showScores()) setJudgeMod(knownAgentMods()[0] ?? '');
     if (!judgeDimension()) setJudgeDimension(current.dimensions.find(dim => !dim.dropped)?.id ?? '');
   });
-  const configureAgentJudge = async (mod: string, dimension: string, on: boolean) => run(async () => {
-    if (!ownIdentity()) return;
-    const current = scale(); if (!current) return;
-    await call('configure-agent-judge', { scale: current.id, mod, dimension, on });
-    setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: current.id }));
-    setAgentJudgesKnown(true);
-    await refresh();
-  });
-  const toggleAgentJudgeMute = async (mod: string) => run(async () => {
-    if (!ownIdentity()) return;
-    const current = scale(); if (!current) return;
-    const voice = externalVoice(mod);
-    await saveRecord(`mute:${mod}`, null, stored => {
-      const muted = stored.muted as string[];
-      return { ...stored, muted: muted.includes(voice) ? muted.filter(item => item !== voice) : [...muted, voice] };
-    }, false);
-  });
+  const guardInstalledName = () => {
+    if (ownIdentity()) return true;
+    if (!identityIssue()) fail(pendingNameGuardText);
+    return false;
+  };
+  const configureAgentJudge = async (mod: string, dimension: string, on: boolean) => {
+    if (!guardInstalledName()) return;
+    await run(async () => {
+      const current = scale(); if (!current) return;
+      await call('configure-agent-judge', { scale: current.id, mod, dimension, on });
+      setAgentJudges(await call<AgentJudge[]>('agent-judges', { scale: current.id }));
+      setAgentJudgesKnown(true);
+      await refresh();
+    });
+  };
+  const toggleAgentJudgeMute = async (mod: string) => {
+    if (!guardInstalledName()) return;
+    await run(async () => {
+      const current = scale(); if (!current) return;
+      const voice = externalVoice(mod);
+      await saveRecord(`mute:${mod}`, null, stored => {
+        const muted = stored.muted as string[];
+        return { ...stored, muted: muted.includes(voice) ? muted.filter(item => item !== voice) : [...muted, voice] };
+      }, false);
+    });
+  };
   const storedMute = (view: Scale, voice: string) => {
     return (latestView?.frame.muted ?? view.frame.muted).includes(voice);
   };
@@ -1110,7 +1140,7 @@ export default function App() {
       clearSelection();
       setCheckingLink(false);
       setScale(null); setInspection(null); setLinked(null);
-      if (temporary) { setRetryLink(true); setLinkError(false); fail(message(reason, space()), space()); }
+      if (temporary) { setRetryLink(true); setLinkError(false); failReason(reason, space()); }
       else { setRetryLink(false); setLinkError(true); setError(''); writeAddress(); }
       void refresh().catch(() => { /* Keep the link's original refusal visible. */ });
     }
@@ -1122,8 +1152,13 @@ export default function App() {
     void openInitialAddress(false, started);
     identityReady = call<string>('own-identity', {});
     void identityReady.then(identity => {
+      if (errorText() === pendingNameGuardText) setError('');
       setOwnIdentity(identity);
-    }).catch(reason => fail(readable(reason instanceof Error ? reason.message : String(reason))));
+      setIdentityIssue('');
+    }).catch(reason => {
+      if (errorText() === pendingNameGuardText) setError('');
+      setIdentityIssue(readable(reason instanceof Error ? reason.message : String(reason)));
+    });
     let disposed = false;
     const onBack = () => {
       if (pendingSaves() > 0) {
@@ -1236,10 +1271,11 @@ export default function App() {
     scale()?.id === row.scale && active()?.subject === row.subject && active()?.dimension === row.dimension && !inInspection(row);
   const pageRatingRefusals = () => shownRatingRefusals().filter(row => scale()?.id === row.scale &&
     !inInspection(row) && !isPanelApproval(row));
+  const refusalText = (row: RatingRefusal) => row.code === 'not_granted' ? namedText(row.code, row.space) : row.text;
   const RefusalMessage = (props: { row: RatingRefusal; panel?: boolean }) =>
     <p role={props.panel ? 'status' : 'alert'} class={props.panel ? 'approval-note' : 'error rating-refusal'}>
-      {props.row.title}: {props.row.text}
-      <Show when={/attitudes page/.test(props.row.text)}> <a href={attitudesUrl(props.row.space)} target="_blank" rel="noopener">Open approval on Attitudes</a></Show>
+      {props.row.title}: {refusalText(props.row)}
+      <Show when={/attitudes page/.test(refusalText(props.row))}> <a href={attitudesUrl(props.row.space)} target="_blank" rel="noopener">Open approval on Attitudes</a></Show>
       {' '}<button class="secondary" aria-label={`Dismiss rating error for ${props.row.title}`}
         onClick={event => dismissRatingRefusal(props.row, event.currentTarget)}>Dismiss</button>
     </p>;
@@ -1262,10 +1298,11 @@ export default function App() {
     <Show when={phone()}><RatePanel /></Show>
     <div class="controls"><label>Space<input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => showList()} disabled={pendingSaves() > 0}>Show scales</button><button class="secondary" onClick={() => { setShowArchived(!showArchived()); void run(() => refresh()); }} disabled={pendingSaves() > 0}>{showArchived() ? 'Active scales' : 'Archived scales'}</button><label>Demo space<input value={demoSpace()} onInput={event => setDemoSpace(event.currentTarget.value)} /></label><button class="secondary" onClick={() => { if (busy() || pendingSaves() > 0) return; setDemoInFlight(true); void demo().finally(() => setDemoInFlight(false)); }} disabled={(busy() && !demoInFlight()) || pendingSaves() > 0} aria-disabled={busy() || pendingSaves() > 0}>Rate twelve ideas · demo</button></div>
     <Show when={demoNote()}><p role="status">{demoNote()}</p></Show>
+    <Show when={identityIssue()}><p role="alert" class="error identity-error">{identityIssue()}</p></Show>
     <Show when={error()}><p role="alert" class="error">{error()}<Show when={/attitudes page/.test(error())}> <a href={attitudesUrl(errorSpace())} target="_blank" rel="noopener">Open the attitudes page</a></Show></p></Show>
     <Show when={pageRatingRefusals().length}><div class="rating-refusals"><Show when={pageRatingRefusals().length > 1}><p class="rating-refusal-count">{pageRatingRefusals().length} ratings not saved</p></Show><For each={pageRatingRefusals()}>{row => <RefusalMessage row={row} />}</For></div></Show>
     <Show when={retryLink()}><button class="secondary retry-link" onClick={() => void openInitialAddress()}>Try again</button></Show>
-    <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="" onClick={event => void downloadCassette(event, row.cassette)}>Download cassette</a></p>}</For></section></Show>
+    <Show when={demoItems().length}><section class="panel"><h2>Recorded demo handoff</h2><p>On the attitudes page, choose space <strong>{space()}</strong>, mark it as a demo, and replay these cassettes for the matching item IDs. Return here to see the scores live.</p><Show when={cassetteWaitingForName()}><p role="status">Waiting for rating’s installed name to prepare the download…</p></Show><For each={demoItems()}>{row => <p>{row.role}: <code>{row.item}</code> · <a href={`./cassettes/${row.cassette}`} download="" onClick={event => void downloadCassette(event, row.cassette)}>Download cassette</a></p>}</For></section></Show>
     <Show when={sharedNow()}><section class="panel members-panel" aria-label="Members"><h2>Members</h2><ul><For each={members()}>{member => <li><code title={member.key}>{shortKey(member.key)}</code>{member['this-home'] ? ' · you' : ''}{member.convener ? ' · convener' : ''}{memberState(member, !!scale() && showScores()) ? ` · ${memberState(member, !!scale() && showScores())}` : ''}</li>}</For></ul><Show when={!scale() || !showScores()}><p>What members shared shows inside a scale once its scores show.</p></Show></section></Show>
     <Show when={pendingSaves() > 0}><p aria-live="polite">Saving {plural(pendingSaves(), 'rating')}…</p></Show>
     <Show when={!scale()}><section class="panel"><h2 tabIndex={-1} ref={el => { listHeadingEl = el; }}>{showArchived() ? 'Archived scales' : 'Your scales'}</h2><For each={scales}>{row => <p><button class="secondary" data-demo={row.id === markedDemo() ? 'true' : undefined} onClick={() => { const navigation = beginNavigation(); setCheckingLink(false); setLinkError(false); setLinked(null); writeAddress(row.id); void run(async () => { await refresh(row.id); focusAfterLoad(navigation); }); }}>{row.frame.title}{row.id === markedDemo() ? ' · Demo' : ''}{listEntryCount(row)} · {listCounts(row)}</button><Show when={showArchived()}><button onClick={() => void run(async () => { await call('archive', { scale: row.id, on: false }); await refresh(); })}>Restore</button></Show></p>}</For><div class="form-row"><label>New scale title<input value={title()} onFocus={event => event.currentTarget.select()} onInput={event => setTitle(event.currentTarget.value)} /></label><button onClick={() => void makeScale()} disabled={busy() || pendingSaves() > 0}>Open Eisenhower scale</button></div></section></Show>

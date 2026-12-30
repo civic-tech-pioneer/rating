@@ -137,9 +137,10 @@ def check_page(url, space, scale, peer, rating_identity, mutant):
             button = page.locator(f'.mute-agent-judge[data-mute-mod="{peer}"]')
             # A local-prefix mutant says "Mute agent" and fails here.
             button.filter(has_text='Unmute agent').wait_for(timeout=15000)
-            show = page.get_by_role('button', name='Show scores')
-            if show.count():
-                show.click()
+            # This fully rated scale reveals scores once its list reads finish. A count of
+            # "Show scores" during those reads can race the automatic label change and
+            # accidentally click "Hide scores" instead.
+            page.get_by_role('button', name='Hide scores').wait_for(timeout=15000)
             page.locator('.cell button').first.click()
             page.locator('.inspection .inspect-row').filter(
                 has_text='not counted (judge removed or muted)').wait_for(timeout=15000)
