@@ -4,6 +4,21 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S653: rating's checks finish well within their limit again (upkeep, guard: rating#171)
+Outside the upkeep cap: `gate` on `main` was cancelled at its 30 minute limit after S649 (run 52787438094) and after #169, with no failing test. On a slow runner the same checks take 1.5 times as long, so any merge can turn `main` red. Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary is touched. No spec-check: no contract changes.
+
+Outcomes:
+1. Every test and check that runs today still runs on every pull request and every push to `main`, none skipped, shortened or loosened. The PR lists each step of today's `check.sh` with the job that runs it now, and a check in the gate fails when a `tests/*_flow.py`, `regress_*.py`, `adv_*.py` or `served_*.py` file runs in no job.
+2. The longest job takes at most about 12 minutes on a normal runner and under 20 on a slow one, measured on at least three CI runs.
+3. `./check.sh` without arguments still runs everything in order, for a person and for a builder's machine; `./check.sh <group>` runs one group.
+4. A red group is as visible as a red gate: its own check with a name that says what it covers, and one job that is green only when every group is.
+
+- How, unless you find better: the served proofs as parallel groups in a workflow file of their own, as triage's `s355-proof.yml` does; `gate` keeps the fast checks, the contract tests and the page tests. The mods are built once per job, not once per proof, where the proofs allow it. The time tests (S351, S593, S637, S645 fast rate) run alone in their job, so that a neighbour cannot slow them.
+- Touches: `check.sh`, `.github/workflows/` (a new file; in `factory-ci.yml` only rating's own steps), `AGENTS.md`, a small check in `tests/`. Not `tests/served_S649.py`, `ui-src/` or `logic/`: slice/S649-fix edits those.
+- Leaves out: raising a limit, caching that the factory should own, other repositories.
+- PR body: `Fixes #171`.
+
+
 ## Sketched
 
 ## Done
