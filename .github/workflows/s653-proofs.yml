@@ -98,9 +98,6 @@ jobs:
           "$RUNNER_TEMP/rating-page-python/bin/pip" install 'playwright==1.62.0'
           "$RUNNER_TEMP/rating-page-python/bin/python" -m playwright install chromium
           echo "$RUNNER_TEMP/rating-page-python/bin" >> "$GITHUB_PATH"
-      - name: S653 temporary required-gate red proof
-        if: matrix.group == 'cost-s645' && github.run_attempt == 1
-        run: exit 1
       - name: ${{ matrix.group }}
         working-directory: rating
         run: ./check.sh ${{ matrix.group }}
