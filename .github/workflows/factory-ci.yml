@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # rating's gate reads the same-commit proof result; no write token is needed
 
 concurrency:
   group: factory-${{ github.ref }}
@@ -55,6 +56,11 @@ jobs:
       - name: Planning files only
         if: needs.scope.outputs.code == 'false'
         run: echo "planning files only; no gate"
+      # Rating-owned S653 steps: preserve this fast split and the final proof wait when syncing
+      # the factory template. The repo's required check is `gate`, so it must include proof status.
+      - name: Start rating gate deadline
+        if: needs.scope.outputs.code != 'false'
+        run: echo "GATE_STARTED_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - if: needs.scope.outputs.code != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,3 +125,10 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         working-directory: rating
         run: ./check.sh fast
+      - name: Require all live proofs for this commit and event
+        if: needs.scope.outputs.code != 'false'
+        working-directory: rating
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tests/ci_gate_status.py

@@ -63,7 +63,10 @@ Start the logic, the WIT world and the page when the first story needs them, not
   separate S649 served proof. `tests/check_proof_coverage.py`, called by `fast`, rejects an
   unassigned live proof file. A named group fails if its required tool or sibling attitudes
   checkout is missing. The full local run may skip optional checks and names every skip on
-  its final line. Planning-only changes skip the live groups while `all live proofs` reports green.
+  its final line. If Playwright imports but Chromium is missing, the full local run skips the
+  browser proofs and reports that skip; named browser groups fail. Planning-only changes skip
+  the live groups while `all live proofs` reports green. CI's required `gate` waits for that
+  aggregate check on the same commit and event after its fast checks.
 - **The S637 list cost check is slow:** `tests/regress_S637_page_scales_40.py` builds 40 live scales and compares `page-scales` with `scales`; `check.sh` runs it.
 - **Lints live in `.cargo/config.toml`**, because watane-dev refuses a `[lints]` table in
   `logic/Cargo.toml`. Never silence one with `#[allow]` without a reason (`#[expect(..., reason = "...")]`).
