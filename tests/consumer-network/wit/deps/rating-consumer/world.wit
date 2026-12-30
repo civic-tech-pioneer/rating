@@ -1,6 +1,6 @@
 package mods:rating-consumer@0.2.0;
 interface api {
-  use mods:attitudes/api@0.2.0.{role-failure-detailed};
+  use mods:attitudes/api@0.2.1.{role-failure-detailed};
   count-scales: async func(space: string) -> result<u32, string>;
   read-people-first: async func(scale: string) -> result<u32, string>;
   try-retract: async func(scale: string, subject: string, dimension: string) -> result<_, string>;
@@ -13,7 +13,7 @@ interface api {
 }
 world rating-consumer {
   import watane:host/state@0.2.0;
-  import mods:rating/api@0.3.0;
-  export mods:rating/changes@0.3.0;
+  import mods:rating/api@0.3.1;
+  export mods:rating/changes@0.3.1;
   export api;
 }
