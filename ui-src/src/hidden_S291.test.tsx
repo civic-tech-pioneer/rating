@@ -82,6 +82,17 @@ test('s628_r1_plain_missing_grant_keeps_its_kind_approval_message', async () => 
   expect(root.querySelector('.approval-note')).toBeNull();
 });
 
+test('s649_fix_r1_local_rating_refusal_keeps_approval_link_while_name_pending', async () => {
+  Reflect.set(window, '__testOwnIdentity', new Promise<string>(() => {}));
+  try {
+    const root = mount({ rate: async () => ({ err: 'not_granted' }) });
+    await open(root);
+    (Array.from(root.querySelectorAll('.rate-panel button')).find(button => button.textContent === '7') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.textContent).toContain('Rating may not use “default” yet. On the attitudes page, approve rating’s kinds'));
+    expect(Array.from(root.querySelectorAll('a')).some(link => link.textContent === 'Open approval on Attitudes')).toBe(true);
+  } finally { Reflect.deleteProperty(window, '__testOwnIdentity'); }
+});
+
 test('ac3_ac4_ac5_nothing_reveals_another_author_while_hidden', async () => {
   const root = mount(); await open(root);
   const table = root.querySelector('table')!;
