@@ -69,7 +69,7 @@ def check(mode, staged, folder):
             declared = next(role for role in roles if role['profile'] == 'mock-rater-a')
             served.ok('attitudes', 'owner.enable-role', {'space': space, 'identity': identity,
                 'name': declared['name'], 'enabled': True})
-            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1  # F-API-2: published consumer still calls C2
             before = snapshot(space, scale, subject, dimension, identity)
             assert any(r['voice'] == 'self' and r['value'] == 6000 for r in before['inspect']), before['inspect']
             assert any(r['id'] == draft for r in before['drafts']), before['drafts']
@@ -83,14 +83,14 @@ def check(mode, staged, folder):
             assert row(ready, 'rating')['identity'] == identity
             assert row(ready, 'attitudes')['change'] == 'update'
             assert row(ready, 'rating')['change'] == 'update'
-            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
-            assert snapshot(space, scale, subject, dimension, identity) == before
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1  # F-API-2: published consumer still calls C2
+            assert snapshot(space, scale, subject, dimension, identity) == before  # F-API-1: unchanged stored view
             # A pre-update approval can still read and draft. A new direct self-state
             # path requires the person's one-time C1 consent, as the live refusal proves.
             result = served.call('rating', 'api.rate-as', {'scale': scale, 'subject': subject,
                 'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
                 'voice': 'self', 'source': 'updated page'})
-            assert result == {'err': 'self_state_not_granted'}, result
+            assert result == {'err': 'self_state_not_granted'}, result  # F-AGT-6: new direct self path asks separately
             served.ok('attitudes', 'owner.allow-self-state', {'space': space, 'identity': identity})
             assert 'ok' in served.call('rating', 'api.rate-as', {'scale': scale, 'subject': subject,
                 'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
@@ -173,7 +173,7 @@ def check_shared(staged, folder):
             served.grant(space, rating_id)
             scale = served.ok('rating', 'api.open-scale', {'space': space, 'frame': frame, 'dimensions': []})
             assert scale.startswith(rating_id + '#rating.scale:')
-            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1  # F-API-2: published consumer still calls C2
             print(json.dumps({'mode': 'shared', 'identity': rating_id, 'kept': True,
                               'published_limit': 'kind_not_owned'}), flush=True)
         finally:
