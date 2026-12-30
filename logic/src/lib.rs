@@ -25,6 +25,20 @@ mod caller {
         checked(super::host_caller::identity())
     }
 
+    pub fn self_identity() -> Result<String, String> {
+        #[cfg(test)]
+        let identity: Result<String, String> = Ok("local/rating".to_string());
+        #[cfg(not(test))]
+        let identity = checked(super::host_caller::self_identity());
+        let identity = checked_self(identity)?;
+        super::model::install_identity(&identity)?;
+        Ok(identity)
+    }
+
+    pub fn checked_self<E>(result: Result<String, E>) -> Result<String, String> {
+        checked(result).map_err(|_| "self_identity_unavailable".to_string())
+    }
+
     pub fn checked<E>(result: Result<String, E>) -> Result<String, String> {
         result
             .map_err(|_| "caller_unavailable".to_string())
@@ -203,8 +217,8 @@ async fn entry_index(scale: &str, space: &str) -> Result<EntryIndex, String> {
     let index = rebuild_entry_index(
         scale,
         space,
-        model::current(space, model::INCLUDE).await?,
-        async |id| model::ensure_kind(id, model::ENTRY).await,
+        model::current(space, model::kind_include()).await?,
+        async |id| model::ensure_kind(id, model::kind_entry()).await,
     )
     .await?;
     save_entry_index(scale, &index)?;
@@ -258,7 +272,7 @@ async fn indexed_entry(
         return Ok(None);
     };
     let entry = read_entry(id).await?;
-    if entry.kind != model::ENTRY
+    if entry.kind != model::kind_entry()
         || entry.space != space
         || entry.refs.len() != 2
         || entry.refs[0] != scale
@@ -311,8 +325,8 @@ async fn role_item(
     name: &str,
 ) -> Result<Option<String>, String> {
     let mut latest: Option<(u64, String)> = None;
-    for attitude in model::current(space, model::TODO).await? {
-        let subject = model::ensure_kind(&attitude.subject, model::TODO).await?;
+    for attitude in model::current(space, model::kind_todo()).await? {
+        let subject = model::ensure_kind(&attitude.subject, model::kind_todo()).await?;
         if subject.refs == [entry, dimension]
             && model::decode(&attitude.value)?["role"] == name
             && latest.as_ref().is_none_or(|(seq, _)| attitude.seq > *seq)
@@ -325,7 +339,7 @@ async fn role_item(
 
 /// The space a scale lives in.
 async fn scale_space(scale: &str) -> Result<String, String> {
-    Ok(model::ensure_kind(scale, model::SCALE).await?.space)
+    Ok(model::ensure_kind(scale, model::kind_scale()).await?.space)
 }
 
 /// Refuses a call that states in an agent voice, which a shared space never carries (TECHNICAL 6,
@@ -448,7 +462,7 @@ async fn own_cell(
         .unwrap_or_default();
     let id = model::subject(
         space,
-        model::CELL,
+        model::kind_cell(),
         &format!("{entry_title} / {dimension_title}"),
         "",
         vec![rating.entry.clone(), rating.dimension.clone()],
@@ -468,7 +482,7 @@ fn share_changes(
         .map(|rating| {
             Ok(sharing::ShareChange::State(sharing::ShareStatement {
                 subject: cell(rating)?,
-                kind: model::SCORE.into(),
+                kind: model::kind_score().into(),
                 value: rating.value.clone().into_bytes(),
                 basis: rating.basis.clone(),
                 source: "rating page".into(),
@@ -542,7 +556,7 @@ async fn create_shared(
         model::write(
             space,
             &entry,
-            model::INCLUDE,
+            model::kind_include(),
             &json!({"in":true}),
             Some(changes),
         )
@@ -563,14 +577,14 @@ async fn create_shared_pair(
     save: impl Fn(&EntryIndex) -> Result<(), String>,
 ) -> Result<(String, String), String> {
     let item = create(
-        model::ITEM.into(),
+        model::kind_item().into(),
         title.into(),
         body.into(),
         vec![scale.into()],
     )
     .await?;
     let entry = create(
-        model::ENTRY.into(),
+        model::kind_entry().into(),
         title.into(),
         String::new(),
         vec![scale.into(), item.clone()],
@@ -589,7 +603,7 @@ fn rate_refusal(shared: bool, identity: &str, draft: bool) -> Option<&'static st
     if shared && identity != "page" {
         return Some("shared_page_only");
     }
-    if !draft && identity != "local/rating" {
+    if !draft && identity != model::identity() {
         return Some("caller_requires_draft");
     }
     None
@@ -654,14 +668,14 @@ async fn write_dimension(
     let id = if dimension.id.is_empty() {
         model::subject(
             space,
-            model::DIMENSION,
+            model::kind_dimension(),
             &dimension.name,
             &dimension.description,
             vec![scale.into()],
         )
         .await?
     } else {
-        let existing = model::ensure_kind(&dimension.id, model::DIMENSION).await?;
+        let existing = model::ensure_kind(&dimension.id, model::kind_dimension()).await?;
         if existing.refs.first().is_none_or(|id| id != scale) {
             return Err("dimension_missing".into());
         }
@@ -670,7 +684,7 @@ async fn write_dimension(
     model::write(
         space,
         &id,
-        model::DIM,
+        model::kind_dim(),
         &model::dimension_value(&dimension),
         Some(changes),
     )
@@ -680,11 +694,11 @@ async fn write_dimension(
 
 async fn entries(scale: &str, space: &str) -> Result<Vec<api::Entry>, String> {
     let mut found = Vec::new();
-    for inclusion in model::current(space, model::INCLUDE).await? {
+    for inclusion in model::current(space, model::kind_include()).await? {
         if model::decode(&inclusion.value)?["in"] != true {
             continue;
         }
-        let entry = model::ensure_kind(&inclusion.subject, model::ENTRY).await?;
+        let entry = model::ensure_kind(&inclusion.subject, model::kind_entry()).await?;
         if entry.refs.first().is_none_or(|id| id != scale)
             || !shared::frames(space, scale, &inclusion.author)
         {
@@ -725,11 +739,11 @@ async fn all_entries(
     space: &str,
 ) -> Result<std::collections::BTreeMap<String, Vec<api::Entry>>, String> {
     let mut by_scale = std::collections::BTreeMap::<String, Vec<api::Entry>>::new();
-    for inclusion in model::current(space, model::INCLUDE).await? {
+    for inclusion in model::current(space, model::kind_include()).await? {
         if model::decode(&inclusion.value)?["in"] != true {
             continue;
         }
-        let entry = model::ensure_kind(&inclusion.subject, model::ENTRY).await?;
+        let entry = model::ensure_kind(&inclusion.subject, model::kind_entry()).await?;
         let [scale, subject_id] = entry.refs.as_slice() else {
             return Err("invalid_entry".into());
         };
@@ -755,8 +769,8 @@ async fn all_dimensions(
     space: &str,
 ) -> Result<std::collections::BTreeMap<String, Vec<api::Dimension>>, String> {
     let mut by_scale = std::collections::BTreeMap::<String, Vec<api::Dimension>>::new();
-    for record in model::current(space, model::DIM).await? {
-        let subject = model::ensure_kind(&record.subject, model::DIMENSION).await?;
+    for record in model::current(space, model::kind_dim()).await? {
+        let subject = model::ensure_kind(&record.subject, model::kind_dimension()).await?;
         let Some(scale) = subject.refs.first() else {
             return Err("invalid_dimension".into());
         };
@@ -796,7 +810,7 @@ async fn rating_target(
     basis: &str,
 ) -> Result<(api::Entry, attitudes::SubjectRecord, Vec<u8>), String> {
     let entry = matching_entry(scale, subject, space).await?;
-    let dim = model::ensure_kind(dimension, model::DIMENSION).await?;
+    let dim = model::ensure_kind(dimension, model::kind_dimension()).await?;
     if dim.refs.first().is_none_or(|id| id != scale) {
         return Err("dimension_missing".into());
     }
@@ -823,7 +837,7 @@ async fn rating_cell(
     }
     let id = model::subject(
         space,
-        model::CELL,
+        model::kind_cell(),
         &format!("{} / {}", entry.title, dim.title),
         "",
         vec![entry.id.clone(), dim.id.clone()],
@@ -847,20 +861,20 @@ async fn cell_subject(space: &str, entry: &str, dimension: &str) -> Result<Optio
     if !indexed.is_empty() {
         return Ok(None);
     }
-    let mut records = model::current(space, model::SCORE).await?;
+    let mut records = model::current(space, model::kind_score()).await?;
     records.extend(attitudes::drafts(space).await?);
     let mut seen = std::collections::BTreeSet::new();
     let mut discovered = indexed;
     let mut found = None;
     for attitude in records
         .into_iter()
-        .filter(|record| record.kind == model::SCORE)
+        .filter(|record| record.kind == model::kind_score())
     {
         if !seen.insert(attitude.subject.clone()) {
             continue;
         }
         let subject = model::get(&attitude.subject).await?;
-        if subject.kind == model::CELL
+        if subject.kind == model::kind_cell()
             && let [cell_entry, cell_dimension] = subject.refs.as_slice()
         {
             if cell_entry == entry && cell_dimension == dimension {
@@ -935,13 +949,13 @@ fn accepted(
                     return false;
                 };
                 role_name(scale, name).is_ok_and(|internal| {
-                    item.voice == format!("agent:local/rating/{internal}/{profile}")
+                    item.voice == format!("{}/{internal}/{profile}", model::voice())
                 })
             })
         });
         let external_judge = item
             .voice
-            .strip_prefix("agent:local/rating/for:")
+            .strip_prefix(&format!("{}/for:", model::voice()))
             .is_some_and(|identity| agent_judge(frame, identity, dimension));
         if !judge && !external_judge {
             return false;
@@ -967,7 +981,7 @@ fn accepted(
         voice: item.voice.clone(),
         basis: item.basis.clone(),
         subject: item.subject.clone(),
-        subject_type: model::CELL.into(),
+        subject_type: model::kind_cell().into(),
         kind: item.kind.clone(),
         value: item.value.clone(),
     };
@@ -1015,7 +1029,7 @@ fn save_subject_index(space: &str, category: &str, index: &CellIndex) {
 }
 
 fn remember_cell(space: &str, subject: &attitudes::SubjectRecord) {
-    if subject.kind != model::CELL {
+    if subject.kind != model::kind_cell() {
         return;
     }
     let [entry, dimension] = subject.refs.as_slice() else {
@@ -1036,12 +1050,12 @@ async fn resolve_cell(
     }
     let subject = model::get(id).await?;
     remember_cell(space, &subject);
-    if matches!(subject.kind.as_str(), model::CELL | model::TODO)
+    if (subject.kind == model::kind_cell() || subject.kind == model::kind_todo())
         && let [entry, dimension] = subject.refs.as_slice()
     {
         let refs = (entry.clone(), dimension.clone());
         index.insert(id.into(), refs.clone());
-        if subject.kind == model::TODO {
+        if subject.kind == model::kind_todo() {
             let mut roles = subject_index(space, "role");
             roles.insert(id.into(), refs.clone());
             save_subject_index(space, "role", &roles);
@@ -1092,7 +1106,7 @@ fn own_draft_cells(
 ) -> std::collections::BTreeSet<(String, String)> {
     drafts
         .iter()
-        .filter(|draft| draft.kind == model::SCORE)
+        .filter(|draft| draft.kind == model::kind_score())
         .filter(|draft| match taker {
             Taker::Page => draft.prov.source == "rating page",
             Taker::Caller(prefix) => draft.prov.source.starts_with(prefix.as_str()),
@@ -1120,7 +1134,7 @@ fn insert_latest(by_voice: &mut VoiceRecords, attitude: attitudes::Attitude) {
 async fn all_cell_records_indexed(space: &str) -> Result<(CellRecords, CellIndex), String> {
     let mut subjects = cell_index(space);
     subjects.extend(subject_index(space, "role"));
-    let records = model::current(space, model::SCORE).await?;
+    let records = model::current(space, model::kind_score()).await?;
     for record in &records {
         resolve_cell(space, &record.subject, &mut subjects).await?;
     }
@@ -1423,7 +1437,7 @@ async fn ensure_role_item(
         None => {
             let id = model::subject(
                 &view.space,
-                model::TODO,
+                model::kind_todo(),
                 &title,
                 &body,
                 vec![entry.id.clone(), dimension.clone()],
@@ -1432,7 +1446,7 @@ async fn ensure_role_item(
             model::write(
                 &view.space,
                 &id,
-                model::TODO,
+                model::kind_todo(),
                 &json!({"role":internal}),
                 None,
             )
@@ -1660,7 +1674,7 @@ async fn scale_rows(space: &str, archived: bool) -> Result<Vec<api::ScaleRow>, S
     let all_records = all_cell_records(space).await?;
     let by_scale = all_entries(space).await?;
     let by_dimension = all_dimensions(space).await?;
-    for item in model::current(space, model::FRAME).await? {
+    for item in model::current(space, model::kind_frame()).await? {
         if !shared::frames(space, &item.subject, &item.author) {
             continue;
         }
@@ -1709,7 +1723,7 @@ async fn page_scale_rows(
     let drafts = attitudes::drafts(space).await?;
     let mut subjects = cell_index(space);
     for draft in &drafts {
-        if draft.kind == model::SCORE {
+        if draft.kind == model::kind_score() {
             resolve_cell(space, &draft.subject, &mut subjects).await?;
         }
     }
@@ -1733,7 +1747,7 @@ async fn page_scale_rows(
         None
     };
     let mut rows = Vec::new();
-    for item in model::current(space, model::FRAME).await? {
+    for item in model::current(space, model::kind_frame()).await? {
         if !shared::frames(space, &item.subject, &item.author) {
             continue;
         }
@@ -1841,7 +1855,11 @@ async fn c1_role_turn_detailed(
 }
 
 impl api::Guest for Mod {
+    async fn own_identity() -> Result<String, String> {
+        caller::self_identity()
+    }
     async fn scales(space: String, archived: bool) -> Result<Vec<api::ScaleRow>, String> {
+        caller::self_identity()?;
         declared_on_need(
             shared::is_shared(&space),
             async || force_declare(external_kinds().await).await,
@@ -1854,6 +1872,7 @@ impl api::Guest for Mod {
         archived: bool,
         opened: Vec<String>,
     ) -> Result<Vec<api::PageScaleRow>, String> {
+        caller::self_identity()?;
         if caller::identity()? != "page" {
             return Err("page_only".into());
         }
@@ -1869,6 +1888,7 @@ impl api::Guest for Mod {
         mut frame: api::Frame,
         dimensions: Vec<api::Dimension>,
     ) -> Result<String, String> {
+        caller::self_identity()?;
         let sharing_space = space.clone();
         model::in_share(&sharing_space, async move |changes| {
             let handoff = frame.preset.as_deref() == Some(demo::HANDOFF_PRESET);
@@ -1899,7 +1919,7 @@ impl api::Guest for Mod {
             };
             let id = model::subject(
                 &space,
-                model::SCALE,
+                model::kind_scale(),
                 &frame.title,
                 &frame.purpose,
                 Vec::new(),
@@ -1909,7 +1929,14 @@ impl api::Guest for Mod {
             if handoff {
                 stored_frame["demo"] = json!(true);
             }
-            model::write(&space, &id, model::FRAME, &stored_frame, Some(changes)).await?;
+            model::write(
+                &space,
+                &id,
+                model::kind_frame(),
+                &stored_frame,
+                Some(changes),
+            )
+            .await?;
             track_scale(&id, &space)?;
             save_entry_index(&id, &EntryIndex::new())?;
             if frame.preset.as_deref() == Some("eisenhower") {
@@ -1936,6 +1963,7 @@ impl api::Guest for Mod {
         .await
     }
     async fn get(scale: String) -> Result<api::ScaleView, String> {
+        caller::self_identity()?;
         // A shared scale's id carries its maker's key; C1 resolves it from the maker's batch.
         let (subject, value, frame) = declared_on_need(
             shared::maker(&scale).is_some(),
@@ -1972,6 +2000,7 @@ impl api::Guest for Mod {
         })
     }
     async fn set_frame(scale: String, frame: api::Frame) -> Result<(), String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (subject, value) = model::ensure_creator(&scale).await?;
@@ -1982,13 +2011,21 @@ impl api::Guest for Mod {
             if value["demo"] == true {
                 next["demo"] = json!(true);
             }
-            model::write(&subject.space, &scale, model::FRAME, &next, Some(changes)).await?;
+            model::write(
+                &subject.space,
+                &scale,
+                model::kind_frame(),
+                &next,
+                Some(changes),
+            )
+            .await?;
             changed(&scale).await;
             Ok(())
         })
         .await
     }
     async fn archive(scale: String, on: bool) -> Result<(), String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (subject, mut frame) = model::ensure_creator(&scale).await?;
@@ -1996,13 +2033,21 @@ impl api::Guest for Mod {
                 return Ok(());
             }
             frame["archived"] = json!(on);
-            model::write(&subject.space, &scale, model::FRAME, &frame, Some(changes)).await?;
+            model::write(
+                &subject.space,
+                &scale,
+                model::kind_frame(),
+                &frame,
+                Some(changes),
+            )
+            .await?;
             changed(&scale).await;
             Ok(())
         })
         .await
     }
     async fn set_dim(scale: String, dimension: api::Dimension) -> Result<String, String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (subject, _) = model::ensure_creator(&scale).await?;
@@ -2013,6 +2058,7 @@ impl api::Guest for Mod {
         .await
     }
     async fn add(scale: String, subjects: Vec<String>) -> Result<(), String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (scale_record, frame, _) = frame_of(&scale).await?;
@@ -2038,7 +2084,8 @@ impl api::Guest for Mod {
                     async |id| model::get(id).await,
                     async |id| model::get(id).await,
                     async |id| {
-                        model::current_for_subject(&scale_record.space, model::INCLUDE, id).await
+                        model::current_for_subject(&scale_record.space, model::kind_include(), id)
+                            .await
                     },
                 )
                 .await?;
@@ -2050,7 +2097,7 @@ impl api::Guest for Mod {
                 } else {
                     let id = model::subject(
                         &scale_record.space,
-                        model::ENTRY,
+                        model::kind_entry(),
                         &target.title,
                         "",
                         vec![scale.clone(), subject.clone()],
@@ -2071,7 +2118,7 @@ impl api::Guest for Mod {
                 model::write(
                     &scale_record.space,
                     &entry,
-                    model::INCLUDE,
+                    model::kind_include(),
                     &json!({"in":true}),
                     Some(changes),
                 )
@@ -2083,6 +2130,7 @@ impl api::Guest for Mod {
         .await
     }
     async fn allow_kind(scale: String, kind: String) -> Result<(), String> {
+        caller::self_identity()?;
         local_only(&scale_space(&scale).await?)?;
         let (record, mut frame) = model::ensure_creator(&scale).await?;
         if kind.is_empty() || kind.len() > 256 || !kind.contains('#') {
@@ -2104,7 +2152,7 @@ impl api::Guest for Mod {
             current.push(json!(kind));
         }
         frame["external_kinds"] = json!(current);
-        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
+        model::write(&record.space, &scale, model::kind_frame(), &frame, None).await?;
         Ok(())
     }
     async fn create(
@@ -2113,6 +2161,7 @@ impl api::Guest for Mod {
         body: String,
         link: Option<String>,
     ) -> Result<String, String> {
+        caller::self_identity()?;
         let (record, frame, _) = frame_of(&scale).await?;
         if shared::is_shared(&record.space) {
             return create_shared(&scale, &record.space, title, body, link).await;
@@ -2130,7 +2179,7 @@ impl api::Guest for Mod {
         }
         let id = model::subject(
             &record.space,
-            model::ITEM,
+            model::kind_item(),
             &title,
             &text,
             vec![scale.clone()],
@@ -2140,6 +2189,7 @@ impl api::Guest for Mod {
         Ok(id)
     }
     async fn remove(scale: String, subjects: Vec<String>) -> Result<(), String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (record, _) = model::ensure_creator(&scale).await?;
@@ -2148,7 +2198,7 @@ impl api::Guest for Mod {
                 model::write(
                     &record.space,
                     &entry.id,
-                    model::INCLUDE,
+                    model::kind_include(),
                     &json!({"in":false}),
                     Some(changes),
                 )
@@ -2168,6 +2218,7 @@ impl api::Guest for Mod {
         draft: bool,
         source: Option<String>,
     ) -> Result<String, String> {
+        caller::self_identity()?;
         // The caller's refusal comes first, also for a scale it cannot read (S401-3).
         let frame = frame_of(&scale).await;
         let shared = frame
@@ -2197,22 +2248,22 @@ impl api::Guest for Mod {
             attitudes::draft(
                 &record.space,
                 &cell,
-                model::SCORE,
+                model::kind_score(),
                 &bytes,
                 &basis,
                 &provenance,
-                "agent:local/rating",
+                model::voice(),
             )
             .await
         } else {
             attitudes::state(
                 &record.space,
                 &cell,
-                model::SCORE,
+                model::kind_score(),
                 &bytes,
                 &basis,
                 &provenance,
-                "agent:local/rating",
+                model::voice(),
             )
             .await
         }?;
@@ -2228,6 +2279,7 @@ impl api::Guest for Mod {
         voice: String,
         source: Option<String>,
     ) -> Result<String, String> {
+        caller::self_identity()?;
         let identity = caller::identity()?;
         let frame = frame_of(&scale).await;
         let shared = frame
@@ -2255,7 +2307,7 @@ impl api::Guest for Mod {
         let result = attitudes::state_as(
             &record.space,
             &cell,
-            model::SCORE,
+            model::kind_score(),
             &bytes,
             &basis,
             &provenance,
@@ -2272,9 +2324,10 @@ impl api::Guest for Mod {
         dimension: String,
         on: bool,
     ) -> Result<(), String> {
+        caller::self_identity()?;
         local_only(&scale_space(&scale).await?)?;
         let (record, mut frame) = model::ensure_creator(&scale).await?;
-        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
+        let dim = model::ensure_kind(&dimension, model::kind_dimension()).await?;
         if dim.space != record.space || dim.refs.first() != Some(&scale) {
             return Err("dimension_missing".into());
         }
@@ -2290,11 +2343,12 @@ impl api::Guest for Mod {
             judges.push(json!({"mod":mod_,"dimension":dimension}));
         }
         frame["agent_judges"] = json!(judges);
-        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
+        model::write(&record.space, &scale, model::kind_frame(), &frame, None).await?;
         changed(&scale).await;
         Ok(())
     }
     async fn agent_judges(scale: String) -> Result<Vec<api::AgentJudge>, String> {
+        caller::self_identity()?;
         let (_, frame) = model::scale_frame(&scale).await?;
         Ok(frame["agent_judges"]
             .as_array()
@@ -2309,9 +2363,10 @@ impl api::Guest for Mod {
             .collect())
     }
     async fn retract(scale: String, subject: String, dimension: String) -> Result<(), String> {
+        caller::self_identity()?;
         local_only(&scale_space(&scale).await?)?;
         let identity = caller::identity()?;
-        if identity != "page" && identity != "local/rating" {
+        if identity != "page" && identity != model::identity() {
             return Err("caller_voice_not_supported".into());
         }
         let (record, _, _) = frame_of(&scale).await?;
@@ -2320,14 +2375,15 @@ impl api::Guest for Mod {
             .await?
             .ok_or("cell_missing")?;
         if identity == "page" {
-            attitudes::retract_as(&record.space, &cell, model::SCORE, "self", None).await?;
+            attitudes::retract_as(&record.space, &cell, model::kind_score(), "self", None).await?;
         } else {
-            attitudes::retract(&record.space, &cell, model::SCORE, "agent:local/rating").await?;
+            attitudes::retract(&record.space, &cell, model::kind_score(), model::voice()).await?;
         }
         changed(&scale).await;
         Ok(())
     }
     async fn override_(scale: String, subject: String, milli: Option<u32>) -> Result<(), String> {
+        caller::self_identity()?;
         let space = scale_space(&scale).await?;
         model::in_share(&space, async move |changes| {
             let (record, _) = model::ensure_creator(&scale).await?;
@@ -2338,7 +2394,7 @@ impl api::Guest for Mod {
             model::write(
                 &record.space,
                 &entry.id,
-                model::OVERRIDE,
+                model::kind_override(),
                 &json!({"milli":milli}),
                 Some(changes),
             )
@@ -2349,11 +2405,12 @@ impl api::Guest for Mod {
         .await
     }
     async fn scores(scale: String, lens: api::Lens) -> Result<Vec<api::ScoreRow>, String> {
+        caller::self_identity()?;
         let view = Self::get(scale.clone()).await?;
         let (_, frame) = model::scale_frame(&scale).await?;
         let all_records = all_cell_records(&view.space).await?;
         let overrides = newest_overrides(
-            model::current(&view.space, model::OVERRIDE)
+            model::current(&view.space, model::kind_override())
                 .await?
                 .into_iter()
                 .filter(|record| shared::frames(&view.space, &scale, &record.author))
@@ -2362,6 +2419,7 @@ impl api::Guest for Mod {
         Ok(score_rows(&view, &frame, &all_records, &overrides, lens))
     }
     async fn cells(scale: String, lens: api::Lens) -> Result<Vec<api::CellRow>, String> {
+        caller::self_identity()?;
         let view = Self::get(scale.clone()).await?;
         let (_, frame) = model::scale_frame(&scale).await?;
         let all_records = all_cell_records(&view.space).await?;
@@ -2394,13 +2452,14 @@ impl api::Guest for Mod {
         lens: api::Lens,
         taker: Option<String>,
     ) -> Result<Vec<api::WorkItem>, String> {
+        caller::self_identity()?;
         if let Some(taker) = taker {
             let taker = taker_of(&caller::identity()?, &taker)?;
             let view = Self::get(scale).await?;
             let drafts = attitudes::drafts(&view.space).await?;
             let mut subjects = cell_index(&view.space);
             for draft in &drafts {
-                if draft.kind == model::SCORE {
+                if draft.kind == model::kind_score() {
                     resolve_cell(&view.space, &draft.subject, &mut subjects).await?;
                 }
             }
@@ -2470,6 +2529,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: Option<String>,
     ) -> Result<Vec<api::RatingHistory>, String> {
+        caller::self_identity()?;
         let view = Self::get(scale).await?;
         let entry = view
             .entries
@@ -2513,6 +2573,7 @@ impl api::Guest for Mod {
         scale: String,
         ids: Vec<String>,
     ) -> Result<Vec<attitudes::StatementAttribution>, String> {
+        caller::self_identity()?;
         let view = Self::get(scale).await?;
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -2546,11 +2607,13 @@ impl api::Guest for Mod {
             for draft in attitudes::drafts(&view.space)
                 .await?
                 .into_iter()
-                .filter(|draft| draft.kind == model::SCORE && wanted.contains(draft.id.as_str()))
+                .filter(|draft| {
+                    draft.kind == model::kind_score() && wanted.contains(draft.id.as_str())
+                })
             {
                 if !index.contains_key(&draft.subject)
                     && let Ok(subject) = model::get(&draft.subject).await
-                    && subject.kind == model::CELL
+                    && subject.kind == model::kind_cell()
                     && subject.space == view.space
                     && let [entry, dimension] = subject.refs.as_slice()
                 {
@@ -2589,9 +2652,10 @@ impl api::Guest for Mod {
         dimension: String,
         judge: bool,
     ) -> Result<(), String> {
+        caller::self_identity()?;
         local_only(&scale_space(&scale).await?)?;
         let (record, mut frame) = model::ensure_creator(&scale).await?;
-        let dim = model::ensure_kind(&dimension, model::DIMENSION).await?;
+        let dim = model::ensure_kind(&dimension, model::kind_dimension()).await?;
         if dim.space != record.space || dim.refs.first() != Some(&scale) {
             return Err("dimension_missing".into());
         }
@@ -2617,9 +2681,9 @@ impl api::Guest for Mod {
         attitudes::declare_role(
             &role_name(&scale, &name)?,
             &profile,
-            model::WORKLIST,
-            model::TODO,
-            model::SCORE,
+            model::kind_worklist(),
+            model::kind_todo(),
+            model::kind_score(),
             if judge { "assessment" } else { "opinion" },
             "stated",
         )
@@ -2629,7 +2693,7 @@ impl api::Guest for Mod {
         configs.retain(|item| item["name"] != name || item["dimension"] != dimension);
         configs.push(json!({"name":name,"profile":profile,"dimension":dimension,"judge":judge}));
         frame["roles"] = json!(configs);
-        model::write(&record.space, &scale, model::FRAME, &frame, None).await?;
+        model::write(&record.space, &scale, model::kind_frame(), &frame, None).await?;
         Ok(())
     }
     async fn prepare_role_item(
@@ -2638,6 +2702,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, String> {
+        caller::self_identity()?;
         local_only(&scale_space(&scale).await?)?;
         let (_, _, item) = ensure_role_item(scale, name, subject, dimension).await?;
         Ok(item)
@@ -2648,6 +2713,7 @@ impl api::Guest for Mod {
         subject: String,
         dimension: String,
     ) -> Result<String, attitudes::RoleFailureDetailed> {
+        caller::self_identity().map_err(|code| local_role_failure(&code))?;
         let (space, internal, item) =
             role_turn_context(scale.clone(), name, subject, dimension).await?;
         finish_role_turn(
@@ -2660,10 +2726,12 @@ impl api::Guest for Mod {
         space: String,
         answers: Vec<api::DemoAnswer>,
     ) -> Result<api::DemoRun, String> {
+        caller::self_identity()?;
         local_only(&space)?;
         demo::run(&space, &answers).await
     }
     async fn members(space: String) -> Result<Vec<api::MemberRow>, String> {
+        caller::self_identity()?;
         Ok(sharing::members(&space)
             .await?
             .members
@@ -2680,6 +2748,7 @@ impl api::Guest for Mod {
             .collect())
     }
     async fn share(space: String) -> Result<api::ShareResult, String> {
+        caller::self_identity()?;
         if !shared::is_shared(&space) {
             return Err("not_shared".into());
         }
@@ -2726,6 +2795,7 @@ impl changes::Guest for Mod {
     /// C1 changed somewhere: ask its checked C1-SP read which spaces changed, then compare their
     /// score-input prints (TECHNICAL 6, Event volume; F-API-1, F-SHA-5).
     async fn changed() -> Result<(), changes::Code> {
+        caller::self_identity().map_err(|_| changes::Code::Internal)?;
         let index = tracked_scale_spaces();
         let marker = usable_change_marker(state_get("rating-change-marker"), index.is_some());
         let changes = attitudes::changed_spaces(marker.as_deref()).await.ok();
@@ -2770,7 +2840,7 @@ impl changes::Guest for Mod {
             // A joined shared space can hold scales this home never opened. Discover frames only
             // in the changed readable shared spaces, including newly opened scales.
             for space in selected.iter().filter(|space| shared::is_shared(space)) {
-                match model::current(space, model::FRAME).await {
+                match model::current(space, model::kind_frame()).await {
                     Ok(frames) => by_space
                         .entry(space.to_string())
                         .or_default()
@@ -2828,7 +2898,7 @@ impl changes::Guest for Mod {
                 if !is_readable(full_readable, &space) {
                     continue;
                 }
-                match model::current(&space, model::FRAME).await {
+                match model::current(&space, model::kind_frame()).await {
                     Ok(frames) => by_space
                         .entry(space.clone())
                         .or_default()
@@ -3100,7 +3170,7 @@ fn newest_overrides(records: Vec<attitudes::Attitude>) -> std::collections::BTre
     let mut newest = std::collections::BTreeMap::<String, attitudes::Attitude>::new();
     for record in records
         .into_iter()
-        .filter(|record| record.kind == model::OVERRIDE)
+        .filter(|record| record.kind == model::kind_override())
     {
         if newest
             .get(&record.subject)
@@ -3119,17 +3189,19 @@ fn newest_overrides(records: Vec<attitudes::Attitude>) -> std::collections::BTre
 }
 
 /// The C1 kinds a scale's scores read: frame (roles, muted), dimensions, inclusions, ratings, overrides.
-const PRINT_KINDS: [&str; 5] = [
-    model::FRAME,
-    model::DIM,
-    model::INCLUDE,
-    model::SCORE,
-    model::OVERRIDE,
-];
+fn print_kinds() -> [&'static str; 5] {
+    [
+        model::kind_frame(),
+        model::kind_dim(),
+        model::kind_include(),
+        model::kind_score(),
+        model::kind_override(),
+    ]
+}
 
 /// One space's current score inputs and pending drafts, as a print (TECHNICAL 6, Event volume).
 async fn read_space_print(space: &str) -> Option<String> {
-    let kinds: Vec<String> = PRINT_KINDS.iter().map(|kind| (*kind).into()).collect();
+    let kinds: Vec<String> = print_kinds().iter().map(|kind| (*kind).into()).collect();
     let mut records = attitudes::current(space, &kinds, None).await.ok()?;
     records.extend(attitudes::drafts(space).await.ok()?);
     Some(space_print(&records))
@@ -3139,7 +3211,7 @@ async fn read_space_print(space: &str) -> Option<String> {
 fn space_print(records: &[attitudes::Attitude]) -> String {
     let mut keys: Vec<(&str, u64, &str)> = records
         .iter()
-        .filter(|record| PRINT_KINDS.contains(&record.kind.as_str()))
+        .filter(|record| print_kinds().contains(&record.kind.as_str()))
         .map(|record| (record.id.as_str(), record.seq, record.state.as_str()))
         .collect();
     keys.sort_unstable();
@@ -3242,14 +3314,18 @@ mod tests {
                 if next == 1 {
                     assert_eq!(
                         (kind.as_str(), body.as_str(), refs.as_slice()),
-                        (model::ITEM, "body", vec![scale.to_string()].as_slice())
+                        (
+                            model::kind_item(),
+                            "body",
+                            vec![scale.to_string()].as_slice()
+                        )
                     );
                     Ok("item-1".into())
                 } else {
                     assert_eq!(
                         (kind.as_str(), body.as_str(), refs.as_slice()),
                         (
-                            model::ENTRY,
+                            model::kind_entry(),
                             "",
                             vec![scale.to_string(), "item-1".into()].as_slice()
                         )
@@ -3273,7 +3349,7 @@ mod tests {
         let c1_entry = attitudes::SubjectRecord {
             id: "entry-1".into(),
             space: space.into(),
-            kind: model::ENTRY.into(),
+            kind: model::kind_entry().into(),
             title: "Idea".into(),
             body: String::new(),
             refs: vec![scale.into(), "item-1".into()],
@@ -3290,7 +3366,7 @@ mod tests {
             async |id| {
                 Ok(attitudes::SubjectRecord {
                     id: id.into(),
-                    kind: model::ITEM.into(),
+                    kind: model::kind_item().into(),
                     refs: vec![scale.into()],
                     ..c1_entry.clone()
                 })
@@ -3301,7 +3377,7 @@ mod tests {
                     subject: "entry-1".into(),
                     space: space.into(),
                     author: "maker".into(),
-                    kind: model::INCLUDE.into(),
+                    kind: model::kind_include().into(),
                     value: json!({"in": true}).to_string().into_bytes(),
                     ..attitude("self", "opinion", "stated", b"5")
                 }])
@@ -3318,7 +3394,7 @@ mod tests {
             async |id| {
                 Ok(attitudes::SubjectRecord {
                     id: id.into(),
-                    kind: model::ITEM.into(),
+                    kind: model::kind_item().into(),
                     refs: vec![scale.into()],
                     ..c1_entry.clone()
                 })
@@ -3337,7 +3413,7 @@ mod tests {
         let record = |id: &str, owner: &str, subject: &str| attitudes::SubjectRecord {
             id: id.into(),
             space: space.into(),
-            kind: model::ENTRY.into(),
+            kind: model::kind_entry().into(),
             title: String::new(),
             body: String::new(),
             refs: vec![owner.into(), subject.into()],
@@ -3361,7 +3437,7 @@ mod tests {
             subject: id.into(),
             author: author.into(),
             space: space.into(),
-            kind: model::INCLUDE.into(),
+            kind: model::kind_include().into(),
             value: json!({"in": included}).to_string().into_bytes(),
             ..attitude("self", "opinion", "stated", b"5")
         };
@@ -3585,7 +3661,7 @@ mod tests {
                         Ok(attitudes::SubjectRecord {
                             id: id.into(),
                             space: "space".into(),
-                            kind: model::ITEM.into(),
+                            kind: model::kind_item().into(),
                             title: id.into(),
                             body: String::new(),
                             refs: Vec::new(),
@@ -3622,7 +3698,7 @@ mod tests {
         let record = |id: &str, space: &str, refs: Vec<String>| attitudes::SubjectRecord {
             id: id.into(),
             space: space.into(),
-            kind: model::ENTRY.into(),
+            kind: model::kind_entry().into(),
             title: String::new(),
             body: String::new(),
             refs,
@@ -3653,8 +3729,8 @@ mod tests {
     #[test]
     fn s609_ac3_f_scl_1_f_api_1_declares_only_when_kinds_change() {
         let cached = model::declared_kinds(&["local/other#subject.item".to_string()]);
-        assert!(cached.0.contains(&model::SCALE.to_string()));
-        assert!(cached.1.contains(&model::SCALE.to_string()));
+        assert!(cached.0.contains(&model::kind_scale().to_string()));
+        assert!(cached.1.contains(&model::kind_scale().to_string()));
         let declarations = std::cell::Cell::new(0);
         let declare = async || {
             declarations.set(declarations.get() + 1);
@@ -3968,6 +4044,18 @@ mod tests {
     }
 
     #[test]
+    fn s649_ac2_self_identity_failure_refuses_without_a_local_fallback() {
+        assert_eq!(
+            caller::checked_self(Err::<String, _>("missing")),
+            Err("self_identity_unavailable".into())
+        );
+        assert_eq!(
+            caller::checked_self(Ok::<_, String>(String::new())),
+            Err("self_identity_unavailable".into())
+        );
+    }
+
+    #[test]
     fn s628_r1_mod_identity_follows_c1_named_mod_grammar() {
         for identity in ["local/rating", "civic-tech/triage_2.0", "A1/b-2"] {
             assert!(valid_mod_identity(identity), "{identity}");
@@ -4125,7 +4213,7 @@ mod tests {
             author: "self".into(),
             voice: voice.into(),
             subject: "cell".into(),
-            kind: model::SCORE.into(),
+            kind: model::kind_score().into(),
             value: value.to_vec(),
             basis: basis.into(),
             prov: attitudes::Provenance {
@@ -4164,13 +4252,13 @@ mod tests {
     fn s351_ac1_newest_override_by_seq_wins_and_a_cleared_one_gives_none() {
         let override_of = |subject: &str, seq: u64, value: &[u8]| {
             let mut record = attitude("agent:local/rating", "opinion", "stated", value);
-            record.kind = model::OVERRIDE.into();
+            record.kind = model::kind_override().into();
             record.subject = subject.into();
             record.seq = seq;
             record
         };
         let mut score = override_of("entry-c", 9, br#"{"milli":7000}"#);
-        score.kind = model::SCORE.into();
+        score.kind = model::kind_score().into();
         let records = vec![
             override_of("entry-a", 5, br#"{"milli":8500}"#),
             override_of("entry-a", 2, br#"{"milli":1000}"#),
@@ -4201,7 +4289,7 @@ mod tests {
         other_source.prov.source = "test".into();
         let mut other_kind = good.clone();
         other_kind.subject = "other-kind".into();
-        other_kind.kind = model::OVERRIDE.into();
+        other_kind.kind = model::kind_override().into();
         let mut index = CellIndex::new();
         let drafts = [bad, good, other_source, other_kind];
         let cells = own_draft_cells(
@@ -4850,8 +4938,8 @@ mod tests {
                 space: SPACE.into(),
                 author: author.into(),
                 voice: "self".into(),
-                subject: id(model::CELL, author, n),
-                kind: model::SCORE.into(),
+                subject: id(model::kind_cell(), author, n),
+                kind: model::kind_score().into(),
                 value: value.to_vec(),
                 basis: "opinion".into(),
                 prov: attitudes::Provenance {
@@ -4867,7 +4955,7 @@ mod tests {
         /// Dana's scale: two entries, importance (VALUE) and effort (COST).
         pub fn view() -> api::ScaleView {
             let dim = |n: u32, name: &str, direction: api::Direction| api::Dimension {
-                id: id(model::DIMENSION, DANA, n),
+                id: id(model::kind_dimension(), DANA, n),
                 name: name.into(),
                 description: String::new(),
                 low: "low".into(),
@@ -4877,15 +4965,15 @@ mod tests {
                 dropped: false,
             };
             let entry = |n: u32, title: &str| api::Entry {
-                id: id(model::ENTRY, DANA, n),
-                subject: id(model::ITEM, DANA, n),
+                id: id(model::kind_entry(), DANA, n),
+                subject: id(model::kind_item(), DANA, n),
                 title: title.into(),
                 body: String::new(),
                 link: None,
                 origin: "local/rating".into(),
             };
             api::ScaleView {
-                id: id(model::SCALE, DANA, 1),
+                id: id(model::kind_scale(), DANA, 1),
                 space: SPACE.into(),
                 creator: DANA.into(),
                 frame: api::Frame {
@@ -5078,7 +5166,7 @@ mod tests {
     #[test]
     fn s401_2_ac1_ac5_the_creator_of_a_shared_scale_is_its_maker_key() {
         use three_homes::*;
-        let scale = id(model::SCALE, DANA, 1);
+        let scale = id(model::kind_scale(), DANA, 1);
         assert_eq!(shared::maker(&scale), Some(DANA)); // F-SHA-1: get gives the maker key as creator
         assert!(!shared::frames(SPACE, &scale, ANA)); // F-SHA-1: Ana's frame, dim or entry on Dana's scale is ignored
         assert!(shared::frames(SPACE, &scale, DANA)); // F-SHA-1: Dana's counts
@@ -5102,14 +5190,14 @@ mod tests {
         let frame = |subject: String, author: &str| attitudes::Attitude {
             subject,
             author: author.into(),
-            kind: model::FRAME.into(),
+            kind: model::kind_frame().into(),
             ..rating(author, 1, 0, b"{}")
         };
-        let dana = id(model::SCALE, DANA, 1);
+        let dana = id(model::kind_scale(), DANA, 1);
         let records = [
             frame(dana.clone(), DANA),
             frame(dana.clone(), BO),
-            frame(id(model::SCALE, DANA, 9), ANA),
+            frame(id(model::kind_scale(), DANA, 9), ANA),
         ];
         assert_eq!(shared_scales(SPACE, &records), [dana]); // F-SHA-5: each scale of the space, framed by its maker, hears a new batch
     }
@@ -5160,7 +5248,11 @@ mod tests {
             })
             .collect();
         let changes = share_changes(&staged, |rating| {
-            Ok(format!("{}:{ANA}.{}", model::CELL, rating.dimension.len()))
+            Ok(format!(
+                "{}:{ANA}.{}",
+                model::kind_cell(),
+                rating.dimension.len()
+            ))
         })
         .expect("changes");
         assert_eq!(changes.len(), 2); // F-SHA-2: one share, every staged rating
@@ -5173,7 +5265,7 @@ mod tests {
                 first.value.as_slice(),
                 first.source.as_str()
             ),
-            (model::SCORE, b"7000".as_slice(), "rating page")
+            (model::kind_score(), b"7000".as_slice(), "rating page")
         ); // F-SHA-2: the person's rating as rating stores it
         assert!(shared::maker(&first.subject) == Some(ANA)); // F-SHA-2: on this home's own cell
         assert_eq!(

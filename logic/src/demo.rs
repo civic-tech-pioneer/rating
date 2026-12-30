@@ -316,12 +316,16 @@ async fn apply(
 ) -> Result<(), String> {
     let dims = dimensions();
     match op {
-        Op::Scale => p.scale = c1.subject(model::SCALE, TITLE, "", Vec::new()).await?,
+        Op::Scale => {
+            p.scale = c1
+                .subject(model::kind_scale(), TITLE, "", Vec::new())
+                .await?
+        }
         Op::Dimension(index) => {
             let dim = &dims[index];
             let id = c1
                 .subject(
-                    model::DIMENSION,
+                    model::kind_dimension(),
                     &dim.name,
                     &dim.description,
                     vec![p.scale.clone()],
@@ -331,14 +335,16 @@ async fn apply(
         }
         Op::Item(idea) => {
             let id = c1
-                .subject(model::ITEM, IDEAS[idea], "", vec![p.scale.clone()])
+                .subject(model::kind_item(), IDEAS[idea], "", vec![p.scale.clone()])
                 .await?;
             p.items.push(id);
         }
         Op::Entry(idea) => {
             let refs = vec![p.scale.clone(), at(&p.items, idea)?];
-            p.entries
-                .push(c1.subject(model::ENTRY, IDEAS[idea], "", refs).await?);
+            p.entries.push(
+                c1.subject(model::kind_entry(), IDEAS[idea], "", refs)
+                    .await?,
+            );
         }
         Op::Todo(index) => {
             let (idea, role) = pair(index);
@@ -347,7 +353,7 @@ async fn apply(
             let (title, body) = super::role_ask(TITLE, IDEAS[idea], "", &dim);
             let refs = vec![at(&p.entries, idea)?, dim.id];
             p.todos
-                .push(c1.subject(model::TODO, &title, &body, refs).await?);
+                .push(c1.subject(model::kind_todo(), &title, &body, refs).await?);
         }
         Op::Replay(index) => {
             let value = values.get(index).ok_or("demo_answers_missing")?;
@@ -357,23 +363,28 @@ async fn apply(
         Op::Dim(index) => {
             let mut dim = dims[index].clone();
             dim.id = at(&p.dims, index)?;
-            c1.record(&dim.id, model::DIM, &model::dimension_value(&dim))
+            c1.record(&dim.id, model::kind_dim(), &model::dimension_value(&dim))
                 .await?;
         }
         Op::Include(idea) => {
-            c1.record(&at(&p.entries, idea)?, model::INCLUDE, &json!({"in":true}))
-                .await?
+            c1.record(
+                &at(&p.entries, idea)?,
+                model::kind_include(),
+                &json!({"in":true}),
+            )
+            .await?
         }
         Op::Marker(index) => {
             let (idea, role) = pair(index);
             let todo = at(&p.todos, index)?;
-            c1.record(&todo, model::TODO, &json!({"role":ROLES[role].name}))
+            c1.record(&todo, model::kind_todo(), &json!({"role":ROLES[role].name}))
                 .await?;
             let dim = at(&p.dims, ROLES[role].dimension)?;
             c1.remember(&todo, &at(&p.entries, idea)?, &dim);
         }
         Op::Frame => {
-            c1.record(&p.scale, model::FRAME, &frame_record(p)?).await?;
+            c1.record(&p.scale, model::kind_frame(), &frame_record(p)?)
+                .await?;
             c1.finish(&p.scale).await?;
         }
     }
@@ -409,7 +420,7 @@ pub async fn advance(
 pub async fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRun, String> {
     if answers.is_empty() {
         // A read through C1 keeps the grant check and finds the internal mark across browsers.
-        let marked = model::current(space, model::FRAME)
+        let marked = model::current(space, model::kind_frame())
             .await?
             .into_iter()
             .find_map(|item| {
@@ -443,15 +454,15 @@ pub async fn run(space: &str, answers: &[api::DemoAnswer]) -> Result<api::DemoRu
                 attitudes::declare_role(
                     role.name,
                     role.profile,
-                    model::WORKLIST,
-                    model::TODO,
-                    model::SCORE,
+                    model::kind_worklist(),
+                    model::kind_todo(),
+                    model::kind_score(),
                     if role.judge { "assessment" } else { "opinion" },
                     "stated",
                 )
                 .await?;
             }
-            if !model::current(space, model::FRAME).await?.is_empty() {
+            if !model::current(space, model::kind_frame()).await?.is_empty() {
                 return Err("live_attitudes_present".into());
             }
             Progress {
@@ -567,7 +578,7 @@ mod tests {
             if !self.replays.is_empty() {
                 return Err("subject_after_replay".into());
             }
-            if kind == model::TODO {
+            if kind == model::kind_todo() {
                 self.todos += 1;
             }
             Ok(format!("{kind}:{title}"))
@@ -588,7 +599,7 @@ mod tests {
             if self
                 .records
                 .iter()
-                .any(|seen| seen.starts_with(model::FRAME))
+                .any(|seen| seen.starts_with(model::kind_frame()))
             {
                 return Err("record_after_frame".into());
             }
@@ -653,7 +664,7 @@ mod tests {
         assert_eq!(c1.replays.len(), 36);
         assert_eq!(
             c1.replays[0].1,
-            format!("{}:Rate Better bus stops on importance", model::TODO)
+            format!("{}:Rate Better bus stops on importance", model::kind_todo())
         );
         assert_eq!(c1.writes, TOTAL);
         assert!(c1.finished);
@@ -661,7 +672,7 @@ mod tests {
         assert!(
             c1.records
                 .last()
-                .is_some_and(|last| last.starts_with(model::FRAME))
+                .is_some_and(|last| last.starts_with(model::kind_frame()))
         );
     }
 
@@ -678,7 +689,11 @@ mod tests {
                 Err("call exhausted its fuel".into())
             );
             assert!(!c1.finished, "{fail_at}");
-            assert!(!c1.records.iter().any(|r| r.starts_with(model::FRAME)));
+            assert!(
+                !c1.records
+                    .iter()
+                    .any(|r| r.starts_with(model::kind_frame()))
+            );
             assert_eq!(progress.next, fail_at - 1, "{fail_at}");
             assert_eq!(drive(&mut c1, &mut progress, 100).map(|_| ()), Ok(()));
             assert!(c1.finished, "{fail_at}");

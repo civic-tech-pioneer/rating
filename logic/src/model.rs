@@ -3,19 +3,133 @@ use crate::c1::{api as attitudes, sharing};
 use crate::{api, caller, shared};
 use serde_json::{Value, json};
 
-pub const SCALE: &str = "local/rating#rating.scale";
-pub const FRAME: &str = "local/rating#rating.frame";
-pub const DIMENSION: &str = "local/rating#rating.dimension";
-pub const DIM: &str = "local/rating#rating.dim";
-pub const ITEM: &str = "local/rating#rating.item";
-pub const ENTRY: &str = "local/rating#rating.entry";
-pub const INCLUDE: &str = "local/rating#rating.include";
-pub const CELL: &str = "local/rating#rating.cell";
-pub const SCORE: &str = "local/rating#rating.score";
-pub const OVERRIDE: &str = "local/rating#rating.override";
-pub const TODO: &str = "local/rating#rating.todo";
-pub const WORKLIST: &str = "local/rating#rating.worklist";
-const VOICE: &str = "agent:local/rating";
+/// Names owned by this installed copy of rating (TECHNICAL 1, 6).
+#[derive(Debug)]
+pub struct Names {
+    pub identity: String,
+    scale: String,
+    frame: String,
+    dimension: String,
+    dim: String,
+    item: String,
+    entry: String,
+    include: String,
+    cell: String,
+    score: String,
+    override_kind: String,
+    todo: String,
+    worklist: String,
+    voice: String,
+}
+
+impl Names {
+    pub fn owned_kinds(&self) -> Vec<String> {
+        [
+            &self.scale,
+            &self.frame,
+            &self.dimension,
+            &self.dim,
+            &self.item,
+            &self.entry,
+            &self.include,
+            &self.cell,
+            &self.score,
+            &self.override_kind,
+            &self.todo,
+            &self.worklist,
+        ]
+        .iter()
+        .map(|kind| (*kind).clone())
+        .collect()
+    }
+
+    pub fn new(identity: &str) -> Self {
+        Self {
+            identity: identity.into(),
+            scale: format!("{identity}#rating.scale"),
+            frame: format!("{identity}#rating.frame"),
+            dimension: format!("{identity}#rating.dimension"),
+            dim: format!("{identity}#rating.dim"),
+            item: format!("{identity}#rating.item"),
+            entry: format!("{identity}#rating.entry"),
+            include: format!("{identity}#rating.include"),
+            cell: format!("{identity}#rating.cell"),
+            score: format!("{identity}#rating.score"),
+            override_kind: format!("{identity}#rating.override"),
+            todo: format!("{identity}#rating.todo"),
+            worklist: format!("{identity}#rating.worklist"),
+            voice: format!("agent:{identity}"),
+        }
+    }
+}
+
+static NAMES: std::sync::OnceLock<Names> = std::sync::OnceLock::new();
+
+pub fn install_identity(identity: &str) -> Result<(), String> {
+    if identity
+        .split_once('/')
+        .is_none_or(|(publisher, slug)| publisher.is_empty() || slug.is_empty())
+    {
+        return Err("self_identity_unavailable".into());
+    }
+    let names = NAMES.get_or_init(|| Names::new(identity));
+    if names.identity != identity {
+        return Err("self_identity_changed".into());
+    }
+    Ok(())
+}
+
+fn names() -> &'static Names {
+    #[cfg(test)]
+    return NAMES.get_or_init(|| Names::new("local/rating"));
+    #[cfg(not(test))]
+    return NAMES
+        .get()
+        .expect("installed identity checked at the API boundary");
+}
+
+pub fn kind_scale() -> &'static str {
+    &names().scale
+}
+pub fn kind_frame() -> &'static str {
+    &names().frame
+}
+pub fn kind_dimension() -> &'static str {
+    &names().dimension
+}
+pub fn kind_dim() -> &'static str {
+    &names().dim
+}
+pub fn kind_item() -> &'static str {
+    &names().item
+}
+pub fn kind_entry() -> &'static str {
+    &names().entry
+}
+pub fn kind_include() -> &'static str {
+    &names().include
+}
+pub fn kind_cell() -> &'static str {
+    &names().cell
+}
+pub fn kind_score() -> &'static str {
+    &names().score
+}
+pub fn kind_override() -> &'static str {
+    &names().override_kind
+}
+pub fn kind_todo() -> &'static str {
+    &names().todo
+}
+pub fn kind_worklist() -> &'static str {
+    &names().worklist
+}
+pub fn voice() -> &'static str {
+    &names().voice
+}
+pub fn identity() -> &'static str {
+    &names().identity
+}
 
 pub async fn declare(external: &[String]) -> Result<(), String> {
     let (reads, writes) = declared_kinds(external);
@@ -23,21 +137,11 @@ pub async fn declare(external: &[String]) -> Result<(), String> {
 }
 
 pub fn declared_kinds(external: &[String]) -> (Vec<String>, Vec<String>) {
-    let mut reads: Vec<String> = [
-        SCALE, FRAME, DIMENSION, DIM, ITEM, ENTRY, INCLUDE, CELL, SCORE, OVERRIDE, TODO, WORKLIST,
-    ]
-    .iter()
-    .map(|s| (*s).into())
-    .collect();
+    let mut reads = names().owned_kinds();
     reads.extend(external.iter().cloned());
     reads.sort();
     reads.dedup();
-    let writes: Vec<String> = [
-        SCALE, FRAME, DIMENSION, DIM, ITEM, ENTRY, INCLUDE, CELL, SCORE, OVERRIDE, TODO, WORKLIST,
-    ]
-    .iter()
-    .map(|kind| (*kind).into())
-    .collect();
+    let writes = names().owned_kinds();
     (reads, writes)
 }
 
@@ -136,7 +240,7 @@ pub async fn write(
         &attitudes::SourceProvenance {
             source: "rating".into(),
         },
-        VOICE,
+        voice(),
     )
     .await
 }
@@ -181,13 +285,17 @@ pub fn text(value: &Value, key: &str) -> Result<String, String> {
 }
 
 pub async fn scale_frame(scale: &str) -> Result<(attitudes::SubjectRecord, Value), String> {
-    let subject = ensure_kind(scale, SCALE).await?;
+    let subject = ensure_kind(scale, kind_scale()).await?;
     // In a shared space only the scale's maker frames it (TECHNICAL 6, Shared spaces).
-    let frame = attitudes::current(&subject.space, &[FRAME.into()], Some(&[scale.into()]))
-        .await?
-        .into_iter()
-        .rfind(|record| shared::frames(&subject.space, scale, &record.author))
-        .ok_or("frame_missing")?;
+    let frame = attitudes::current(
+        &subject.space,
+        &[kind_frame().into()],
+        Some(&[scale.into()]),
+    )
+    .await?
+    .into_iter()
+    .rfind(|record| shared::frames(&subject.space, scale, &record.author))
+    .ok_or("frame_missing")?;
     Ok((subject, decode(&frame.value)?))
 }
 
@@ -251,8 +359,8 @@ pub fn read_dimension(id: String, value: &Value) -> Result<api::Dimension, Strin
 
 pub async fn dimensions(scale: &str, space: &str) -> Result<Vec<api::Dimension>, String> {
     let mut result = Vec::new();
-    for record in current(space, DIM).await? {
-        let subject = ensure_kind(&record.subject, DIMENSION).await?;
+    for record in current(space, kind_dim()).await? {
+        let subject = ensure_kind(&record.subject, kind_dimension()).await?;
         if subject.refs.first().is_some_and(|id| id == scale)
             && shared::frames(space, scale, &record.author)
         {
@@ -300,5 +408,32 @@ mod tests {
         let frame = json!({"creator":"page"});
         assert!(may_edit(&frame, "page"));
         assert!(!may_edit(&frame, "local/other"));
+    }
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::Names;
+
+    #[test]
+    fn s649_ac1_published_kind_and_voice_names_use_exact_installed_identity() {
+        let published = Names::new("publisher/rating");
+        assert_eq!(published.scale, "publisher/rating#rating.scale");
+        assert_eq!(published.score, "publisher/rating#rating.score");
+        assert_eq!(published.voice, "agent:publisher/rating");
+        assert!(
+            published
+                .owned_kinds()
+                .iter()
+                .all(|kind| kind.starts_with("publisher/rating#rating."))
+        );
+    }
+
+    #[test]
+    fn s649_ac2_local_names_remain_byte_identical() {
+        let local = Names::new("local/rating");
+        assert_eq!(local.scale, "local/rating#rating.scale");
+        assert_eq!(local.worklist, "local/rating#rating.worklist");
+        assert_eq!(local.voice, "agent:local/rating");
     }
 }

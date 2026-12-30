@@ -1,5 +1,15 @@
 # Rating: spec log
 
+## 2026-12-30, S649 installed identity (Codex build team)
+
+Rating binds its owned C1 kinds, voices, role matching and page labels to the host's
+`caller.self-identity`. A failed read refuses the call; the immediate caller is
+still checked separately. Demo cassette exports bind only rating's identity and
+owned item kind. Local names and stored records are unchanged. This removes the
+published-install limit in TECHNICAL sections 5–6; moving a local home to a
+publisher remains outside this slice.
+
+
 ## 2026-12-22: page and mod ratings count without a confirm
 
 The human (Merlijn, in the project thread, on a voice call; "bot" is most likely "mod"): "a bot is in essence just a small application. You don't need a kind of generalized principle that is enforced across all bots that it has to prove that it is my voice. That could be a later addition, maybe, um, but for the most part, every mod should just offer an API or tool API so that um, mods can interact with each other. They can integrate, and it is to a human being evaluate whether a particular integration is or not." And: "so the general notion of voice is not necessary." And, earlier the same call: "why should agent evaluation be a draft state? It's just what the agent thinks, and that's fine."
