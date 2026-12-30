@@ -1,0 +1,199 @@
+"""Exercise a published rating home through an attitudes and rating update (TECHNICAL 6–7; F-API-1)."""
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import served_S649 as served
+
+ROOT = Path(__file__).resolve().parents[1]
+OLD_RATING = Path(os.environ.get('PUBLISHED_RATING_ROOT', ROOT.parent / 'rating-published'))
+OLD_ATTITUDES = Path(os.environ.get('PUBLISHED_ATTITUDES_ROOT', ROOT.parent / 'attitudes-published'))
+NEW_ATTITUDES = Path(os.environ.get('CURRENT_ATTITUDES_ROOT', ROOT.parent / 'attitudes'))
+AGENT = Path(os.environ.get('AGENT_MOCK_DIR', ROOT.parent / 'agentic-harness/mock'))
+PROBE = NEW_ATTITUDES / 'tests/fixtures/s648/consumer'
+LENS = {'population': 'both', 'basis': 'both'}
+
+
+def row(ready, slug):
+    return next(mod for mod in ready['mods'] if mod['local'] == slug)
+
+
+def snapshot(space, scale, subject, dimension, identity):
+    kinds = [f'{identity}#{name}' for name in ('rating.frame', 'rating.entry', 'rating.dimension', 'rating.score', 'rating.todo')]
+    return {
+        'objects': [served.ok('attitudes', 'api.get', {'id': item}) for item in (scale, subject, dimension)],
+        'current': served.ok('attitudes', 'api.current', {'space': space, 'kinds': kinds, 'subjects': None}),
+        'history': served.ok('attitudes', 'api.history', {'space': space, 'kinds': kinds, 'subjects': None}),
+        'drafts': served.ok('attitudes', 'api.drafts', {'space': space}),
+        'access': served.ok('attitudes', 'owner.access', {'space': space}),
+        'roles': served.ok('attitudes', 'api.roles', {'space': space}),
+        'view': served.ok('rating', 'api.get', {'scale': scale}),
+        'inspect': served.ok('rating', 'api.inspect', {'scale': scale, 'subject': subject, 'dimension': dimension}),
+        'cells': served.ok('rating', 'api.cells', {'scale': scale, 'lens': LENS}),
+        'scores': served.ok('rating', 'api.scores', {'scale': scale, 'lens': LENS}),
+    }
+
+
+def check(mode, staged, folder):
+    home = folder / f'{mode}-home'
+    old = [staged[name] for name in ('agent', 'old-attitudes', 'old-rating', 'old-consumer')]
+    new = [staged[name] for name in ('agent', 'attitudes', 'rating', 'old-consumer')]
+    space = f'release-upgrade-{mode}'
+    frame = {'title': 'Kept question', 'purpose': 'Choose work', 'open-entries': True,
+             'preset': 'eisenhower', 'archived': False, 'muted': []}
+    with open(folder / f'{mode}-old.log', 'w+') as log:
+        process, ready = served.start(mode, old, log, home)
+        served.PORT = ready['port']
+        try:
+            identity = row(ready, 'rating')['identity']
+            assert row(ready, 'rating')['change'] == 'new'
+            first = served.call('rating', 'api.open-scale', {'space': space, 'frame': frame, 'dimensions': []})
+            assert first == {'err': 'not_granted'}, first
+            served.grant(space, identity)
+            scale = served.ok('rating', 'api.open-scale', {'space': space, 'frame': frame, 'dimensions': []})
+            subject = served.ok('rating', 'api.create', {'scale': scale, 'title': 'Kept entry', 'body': '', 'link': None})
+            dimension = served.ok('rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
+            # F-API-1: a published rating draft is confirmed into a statement.
+            stated_draft = served.ok('rating', 'api.rate', {'scale': scale, 'subject': subject,
+                'dimension': dimension, 'value': {'milli': 6000}, 'basis': 'opinion',
+                'draft': True, 'source': 'published agent'})
+            served.ok('attitudes', 'owner.confirm', {'space': space, 'decisions': [
+                {'id': stated_draft, 'action': 'confirm', 'value': [54]}]})
+            draft = served.ok('rating', 'api.rate', {'scale': scale, 'subject': subject,
+                'dimension': dimension, 'value': {'milli': 7000}, 'basis': 'opinion',
+                'draft': True, 'source': 'pending'})
+            served.ok('rating', 'api.configure-role', {'scale': scale, 'name': 'rater-one',
+                'profile': 'mock-rater-a', 'dimension': dimension, 'judge': False})
+            roles = served.ok('attitudes', 'api.roles', {'space': space})
+            declared = next(role for role in roles if role['profile'] == 'mock-rater-a')
+            served.ok('attitudes', 'owner.enable-role', {'space': space, 'identity': identity,
+                'name': declared['name'], 'enabled': True})
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
+            before = snapshot(space, scale, subject, dimension, identity)
+            assert any(r['voice'] == 'self' and r['value'] == 6000 for r in before['inspect']), before['inspect']
+            assert any(r['id'] == draft for r in before['drafts']), before['drafts']
+            assert any(r['enabled'] for r in before['roles']), before['roles']
+        finally:
+            served.stop(process)
+    with open(folder / f'{mode}-new.log', 'w+') as log:
+        process, ready = served.start(mode, new, log, home)
+        served.PORT = ready['port']
+        try:
+            assert row(ready, 'rating')['identity'] == identity
+            assert row(ready, 'attitudes')['change'] == 'update'
+            assert row(ready, 'rating')['change'] == 'update'
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
+            assert snapshot(space, scale, subject, dimension, identity) == before
+            # A pre-update approval can still read and draft. A new direct self-state
+            # path requires the person's one-time C1 consent, as the live refusal proves.
+            result = served.call('rating', 'api.rate-as', {'scale': scale, 'subject': subject,
+                'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
+                'voice': 'self', 'source': 'updated page'})
+            assert result == {'err': 'self_state_not_granted'}, result
+            served.ok('attitudes', 'owner.allow-self-state', {'space': space, 'identity': identity})
+            assert 'ok' in served.call('rating', 'api.rate-as', {'scale': scale, 'subject': subject,
+                'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
+                'voice': 'self', 'source': 'updated page'})
+            print(json.dumps({'mode': mode, 'identity': identity, 'kept': True,
+                              'one_time': 'allow self-state'}), flush=True)
+        finally:
+            served.stop(process)
+
+
+
+def shared_saved(space, subject, score):
+    return {
+        'object': served.ok('attitudes', 'api.get', {'id': subject}),
+        'current': served.ok('attitudes', 'api.current', {'space': space, 'kinds': [score], 'subjects': [subject]}),
+        'history': served.ok('attitudes', 'api.history', {'space': space, 'kinds': [score], 'subjects': [subject]}),
+        'drafts': served.ok('attitudes', 'api.drafts', {'space': space}),
+        'access': served.ok('attitudes', 'owner.access', {'space': space}),
+        'roles': served.ok('attitudes', 'api.roles', {'space': space}),
+    }
+
+
+def check_shared(staged, folder):
+    """The published C2 has fixed local kinds; signed C1 data still upgrades intact."""
+    home = folder / 'shared-home'
+    old = [staged[name] for name in ('agent', 'old-attitudes', 'old-rating', 'old-consumer', 'probe')]
+    new = [staged[name] for name in ('agent', 'attitudes', 'rating', 'old-consumer', 'probe')]
+    space = 'release-upgrade-shared'
+    frame = {'title': 'Signed scale', 'purpose': '', 'open-entries': True,
+             'preset': 'eisenhower', 'archived': False, 'muted': []}
+    with open(folder / 'shared-old.log', 'w+') as log:
+        process, ready = served.start('shared', old, log, home)
+        served.PORT = ready['port']
+        try:
+            rating_id = row(ready, 'rating')['identity']
+            probe_id = row(ready, 's648-probe')['identity']
+            assert rating_id.split('/')[0] == probe_id.split('/')[0] != 'local'
+            # The actual 0.3.0 build names local/rating kinds. A publisher home
+            # could not have rating objects; pin that limit instead of fabricating them.
+            first = served.call('rating', 'api.open-scale', {'space': space,
+                'frame': frame, 'dimensions': []})
+            assert first == {'err': 'kind_not_owned'}, first
+            assert served.call('s648-probe', 'probe.declare', {}) == 'ok'
+            kinds = [f'{probe_id}#{name}' for name in ('subject.item', 'rating.score', 'rating.todo')]
+            served.ok('attitudes', 'owner.approve', {'space': space, 'identity': probe_id,
+                'reads': kinds, 'writes': kinds})
+            written = served.call('s648-probe', 'probe.round-trip', {'space': space})
+            assert '|a:' in written, written
+            subject = written.split('|')[0]
+            confirmed = served.call('s648-probe', 'probe.draft', {'space': space, 'subject': subject})
+            assert confirmed.startswith('a:'), confirmed
+            served.ok('attitudes', 'owner.confirm', {'space': space, 'decisions': [
+                {'id': confirmed, 'action': 'confirm', 'value': [8]}]})
+            pending = served.call('s648-probe', 'probe.draft', {'space': space, 'subject': subject})
+            assert pending.startswith('a:') and pending != confirmed, pending
+            assert served.call('s648-probe', 'probe.role-declare', {}) == 'ok'
+            roles = served.ok('attitudes', 'api.roles', {'space': space})
+            role = next(role for role in roles if role['profile'] == 'fixture-rater')
+            served.ok('attitudes', 'owner.enable-role', {'space': space,
+                'identity': probe_id, 'name': role['name'], 'enabled': True})
+            score = kinds[1]
+            before = shared_saved(space, subject, score)
+            assert any(row['id'] == pending for row in before['drafts']), before['drafts']
+            assert any(row['enabled'] for row in before['roles']), before['roles']
+        finally:
+            served.stop(process)
+    with open(folder / 'shared-new.log', 'w+') as log:
+        process, ready = served.start('shared', new, log, home)
+        served.PORT = ready['port']
+        try:
+            assert row(ready, 'rating')['identity'] == rating_id
+            assert row(ready, 's648-probe')['identity'] == probe_id
+            assert row(ready, 'rating')['change'] == 'update'
+            assert row(ready, 'attitudes')['change'] == 'update'
+            assert shared_saved(space, subject, score) == before
+            assert served.call('s648-probe', 'probe.round-trip', {'space': space}).startswith(f'{probe_id}#')
+            # The new C2 can now create a signed scale. Its old C2 consumer still links.
+            assert served.call('rating', 'api.open-scale', {'space': space,
+                'frame': frame, 'dimensions': []}) == {'err': 'not_granted'}
+            served.grant(space, rating_id)
+            scale = served.ok('rating', 'api.open-scale', {'space': space, 'frame': frame, 'dimensions': []})
+            assert scale.startswith(rating_id + '#rating.scale:')
+            assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1
+            print(json.dumps({'mode': 'shared', 'identity': rating_id, 'kept': True,
+                              'published_limit': 'kind_not_owned'}), flush=True)
+        finally:
+            served.stop(process)
+
+def main():
+    assert served.RUNNER.is_file(), served.RUNNER
+    with tempfile.TemporaryDirectory(prefix='.release-upgrade-', dir=ROOT.parent) as temp:
+        folder = Path(temp)
+        staged = {
+            name: served.stage_mod(source, folder / name)
+            for name, source in (
+                ('agent', AGENT), ('old-attitudes', OLD_ATTITUDES),
+                ('old-rating', OLD_RATING), ('old-consumer', OLD_RATING / 'tests/consumer'),
+                ('attitudes', NEW_ATTITUDES), ('rating', ROOT))
+        }
+        staged['probe'] = served.stage_mod(PROBE, folder / 'probe')
+        check('local', staged, folder)
+        check_shared(staged, folder)
+
+
+if __name__ == '__main__':
+    main()
