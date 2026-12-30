@@ -163,7 +163,7 @@ Realises: F-AGT-1, F-AGT-2, F-AGT-3, F-AGT-4, F-AGT-6
   An agent assessment needs a creator grant for that mod and dimension;
   opinions need none. The frame holds these grants as `agent_judges` and
   preserves them on `set-frame`. Muting uses C1's actual agent voice
-  `agent:local/rating/for:<mod>` in the frame's `muted` list.
+  `agent:<installed rating identity>/for:<mod>` in the frame's `muted` list.
 
 ## 6. The interface
 
@@ -271,7 +271,7 @@ preview). Rating treats it as any outside caller. A scale it opens records
 creator `agent:<handle>`; a draft's source is `caller:agent:<handle>;
 <source>` (`source` defaults to `rating`); its `worklist` taker is
 `agent:<handle>` itself, not `agent:agent:<handle>`. C1 sees rating:
-the draft is in voice `agent:local/rating`, and the participant's
+the draft is in voice `agent:<installed rating identity>`, and the participant's
 confirmation makes it their `self` rating with source
 `agent-assisted:<draft id>`. Two handles are two callers; rating cannot
 tell which person or model stands behind a handle. The coding agent cannot
@@ -435,9 +435,13 @@ a scale after creation or a one-time migration; it supplies candidate entry IDs,
 kind, space, refs and current inclusion are checked through C1 on a hit. `open-scale` and `allow-kind`
 keep the last full declared read and write kind sets in host state and call C1 `declare` when they change; the
 shared-space joined-member path still declares after C1 returns `not_declared`.
-The local deployment uses `local/rating` as its C1 kind owner and role
-identity. A published identity needs canonical kinds derived at deployment;
-the hard-coded identity is a known deployment limit.
+Every C2 call reads the executing mod's installed name from host
+`caller.self-identity`, separately from the immediate caller's identity. It
+refuses if the read fails. Owned kinds, role and external agent voices, and
+the C1 declaration payload use that name; the payload in host state is compared
+before reuse, so a changed name cannot reuse the previous declaration. A local
+install still uses the exact `local/rating` names held by existing homes. No
+record or approval is renamed when an install moves to a publisher.
 
 Not protected:
 
@@ -729,7 +733,7 @@ made no call that declares rating's kinds (`open-scale`, `allow-kind`,
 in a shared space `scales`, and `get` of a shared scale id, declare
 rating's kinds on that answer and read once more. The declaration
 grants nothing (attitudes `F-SAF-1`): the read then answers `not_granted` until
-the person approves `local/rating` for that space on the attitudes page
+the person approves rating's installed identity for that space on the attitudes page
 (Approve all requested), and the page says so, with what the approval lets
 rating read and keep, and a link there. A local space keeps its answer: a
 fresh home there lists no scales. After that one approval the
@@ -854,7 +858,6 @@ Not protected or known limits:
 - The demo path still checks the old C2 `scales` count of at least 36 ratings to recognize a completed demo in the demo space.
 - A frame or dimension save reads the newest record immediately before writing and checks its changed fields afterward, but C1 has no compare-and-set. A competing write after that check can still replace it without this page seeing the race until an event arrives.
 
-- The external agent voice prefix `agent:local/rating/for:` is tied to this deployment identity; under another identity, judge matching fails closed and mute matching may fail open until the prefix is made canonical.
 - A refused `rate-as` can leave a cell subject and its index entry, while scales, cells, progress and worklists remain unchanged because no `rating.score` was recorded.
 - A read through `attributions` or `inspect` may rebuild and write rating's operational cell index. This index holds checked cell references, not a rating or score, and the same grant still guards every read.
 - A pending draft has no authenticated `named-mod` in C1. Its source may name a caller, but the page does not turn that text into an authenticated mod label.

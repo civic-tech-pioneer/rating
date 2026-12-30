@@ -24,6 +24,7 @@ interface api {
   record demo-run { scale: string, done: u32, total: u32 }
   record member-row { key: string, convener: bool, this-home: bool, state: string, seq: option<u64>, seen: option<u64>, reason: option<string> }
   record share-result { seq: u64, ratings: u32, written: bool }
+  own-identity: async func() -> result<string, string>;
   scales: async func(space: string, archived: bool) -> result<list<scale-row>, string>;
   page-scales: async func(space: string, archived: bool, opened: list<string>) -> result<list<page-scale-row>, string>;
   open-scale: async func(space: string, frame: frame, dimensions: list<dimension>) -> result<string, string>;
