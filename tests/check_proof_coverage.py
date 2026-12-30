@@ -11,20 +11,26 @@ def uncovered(root: Path) -> list[str]:
     factory = (root / '.github/workflows/factory-ci.yml').read_text()
     proofs = (root / '.github/workflows/s653-proofs.yml').read_text()
     served = (root / '.github/workflows/served-s649.yml').read_text()
-    match = re.search(r'group:\s*\[([^]]+)\]', proofs)
-    groups = {item.strip() for item in match.group(1).split(',')} if match else set()
-    if 'run: ./check.sh ${{ matrix.group }}' not in proofs:
-        groups.clear()
-    if 'run: ./check.sh fast' not in factory:
-        groups.discard('fast')
+    case = re.search(r'^[ \t]*all\|([\w|-]+)\)[ \t]*;;[ \t]*$', check, re.M)
+    accepted = set(case.group(1).split('|')) if case else set()
+    matrix = re.search(r'^[ \t]*group:[ \t]*\[([^\]\n]+)\][ \t]*$', proofs, re.M)
+    groups = {item.strip() for item in matrix.group(1).split(',')} if matrix else set()
+    matrix_run = re.search(
+        r'^[ \t]*run:[ \t]*\./check\.sh[ \t]+\$\{\{[ \t]*matrix\.group[ \t]*\}\}[ \t]*$',
+        proofs, re.M)
+    groups = groups & accepted if matrix_run else set()
+    if 'fast' in accepted and re.search(r'^[ \t]*run:[ \t]*\./check\.sh[ \t]+fast[ \t]*$',
+                                         factory, re.M):
+        groups.add('fast')
 
     assigned: dict[str, str] = {}
     group = 'fast'
     for line in check.splitlines():
-        found_group = re.match(r'^\s*STEP_GROUP=(\S+)', line)
+        found_group = re.match(r'^[ \t]*STEP_GROUP=([\w-]+)[ \t]*$', line)
         if found_group:
             group = found_group.group(1)
-        found_step = re.search(r'\bstep python3 (tests/[\w.-]+\.py)\b', line)
+        found_step = re.match(r'^[ \t]*step python3 (tests/[\w.-]+\.py)'
+                              r'(?:[ \t]+#.*)?[ \t]*$', line)
         if found_step:
             assigned[found_step.group(1)] = group
 
@@ -34,9 +40,10 @@ def uncovered(root: Path) -> list[str]:
     for path in sorted(files):
         if path in assigned:
             target = assigned[path]
-            if target != 'fast' and target not in groups:
+            if target not in groups:
                 missing.append(f'{path}: group {target} has no CI job')
-        elif not re.search(r'python3\s+(?:rating/)?' + re.escape(path) + r'\b', served):
+        elif not re.search(r'^[ \t]*run:[ \t]*python3[ \t]+(?:rating/)?'
+                           + re.escape(path) + r'[ \t]*$', served, re.M):
             missing.append(f'{path}: no CI job')
     return missing
 

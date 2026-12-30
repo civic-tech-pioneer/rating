@@ -47,6 +47,7 @@ elif [ "$GROUP" = all ]; then skip 'documentation checks (missing check-docs.sh)
 step python3 tests/check_proof_coverage.py
 step python3 -m unittest discover -s tests -p test_check_proof_coverage.py
 step python3 -m unittest discover -s tests -p test_ci_proof_policy.py
+step python3 -m unittest discover -s tests -p test_ci_gate_status.py
 step python3 -m unittest discover -s tests -p test_check_groups.py
 step python3 tests/check_identity_literals.py
 if [ -f logic/Cargo.toml ]; then

@@ -69,7 +69,7 @@ class ProofCoverageTest(unittest.TestCase):
             root = Path(directory)
             copy_fixture(root)
             path = root / 'check.sh'
-            path.write_text(path.read_text().replace('|cost-s351)', ')', 1)
+            path.write_text(path.read_text().replace('|cost-s351|', '|', 1)
                             + '\nSTEP_GROUP=cost-s351\n'
                               'step python3 tests/regress_unassigned.py\n')
             self.assertIn('tests/regress_unassigned.py: group cost-s351 has no CI job',
