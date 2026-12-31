@@ -43,6 +43,12 @@ jobs:
           path: attitudes
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: civic-tech-pioneer/attitudes
+          ref: ecc913babd9f26dbe29023e5ac63f54ca7ef3682
+          persist-credentials: false
+          path: attitudes-s648
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           repository: civic-tech-pioneer/agentic-harness
           ref: 1b0843a34f35e7d85a48fede5907d140e78e5060
           persist-credentials: false
@@ -69,14 +75,14 @@ jobs:
           printf '%s\n' '{"local_providers":{"attitudes":"../attitudes-published"}}' > rating-published/.watane-dev.json
           printf '%s\n' '{"local_providers":{"rating":"../..","attitudes":"../../../attitudes-published"}}' > rating-published/tests/consumer/.watane-dev.json
           printf '%s\n' '{"local_providers":{"attitudes":"../attitudes"}}' > rating/.watane-dev.json
-          printf '%s\n' '{"local_providers":{"attitudes":"../../../../../attitudes-published"}}' > attitudes/tests/fixtures/s648/consumer/.watane-dev.json
+          printf '%s\n' '{"local_providers":{"attitudes":"../../../../../attitudes-published"}}' > attitudes-s648/tests/fixtures/s648/consumer/.watane-dev.json
           watane-dev test --dir agentic-harness/mock --json
           watane-dev test --dir attitudes-published --json
           watane-dev test --dir rating-published --json
           watane-dev test --dir rating-published/tests/consumer --json
           watane-dev test --dir attitudes --json
           watane-dev test --dir rating --json
-          watane-dev test --dir attitudes/tests/fixtures/s648/consumer --json
+          watane-dev test --dir attitudes-s648/tests/fixtures/s648/consumer --json
       - name: Build pinned runner
         run: cargo build --manifest-path attitudes/runner/Cargo.toml --locked
       - name: Install browser for the upgraded page
@@ -89,6 +95,7 @@ jobs:
         env:
           S649_RUNNER_ROOT: ${{ github.workspace }}/attitudes
           CURRENT_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes
+          S648_PROBE_ROOT: ${{ github.workspace }}/attitudes-s648
           PUBLISHED_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes-published
           PUBLISHED_RATING_ROOT: ${{ github.workspace }}/rating-published
           AGENT_MOCK_DIR: ${{ github.workspace }}/agentic-harness/mock

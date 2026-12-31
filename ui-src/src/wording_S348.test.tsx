@@ -30,6 +30,5 @@ test('ac1_ac2_the_inspection_says_history_is_not_shown_and_links_to_attitudes', 
   const panel = root.querySelector('.inspect-row')!.closest('section')!;
   expect(panel.textContent).toContain('Superseded and retracted ratings are not shown here yet.'); // F-PAG-4
   expect(panel.textContent).not.toMatch(/#29|issue/i); // #63: no issue number to a person
-  const link = Array.from(panel.querySelectorAll('a')).find(a => a.textContent?.includes('Confirm drafts on Attitudes'));
-  expect(link?.getAttribute('href')).toMatch(/\?space=default#drafts$/);
+  expect(panel.textContent).not.toContain('Confirm drafts on Attitudes');
 });

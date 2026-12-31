@@ -13,7 +13,7 @@ OLD_RATING = Path(os.environ.get('PUBLISHED_RATING_ROOT', ROOT.parent / 'rating-
 OLD_ATTITUDES = Path(os.environ.get('PUBLISHED_ATTITUDES_ROOT', ROOT.parent / 'attitudes-published'))
 NEW_ATTITUDES = Path(os.environ.get('CURRENT_ATTITUDES_ROOT', ROOT.parent / 'attitudes'))
 AGENT = Path(os.environ.get('AGENT_MOCK_DIR', ROOT.parent / 'agentic-harness/mock'))
-PROBE = NEW_ATTITUDES / 'tests/fixtures/s648/consumer'
+PROBE = Path(os.environ.get('S648_PROBE_ROOT', ROOT.parent / 'attitudes-s648')) / 'tests/fixtures/s648/consumer'
 LENS = {'population': 'both', 'basis': 'both'}
 
 
@@ -62,7 +62,7 @@ def check_page_after_upgrade(ready, space, scale, subject, old_dimension, identi
             assert target['name'] in panel.inner_text(), panel.inner_text()
             panel.get_by_role('button', name='8', exact=True).click()
             note = panel.locator('.approval-note')
-            note.get_by_text('Rating cannot state as you', exact=False).wait_for()
+            note.get_by_text('Rating was refused when stating as you', exact=False).wait_for()
             message = note.inner_text()
             assert 'allow Rating to state as you, then rate again' in message, message
             assert 'Chosen rating: 8' in panel.inner_text(), panel.inner_text()

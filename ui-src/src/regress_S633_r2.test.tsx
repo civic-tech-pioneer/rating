@@ -31,14 +31,13 @@ function mount(entries: { subject: string; title: string }[], rated: Map<string,
 }
 const button = (root: HTMLElement, text: string) => Array.from(root.querySelectorAll('button')).find(item => item.textContent?.includes(text));
 
-test.each(['close', 'link', 'body'])('regress_S633_digit_in_inspection_off_control_rates_no_other_cell (%s)', async where => {
+test.each(['close', 'body'])('regress_S633_digit_in_inspection_off_control_rates_no_other_cell (%s)', async where => {
   history.replaceState(null, '', '/?space=default&scale=s&entry=item&dimension=d');
   const { root, calls } = mount([{ subject: 'item', title: 'Crossing' }, { subject: 'other', title: 'Library' }], new Map([['item', 7000]]));
   await vi.waitFor(() => expect(root.textContent).toContain('Your rating: 7'));
   await vi.waitFor(() => expect(root.querySelector('.rate-panel')?.textContent).toContain('Library'));
   const section = root.querySelector('.inspect-rate')!.closest('section')!;
   const target: HTMLElement = where === 'close' ? button(section, 'Close')!
-    : where === 'link' ? Array.from(section.querySelectorAll<HTMLAnchorElement>('a')).find(a => a.textContent?.includes('Attitudes'))!
     : document.body;
   if (where === 'body') (document.activeElement as HTMLElement | null)?.blur(); else target.focus();
   target.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));

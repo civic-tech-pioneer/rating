@@ -69,11 +69,11 @@ test.each(['slider', 'panel keyboard', 'worklist keyboard', 'table cell', 'table
     }
     const inspected = route === 'table cell' || route === 'table keyboard' || route === 'inspected cell';
     if (inspected) {
-      await vi.waitFor(() => expect(root.querySelector('.inspection [role="alert"]')?.textContent).toContain('Rating cannot state as you'));
+      await vi.waitFor(() => expect(root.querySelector('.inspection [role="alert"]')?.textContent).toContain('Rating was refused when stating as you'));
       expect(root.querySelector('.inspection')?.textContent).toContain('price');
       expect(root.querySelector('.inspect-rate .chosen-rating')?.textContent).toContain('4');
     } else {
-      await vi.waitFor(() => expect(root.querySelector('.rate-panel .approval-note')?.textContent).toContain('Rating cannot state as you'));
+      await vi.waitFor(() => expect(root.querySelector('.rate-panel .approval-note')?.textContent).toContain('Rating was refused when stating as you'));
       expect(root.querySelector('.rate-panel')?.textContent).toContain('price');
       expect(root.querySelector('.rate-panel .chosen-rating')?.textContent).toContain('4');
     }
@@ -98,5 +98,5 @@ test('a later queued refusal leaves its own number on its own cell', async () =>
   await vi.waitFor(() => expect(attempts()).toBe(2));
   await vi.waitFor(() => expect(root.querySelector('.rate-panel .chosen-rating')?.textContent).toContain('5'));
   expect(root.querySelector('.rate-panel')?.textContent).toContain('urgency');
-  expect(root.querySelector('.rate-panel .approval-note')?.textContent).toContain('Rating cannot state as you');
+  expect(root.querySelector('.rate-panel .approval-note')?.textContent).toContain('Rating was refused when stating as you');
 });

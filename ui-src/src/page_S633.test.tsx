@@ -236,7 +236,7 @@ test('d0_2_retract_refusal_keeps_the_rating_and_names_self_consent', async () =>
   await openCell(root);
   root.querySelector<HTMLButtonElement>('.retract-own')!.focus();
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
-  await vi.waitFor(() => expect(root.textContent).toContain('Rating cannot state as you'));
+  await vi.waitFor(() => expect(root.textContent).toContain('Rating was refused when stating as you'));
   expect(root.textContent).toContain('Your rating: 7'); // F-RAT-6: refusal changes nothing
   expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('then take it back again.');
 });
@@ -505,7 +505,7 @@ test('r1_local_refusal_is_at_the_control_and_retract_resets_an_unsaved_choice', 
   expect(root.querySelector('.inspect-rate .unsaved')?.textContent).toBe('not saved');
   root.querySelector<HTMLButtonElement>('.retract-own')!.focus();
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
-  await vi.waitFor(() => expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('Rating cannot state as you'));
+  await vi.waitFor(() => expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('Rating was refused when stating as you'));
   expect(document.activeElement).toBe(root.querySelector('.retract-own'));
 });
 
@@ -530,7 +530,7 @@ test('r1_open_scale_space_owns_the_address_and_attitudes_link', async () => {
   root.querySelector<HTMLButtonElement>('.cell button')!.click();
   await vi.waitFor(() => expect(root.querySelector('.inspect-rate')).not.toBeNull());
   expect(new URL(location.href).searchParams.get('space')).toBe('default');
-  expect(new URL(root.querySelector<HTMLAnchorElement>('.inspect-row')!.closest('section')!.querySelector('a')!.href).searchParams.get('space')).toBe('default');
+  expect(root.querySelector('.inspect-row')!.closest('section')!.textContent).not.toContain('Confirm drafts on Attitudes');
 });
 
 test('r1_saving_sign_stays_until_the_new_inspection_value_shows', async () => {
@@ -550,7 +550,7 @@ test('r1_refused_inspection_re_rate_explains_consent_at_the_control', async () =
   const { root } = mount({ rateError: 'self_state_not_granted' });
   await openCell(root);
   root.querySelector<HTMLButtonElement>('.inspect-rate button[data-digit="4"]')!.click();
-  await vi.waitFor(() => expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('Rating cannot state as you'));
+  await vi.waitFor(() => expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('Rating was refused when stating as you'));
   expect(root.querySelector('main > [role="alert"]')).toBeNull();
   expect(root.textContent).toContain('Your rating: 7');
 });

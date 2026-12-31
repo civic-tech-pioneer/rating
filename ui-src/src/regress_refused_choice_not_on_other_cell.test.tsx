@@ -73,3 +73,17 @@ test('several refused cells followed by another pick have no inherited choice or
   expect(page.root.querySelector('.rate-panel input[type="range"]')?.getAttribute('value')).not.toBe('6');
   expect(page.digit(6).getAttribute('aria-pressed')).toBe('false');
 });
+
+test('dismissing another dimension of the same entry keeps the active cell choice', async () => {
+  const page = await setup(['self_state_not_granted']);
+  await page.pick('price');
+  page.digit(4).click();
+  await vi.waitFor(() => expect(page.chosen()).toContain('4'));
+  await page.pick('urgency');
+  page.digit(6).click();
+  await vi.waitFor(() => expect(page.chosen()).toContain('6'));
+  await vi.waitFor(() => expect(page.root.querySelector('.rating-refusals button')).not.toBeNull());
+  page.root.querySelector<HTMLButtonElement>('.rating-refusals button')!.click();
+  expect(page.chosen()).toContain('6');
+  expect(page.digit(6).getAttribute('aria-pressed')).toBe('true');
+});

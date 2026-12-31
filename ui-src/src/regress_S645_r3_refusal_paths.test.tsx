@@ -64,7 +64,7 @@ test.each([false, true])('r3 refused panel digit stays after another matrix digi
   releaseWrite();
   await vi.waitFor(() => expect(saved.get('item1')).toBe(5000));
   await vi.waitFor(() => expect(messages(root)).toHaveLength(1));
-  expect(messages(root)[0].textContent).toContain('Entry 0: That entry is no longer on this scale.');
+  expect(messages(root)[0].textContent).toContain('Entry 0 · Impact: That entry is no longer on this scale.');
   expect(messages(root)[0].textContent).not.toContain('item0');
   await new Promise(resolve => setTimeout(resolve, 30));
   expect(messages(root)).toHaveLength(1);
@@ -81,7 +81,7 @@ test.each([false, true])('r3 refused Retract stays on its inspection and then at
   expect(saved.get('item0')).toBe(5000);
   expect(messages(root)).toHaveLength(1);
   root.querySelector<HTMLButtonElement>('.inspection button')!.click(); // Close moves the same notice to page level.
-  await vi.waitFor(() => expect(root.querySelector('.rating-refusals .rating-refusal')?.textContent).toContain('Entry 0:'));
+  await vi.waitFor(() => expect(root.querySelector('.rating-refusals .rating-refusal')?.textContent).toContain('Entry 0 · Impact:'));
   expect(messages(root)).toHaveLength(1);
 });
 
@@ -92,8 +92,8 @@ test.each([false, true])('r3 two refused cells keep two titled lines, held=%s', 
   releaseWrite();
   await vi.waitFor(() => expect(messages(root)).toHaveLength(2));
   expect(messages(root).map(row => row.textContent)).toEqual([
-    expect.stringContaining('Entry 1: That entry is no longer on this scale.'),
-    expect.stringContaining('Entry 2: That entry is no longer on this scale.'),
+    expect.stringContaining('Entry 1 · Impact: That entry is no longer on this scale.'),
+    expect.stringContaining('Entry 2 · Impact: That entry is no longer on this scale.'),
   ]);
 });
 
@@ -102,8 +102,8 @@ test.each([false, true])('r3 missing grant tells the inspected and remaining cel
   await open(root);
   press(root, 'item1', 4); press(root, 'item2', 6);
   releaseWrite();
-  await vi.waitFor(() => expect(root.querySelector('.inspection .rating-refusal')?.textContent).toContain('Entry 2:'));
-  expect(root.querySelector('.rating-refusals .rating-refusal')?.textContent).toContain('Entry 1:');
+  await vi.waitFor(() => expect(root.querySelector('.inspection .rating-refusal')?.textContent).toContain('Entry 2 · Impact:'));
+  expect(root.querySelector('.rating-refusals .rating-refusal')?.textContent).toContain('Entry 1 · Impact:');
   expect(messages(root)).toHaveLength(2);
   expect(messages(root).every(row => row.textContent?.includes('allow Rating to state as you'))).toBe(true);
 });

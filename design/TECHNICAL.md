@@ -631,7 +631,9 @@ cannot erase that refusal, and the inspection shows stored ratings plus the
 save's note when it opens on its own cell. A grant refusal on the active cell
 appears in the rate panel unless that cell's inspection is open. Grant refusals
 in one space share one page-level line and one approval link when several
-cells need the same grant.
+cells need the same grant, except that the active panel cell and the open
+inspection cell each show their own note and link beside their control.
+Only the remaining cells share the page-level line.
 
 Not protected (Event volume): host state can retain an old
 `rating-space-print:<space>` key and a marker that names a withdrawn space.
