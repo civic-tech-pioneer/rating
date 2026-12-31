@@ -66,7 +66,7 @@ test('s628_ac2_self_state_refusal_keeps_the_chosen_number_and_approval_link', as
   await open(root);
   const panel = root.querySelector('.rate-panel')!;
   (Array.from(panel.querySelectorAll('button')).find(button => button.textContent === '7') as HTMLButtonElement).click();
-  await vi.waitFor(() => expect(panel.textContent).toContain('Rating cannot state as you in “default” yet. On the attitudes page, allow Rating to state as you, then rate again.')); // F-AGT-6
+  await vi.waitFor(() => expect(panel.textContent).toContain('Rating was refused when stating as you in “default”. On the attitudes page, allow Rating to state as you, then rate again.')); // F-AGT-6
   expect(panel.querySelector('button[aria-pressed="true"]')?.textContent).toBe('7'); // F-AGT-6: the choice remains ready to retry
   expect(panel.querySelector('a')?.href).toContain('attitudes');
   expect(panel.textContent?.split('allow Rating to state as you').length).toBe(2);

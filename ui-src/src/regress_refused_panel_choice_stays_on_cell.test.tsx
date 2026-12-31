@@ -39,4 +39,5 @@ test('refused worklist pick keeps the chosen number on the picked cell, and a se
   Array.from(root.querySelectorAll<HTMLButtonElement>('.rate-panel .actions button')).find(button => button.textContent === '4')!.click();
   await vi.waitFor(() => expect(saved.size).toBe(1));
   expect(Object.fromEntries(saved)).toEqual({ price: 4000 });
+  await vi.waitFor(() => expect(root.querySelector('.panel-rating-note')?.textContent).toBe('Counts now.'));
 });
