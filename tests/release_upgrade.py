@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlencode, urlparse, parse_qs
 
@@ -21,10 +22,14 @@ def row(ready, slug):
 
 
 def snapshot(space, scale, subject, dimension, identity):
-    kinds = [f'{identity}#{name}' for name in ('rating.frame', 'rating.entry', 'rating.dimension', 'rating.score', 'rating.todo')]
+    kinds = [f'{identity}#{name}' for name in ('rating.frame', 'rating.dim', 'rating.include',
+             'rating.score', 'rating.override', 'rating.todo', 'rating.worklist')]
+    current = served.ok('attitudes', 'api.current', {'space': space, 'kinds': kinds, 'subjects': None})
+    cell_ids = {record['subject'] for record in current if record['kind'] == f'{identity}#rating.score'}
+    assert cell_ids and {f'{identity}#rating.dim', f'{identity}#rating.include'} <= {record['kind'] for record in current}, current
     return {
-        'objects': [served.ok('attitudes', 'api.get', {'id': item}) for item in (scale, subject, dimension)],
-        'current': served.ok('attitudes', 'api.current', {'space': space, 'kinds': kinds, 'subjects': None}),
+        'objects': [served.ok('attitudes', 'api.get', {'id': item}) for item in (scale, subject, dimension, *sorted(cell_ids))],
+        'current': current,
         'history': served.ok('attitudes', 'api.history', {'space': space, 'kinds': kinds, 'subjects': None}),
         'drafts': served.ok('attitudes', 'api.drafts', {'space': space}),
         'access': served.ok('attitudes', 'owner.access', {'space': space}),
@@ -134,6 +139,7 @@ def check(mode, staged, folder):
             served.ok('attitudes', 'owner.enable-role', {'space': space, 'identity': identity,
                 'name': declared['name'], 'enabled': True})
             assert served.ok('rating-consumer', 'api.count-scales', {'space': space}) == 1  # F-API-2: published consumer still calls C2
+            before_events = served.call('rating-consumer', 'api.received', {})
             before = snapshot(space, scale, subject, dimension, identity)
             assert any(r['voice'] == 'self' and r['value'] == 6000 for r in before['inspect']), before['inspect']
             assert any(r['id'] == draft for r in before['drafts']), before['drafts']
@@ -157,6 +163,17 @@ def check(mode, staged, folder):
             assert result == {'err': 'self_state_not_granted'}, result  # F-AGT-6: new direct self path asks separately
             assert snapshot(space, scale, subject, dimension, identity) == before
             check_page_after_upgrade(ready, space, scale, subject, dimension, identity, before)
+            served.ok('attitudes', 'owner.confirm', {'space': space, 'decisions': [
+                {'id': draft, 'action': 'confirm', 'value': [55]}]})
+            assert not any(row['id'] == draft for row in served.ok('attitudes', 'api.drafts', {'space': space}))
+            assert any(row['attitude']['id'] == draft and row['status'] == 'confirmed' for row in
+                       served.ok('attitudes', 'api.history', {'space': space,
+                           'kinds': [f'{identity}#rating.score'], 'subjects': None}))
+            for _ in range(50):
+                if served.call('rating-consumer', 'api.received', {}) > before_events:
+                    break
+                time.sleep(0.1)
+            assert served.call('rating-consumer', 'api.received', {}) > before_events  # F-API-2: old change outlet still receives events
             print(json.dumps({'mode': mode, 'identity': identity, 'kept': True,
                               'one_time': 'allow self-state'}), flush=True)
         finally:

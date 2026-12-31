@@ -238,6 +238,7 @@ test('d0_2_retract_refusal_keeps_the_rating_and_names_self_consent', async () =>
   root.querySelector<HTMLButtonElement>('.retract-own')!.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Rating cannot state as you'));
   expect(root.textContent).toContain('Your rating: 7'); // F-RAT-6: refusal changes nothing
+  expect(root.querySelector('.inspect-rate [role="alert"]')?.textContent).toContain('then take it back again.');
 });
 test('d0_2_shared_inspection_keeps_the_attitudes_link', async () => {
   const { root, calls } = mount({ shared: true });
