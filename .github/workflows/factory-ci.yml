@@ -71,7 +71,7 @@ jobs:
         if: needs.scope.outputs.code != 'false'
         with:
           repository: civic-tech-pioneer/attitudes
-          ref: 45ba0742f7e586480cf87bfd477e82aa612ff247 # attitudes S654 provider; matches rating's vendored C1 WIT
+          ref: ccbbdcf8a6f477039ddf9254bc3983af56562809 # attitudes S654 provider; matches rating's vendored C1 WIT
           persist-credentials: false
           path: attitudes
           fetch-depth: 0

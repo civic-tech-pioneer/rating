@@ -62,8 +62,9 @@ if [ -f logic/Cargo.toml ]; then
 elif [ "$GROUP" = all ]; then skip 'logic checks (no logic/Cargo.toml)'; fi
 if [ -f wit/world.wit ]; then
   # The consumer fixture builds against copies of the WIT; they must match the real ones.
-  # Keep the original consumer on main's C2; the slice must be additive to that WIT.
+  # Keep the original consumer on published C2; the slice must be additive to that WIT.
   step python3 tests/check_wit_additive.py git:a8c3ecf:wit/world.wit wit/world.wit
+  step cmp wit/world.wit tests/consumer/wit/deps/rating/world.wit
   step cmp wit/world.wit tests/consumer-two/wit/deps/rating/world.wit
   step cmp wit/world.wit tests/consumer-network/wit/deps/rating/world.wit
   step cmp tests/consumer-two/wit/world.wit tests/consumer-network/wit/deps/rating-consumer-two/world.wit

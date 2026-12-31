@@ -97,15 +97,15 @@ test.each([false, true])('r3 two refused cells keep two titled lines, held=%s', 
   ]);
 });
 
-test.each([false, true])('r3 missing grant tells both cells once with one approval link, held=%s', async held => {
+test.each([false, true])('r3 missing grant tells the inspected and remaining cells beside their controls, held=%s', async held => {
   const { root, releaseWrite } = mount({ held, refused: { 'api.rate-as:item1': 'self_state_not_granted', 'api.rate-as:item2': 'self_state_not_granted' } });
   await open(root);
   press(root, 'item1', 4); press(root, 'item2', 6);
   releaseWrite();
-  await vi.waitFor(() => expect(messages(root)).toHaveLength(1));
-  await vi.waitFor(() => expect(messages(root)[0].textContent).toContain('Entry 1, Entry 2:'));
-  expect(messages(root)[0].querySelectorAll('a')).toHaveLength(1);
-  expect(messages(root)[0].textContent).toContain('allow Rating to state as you');
+  await vi.waitFor(() => expect(root.querySelector('.inspection .rating-refusal')?.textContent).toContain('Entry 2:'));
+  expect(root.querySelector('.rating-refusals .rating-refusal')?.textContent).toContain('Entry 1:');
+  expect(messages(root)).toHaveLength(2);
+  expect(messages(root).every(row => row.textContent?.includes('allow Rating to state as you'))).toBe(true);
 });
 
 test.each([false, true])('r3 staying on refused cell tells once until dismissed, held=%s', async held => {

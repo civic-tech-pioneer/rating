@@ -80,7 +80,7 @@ test('s645_r1_f_rat_1_refused_cells_return_in_their_original_order', async () =>
   await vi.waitFor(() => expect(root.querySelectorAll('.work-panel button[data-subject]')).toHaveLength(8));
   const offered = Array.from(root.querySelectorAll<HTMLButtonElement>('.work-panel button[data-subject]')).slice(0, 3).map(button => button.dataset.subject);
   expect(offered).toEqual(['item0', 'item1', 'item2']); // F-RAT-1: refusal restores the worklist's original order.
-  expect(root.querySelector('.rate-panel strong')?.textContent).toContain('Entry 0');
+  expect(root.querySelector('.rate-panel strong')?.textContent).toContain('Entry 2'); // The last refused cell keeps the panel.
   releaseRead();
 });
 
