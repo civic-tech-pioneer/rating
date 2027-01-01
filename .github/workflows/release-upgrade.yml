@@ -17,7 +17,7 @@ concurrency:
 jobs:
   published-upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,4 +100,9 @@ jobs:
           PUBLISHED_ATTITUDES_ROOT: ${{ github.workspace }}/attitudes-published
           PUBLISHED_RATING_ROOT: ${{ github.workspace }}/rating-published
           AGENT_MOCK_DIR: ${{ github.workspace }}/agentic-harness/mock
-        run: python3 rating/tests/release_upgrade.py
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            echo "Published upgrade run $attempt of 10"
+            python3 rating/tests/release_upgrade.py
+          done
