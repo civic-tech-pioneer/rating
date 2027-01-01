@@ -4,21 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S655: rating 0.3.1, ready to publish (for dogfood-triage / T13)
-Main line: the second step of the releases that bring the fix for installs from a publisher to people; attitudes 0.2.1 (S654, attitudes#251) goes first, triage 0.2.1 follows. What people have installed is rating 0.3.0 as published on 2026-12-26 at 08:44 UTC, from commit a8c3ecf; everything merged since comes with this version. Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary changes. Small on purpose.
-
-Outcomes:
-1. rating's own package is `mods:rating@0.3.1` everywhere it names itself, and its provider copies in `wit/deps/` are the exact current versions (agent 0.2.0, attitudes 0.2.1), so that `watane-dev publish` accepts it. It can only be installed with an attitudes that has the calls it uses.
-2. A mod built against the 0.3.0 of a8c3ecf still links and runs, unchanged. Compare that interface with today's and list the differences in the PR: anything not purely added goes to the deputy first.
-3. A home written by a8c3ecf together with the attitudes of that day (16a2c0d) opens after both are updated: every object, statement, draft, approval and enabled role a person had reads the same, as `local/rating` and under one publisher key, with the runner's `--home`. What the person must do once after the update is found by this check and named, not guessed.
-4. Nothing else changes: no call, no stored format, no page.
-5. The release text: what is new since a8c3ecf, for a person who has it installed, in plain words and at most ten lines, with what they have to do once; two more lines for makers of mods. In the PR body and `design/LOG.md`.
-
-- Constraints: name test files after what they check, not after the slice; no test asserts a version number that the next release changes. The published check runs in its own job as now; pin the runner and attitudes at S654's commit.
-- Touches: `wit/`, `logic/` where the version is named, `tests/`, `design/`, the pins in `.github/workflows/`.
-- Leaves out: publishing (the human's), the other mods, any other fix.
-
-
 ## Sketched
 
 ## Done
