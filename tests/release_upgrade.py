@@ -41,7 +41,7 @@ def snapshot(space, scale, subject, dimension, identity):
     }
 
 
-def check_page_after_upgrade(ready, space, scale, subject, old_dimension, identity, before):
+def check_page_after_upgrade(ready, space, scale, subject, draft_subject, old_dimension, identity, before):
     """Use the real page for an older approval, then follow its Attitudes link."""
     from playwright.sync_api import sync_playwright
 
@@ -58,8 +58,15 @@ def check_page_after_upgrade(ready, space, scale, subject, old_dimension, identi
             page = browser.new_page(viewport={'width': 1280, 'height': 850})
             page.goto(url + '?' + urlencode({'space': space, 'scale': scale}))
             panel = page.locator('.rate-panel')
+            page.locator(f'.work-panel button[data-subject="{subject}"][data-dimension="{target["id"]}"]').click()
             panel.get_by_role('button', name='8', exact=True).wait_for()
             assert target['name'] in panel.inner_text(), panel.inner_text()
+            page.locator(f'tr[data-subject="{draft_subject}"] button[data-dimension="{target["id"]}"]').click()
+            draft_link = page.locator('.inspection').get_by_role('link', name='Confirm drafts on Attitudes')
+            draft_link.wait_for()
+            draft_address = urlparse(draft_link.get_attribute('href'))
+            assert parse_qs(draft_address.query)['space'] == [space] and draft_address.fragment == 'drafts'
+            page.locator('.inspection').get_by_role('button', name='Close').click()
             panel.get_by_role('button', name='8', exact=True).click()
             note = panel.locator('.approval-note')
             note.get_by_text('Rating was refused when stating as you', exact=False).wait_for()
@@ -107,7 +114,7 @@ def check_page_after_upgrade(ready, space, scale, subject, old_dimension, identi
 def check(mode, staged, folder):
     home = folder / f'{mode}-home'
     old = [staged[name] for name in ('agent', 'old-attitudes', 'old-rating', 'old-consumer')]
-    new = [staged[name] for name in ('agent', 'attitudes', 'rating', 'old-consumer')]
+    new = [staged[name] for name in ('agent', 'attitudes', 'rating', 'old-consumer', 'peer')]
     space = f'release-upgrade-{mode}'
     frame = {'title': 'Kept question', 'purpose': 'Choose work', 'open-entries': True,
              'preset': 'eisenhower', 'archived': False, 'muted': []}
@@ -122,6 +129,7 @@ def check(mode, staged, folder):
             served.grant(space, identity)
             scale = served.ok('rating', 'api.open-scale', {'space': space, 'frame': frame, 'dimensions': []})
             subject = served.ok('rating', 'api.create', {'scale': scale, 'title': 'Kept entry', 'body': '', 'link': None})
+            draft_subject = served.ok('rating', 'api.create', {'scale': scale, 'title': 'Water lawn', 'body': '', 'link': None})
             dimension = served.ok('rating', 'api.get', {'scale': scale})['dimensions'][0]['id']
             # F-API-1: a published rating draft is confirmed into a statement.
             stated_draft = served.ok('rating', 'api.rate', {'scale': scale, 'subject': subject,
@@ -132,6 +140,11 @@ def check(mode, staged, folder):
             draft = served.ok('rating', 'api.rate', {'scale': scale, 'subject': subject,
                 'dimension': dimension, 'value': {'milli': 7000}, 'basis': 'opinion',
                 'draft': True, 'source': 'pending'})
+            other_dimension = next(dim['id'] for dim in served.ok('rating', 'api.get', {'scale': scale})['dimensions']
+                                   if dim['id'] != dimension and not dim['dropped'])
+            page_draft = served.ok('rating', 'api.rate', {'scale': scale, 'subject': draft_subject,
+                'dimension': other_dimension, 'value': {'milli': 2000}, 'basis': 'opinion',
+                'draft': True, 'source': 'rating page'})
             served.ok('rating', 'api.configure-role', {'scale': scale, 'name': 'rater-one',
                 'profile': 'mock-rater-a', 'dimension': dimension, 'judge': False})
             roles = served.ok('attitudes', 'api.roles', {'space': space})
@@ -161,8 +174,44 @@ def check(mode, staged, folder):
                 'dimension': dimension, 'value': {'milli': 8000}, 'basis': 'opinion',
                 'voice': 'self', 'source': 'updated page'})
             assert result == {'err': 'self_state_not_granted'}, result  # F-AGT-6: new direct self path asks separately
+            peer = {'scale': scale, 'subject': subject, 'dimension': other_dimension,
+                    'voice': 'self', 'basis': 'opinion', 'milli': 6000}
+            assert served.call('rating-consumer-two', 'api.try-rate-as', peer) == {
+                'err': 'self_state_not_granted'}  # P3.4: an older approval also blocks a mod speaking as the person
             assert snapshot(space, scale, subject, dimension, identity) == before
-            check_page_after_upgrade(ready, space, scale, subject, dimension, identity, before)
+            check_page_after_upgrade(ready, space, scale, subject, draft_subject, dimension, identity, before)
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                    args=['--no-sandbox', '--host-resolver-rules=MAP *.localhost 127.0.0.1'])
+                try:
+                    page = browser.new_page()
+                    page.goto(row(ready, 'rating')['url'] + '?' + urlencode({'space': space, 'scale': scale}))
+                    page.locator(f'tr[data-subject="{draft_subject}"] button[data-dimension="{other_dimension}"]').click()
+                    page.locator('.inspect-rate button[data-digit="8"]').click()
+                    page.locator('.inspection').get_by_text('Counts now.', exact=True).wait_for()
+                    page.locator('.inspection').get_by_text('Your rating: 8', exact=True).wait_for()
+                finally:
+                    browser.close()
+            # F3.3: confirming an older draft later replaces the newer direct rating.
+            served.ok('attitudes', 'owner.confirm', {'space': space, 'decisions': [
+                {'id': page_draft, 'action': 'confirm', 'value': [50]}]})
+            cell = next(row for row in served.ok('rating', 'api.cells', {'scale': scale,
+                'lens': LENS}) if row['subject'] == draft_subject and row['dimension'] == other_dimension)
+            assert cell['mean'] == 2, cell
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                    args=['--no-sandbox', '--host-resolver-rules=MAP *.localhost 127.0.0.1'])
+                try:
+                    page = browser.new_page()
+                    page.goto(row(ready, 'rating')['url'] + '?' + urlencode({'space': space, 'scale': scale}))
+                    page.locator(f'tr[data-subject="{draft_subject}"] button[data-dimension="{other_dimension}"]').click()
+                    page.locator('.inspection').get_by_text('Your rating: 2', exact=True).wait_for()
+                finally:
+                    browser.close()
+            peer_id = served.ok('rating-consumer-two', 'api.try-rate-as', peer)
+            assert any(row['id'] == peer_id and row['value'] == 6000 for row in served.ok(
+                'rating', 'api.inspect', {'scale': scale, 'subject': subject, 'dimension': other_dimension}))
             served.ok('attitudes', 'owner.confirm', {'space': space, 'decisions': [
                 {'id': draft, 'action': 'confirm', 'value': [55]}]})
             assert not any(row['id'] == draft for row in served.ok('attitudes', 'api.drafts', {'space': space}))
@@ -267,7 +316,8 @@ def main():
             for name, source in (
                 ('agent', AGENT), ('old-attitudes', OLD_ATTITUDES),
                 ('old-rating', OLD_RATING), ('old-consumer', OLD_RATING / 'tests/consumer'),
-                ('attitudes', NEW_ATTITUDES), ('rating', ROOT))
+                ('attitudes', NEW_ATTITUDES), ('rating', ROOT),
+                ('peer', ROOT / 'tests/consumer-two'))
         }
         staged['probe'] = served.stage_mod(PROBE, folder / 'probe')
         check('local', staged, folder)
