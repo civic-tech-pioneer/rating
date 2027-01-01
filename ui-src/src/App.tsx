@@ -1092,6 +1092,7 @@ export default function App() {
   });
   const openInitialAddress = async (fromHistory = false, started?: NavigationFocus) => {
     const navigation = started ?? beginNavigation(fromHistory);
+    const initialChoice = inspectionChoiceVersion;
     const address = new URLSearchParams(window.location.search);
     const id = address.get('scale');
     const subject = address.get('entry');
@@ -1115,16 +1116,16 @@ export default function App() {
       const view = scale();
       if (!view || view.space !== space() || (subject && !view.entries.some(entry => entry.subject === subject)) ||
           (dimension && !view.dimensions.some(dim => dim.id === dimension && !dim.dropped))) throw new Error('bad_link');
-      if (!subject) { setInspection(null); setLinked(null); }
-      if (subject) {
+      if (!subject && inspectionChoiceVersion === initialChoice) { setInspection(null); setLinked(null); }
+      if (subject && inspectionChoiceVersion === initialChoice) {
         setLinked({ subject, dimension });
         if (dimension) {
           const version = navigationVersion;
           const records = await call<History[]>('inspect', { scale: id, subject, dimension });
-          if (version !== navigationVersion) return;
+          if (version !== navigationVersion || inspectionChoiceVersion !== initialChoice) return;
           await fetchAttributions(id, records.filter(row => showScores() || isOwn(row)), version);
           await refreshJudgeAnnotations(id, version);
-          if (version !== navigationVersion) return;
+          if (version !== navigationVersion || inspectionChoiceVersion !== initialChoice) return;
           setInspection({ subject, title: label(subject), dimension, records });
           setInspectionDigit((records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
         } else setInspection(null);
