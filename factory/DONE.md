@@ -251,3 +251,19 @@ Digest: rating's checks take about 7 minutes instead of 20 to 30; every one stil
 ### S649-fix: the served proof failed by chance on main, and the page while its name is not known (#175)
 - Done 2026-12-30 (PR #178, squash d56fe794; builder Codex, reviewer Claude; 2 rounds: r1 1/3, r2 0/1).
 Digest: the proof failed 6 of 36 runs before and 0 of 36 after; on a slow start the page says at once how to give access.
+
+### S655: rating 0.3.1, ready to publish (for dogfood-triage / T13)
+Main line: the second step of the releases that bring the fix for installs from a publisher to people; attitudes 0.2.1 (S654, attitudes#251) goes first, triage 0.2.1 follows. What people have installed is rating 0.3.0 as published on 2026-12-26 at 08:44 UTC, from commit a8c3ecf; everything merged since comes with this version. Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary changes. Small on purpose.
+
+Outcomes:
+1. rating's own package is `mods:rating@0.3.1` everywhere it names itself, and its provider copies in `wit/deps/` are the exact current versions (agent 0.2.0, attitudes 0.2.1), so that `watane-dev publish` accepts it. It can only be installed with an attitudes that has the calls it uses.
+2. A mod built against the 0.3.0 of a8c3ecf still links and runs, unchanged. Compare that interface with today's and list the differences in the PR: anything not purely added goes to the deputy first.
+3. A home written by a8c3ecf together with the attitudes of that day (16a2c0d) opens after both are updated: every object, statement, draft, approval and enabled role a person had reads the same, as `local/rating` and under one publisher key, with the runner's `--home`. What the person must do once after the update is found by this check and named, not guessed.
+4. Nothing else changes: no call, no stored format, no page.
+5. The release text: what is new since a8c3ecf, for a person who has it installed, in plain words and at most ten lines, with what they have to do once; two more lines for makers of mods. In the PR body and `design/LOG.md`.
+
+- Constraints: name test files after what they check, not after the slice; no test asserts a version number that the next release changes. The published check runs in its own job as now; pin the runner and attitudes at S654's commit.
+- Touches: `wit/`, `logic/` where the version is named, `tests/`, `design/`, the pins in `.github/workflows/`.
+- Leaves out: publishing (the human's), the other mods, any other fix.
+- Done 2027-01-01 (PR #183, rebase 1dad15fe; builder Codex, reviewer Claude; 4 rounds: r1 2/10, r2 3/6, r3 3/5, r4 0/4; leftovers #184). Outcome 4 ("no page") gave way: a refused number could land on another cell, the waiting drafts had lost their link, and Enter after a drag saved a 5 nobody chose.
+Digest: rating 0.3.1 is ready to publish; a home of the published 0.3.0 reads the same after the update, and it works when installed from a publisher.
