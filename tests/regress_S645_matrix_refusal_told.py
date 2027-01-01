@@ -30,7 +30,7 @@ def refused_digit(browser, url, width, then):
     refusal.wait_for()
     view.wait_for_timeout(200)  # Past the second inspect reply and successful write.
     assert refusal.count() == 1, (width, then, view.locator('.rating-refusal').all_inner_texts())
-    assert 'Entry 1: ' + REFUSAL in refusal.inner_text(), (width, then, refusal.inner_text())
+    assert 'Entry 1 · Impact: ' + REFUSAL in refusal.inner_text(), (width, then, refusal.inner_text())
     assert 'item1' not in refusal.inner_text()
     view.evaluate('window.scrollTo(0, document.body.scrollHeight)')
     box = refusal.bounding_box()
