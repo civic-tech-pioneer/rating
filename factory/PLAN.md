@@ -4,6 +4,20 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S659: the first click after opening a scale by its link counts (for dogfood-triage / T13)
+Outside the upkeep count: `published-upgrade` is red on `main` (run 53077298399, twice at the same line), and rating 0.3.1 is not published before it is green. Sketched 2027-01-01 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary changes. Small on purpose.
+
+Outcomes:
+1. A person opens a scale by a link (from another mod, a bookmark, a reload) and at once clicks a cell, a worklist item, or presses a key: the page does what they asked, once, when it can. No click is dropped without a word. The likely cause, read and not reproduced (#185): `inspect` in `ui-src/src/App.tsx` gives up silently when `navigationVersion` changes, and the end of the load changes it while the table can already be clicked. Reproduce it first, with a delayed read in a page test, red before the repair; if the cause is another one, say so.
+2. The same holds for each other action that checks `navigationVersion` or a like counter: list them, and say for each whether a click can be lost while a scale opens. A change of scale by the person still cancels what they asked on the old one; nothing of the old scale shows on, or is saved to, the new one (S655: no number on a cell it was not chosen for).
+3. `tests/release_upgrade.py` keeps its steps: no added wait, no second click, no longer timeout. It passes ten times in a row in CI or under the same load; the PR names the numbers before and after.
+4. Nothing else changes: no call, no stored format, no words. The version stays 0.3.1, which is not published yet, and the release text stays true.
+
+- Design: no new look. If the table cannot take a click yet, it must not look as if it can; prefer keeping the click over blocking it.
+- Touches: `ui-src/`, `ui/`, `tests/`.
+- Leaves out: the other leftovers in #184.
+
+
 ## Sketched
 
 ## Done
