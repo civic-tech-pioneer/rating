@@ -106,10 +106,14 @@ test('ac6_inspection_draft_links_carry_the_space_and_the_drafts_view', async () 
     if ((name === 'api.scales' || name === 'api.page-scales')) return { ok: [{ id: 'demo', frame, entries: 1, ratings: 0, splits: 0 }] };
     if (name === 'api.get') return { ok: one };
     if (name === 'api.worklist' && args.taker === 'self') return { ok: [{ subject: 'item0', dimension: 'importance', need: 'rate', reason: '', priority: 1000 }] };
+    if (name === 'api.inspect') return { ok: [{ id: 'a:1', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 6000, source: 'rating page', seq: null }] };
   });
   Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('1 entry'))?.click();
   await vi.waitFor(() => expect(root.textContent).toContain('Matrix and scores'));
   (root.querySelector('.cell button') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(root.querySelector('.inspection')).not.toBeNull());
-  expect(root.querySelector('.inspection')?.textContent).not.toContain('Confirm drafts on Attitudes');
+  const confirm = Array.from(root.querySelectorAll<HTMLAnchorElement>('.inspection a')).find(a => a.textContent === 'Confirm drafts on Attitudes');
+  expect(confirm).toBeDefined();
+  expect(new URL(confirm!.href).search).toBe('?space=rating-demo');
+  expect(new URL(confirm!.href).hash).toBe('#drafts');
 });

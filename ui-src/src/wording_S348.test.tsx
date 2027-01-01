@@ -17,7 +17,7 @@ test('ac1_ac2_the_inspection_says_history_is_not_shown_and_links_to_attitudes', 
       dimensions: [{ id: 'd', name: 'urgency', description: '', low: 'low', high: 'high', direction: 'value', weight: 1000, dropped: false }],
       entries: [{ id: 'e', subject: 'item', title: 'Alpha', body: '', link: null, origin: 'page' }] } };
     if (name === 'api.cells' || name === 'api.scores' || name === 'api.worklist') return { ok: [] };
-    if (name === 'api.inspect') return { ok: [{ id: 'a:1', author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value: 6000, source: 'attitudes page', seq: 1 }] };
+    if (name === 'api.inspect') return { ok: [{ id: 'a:1', author: 'self', voice: 'agent:local/rating', basis: 'opinion', state: 'draft', value: 6000, source: 'rating page', seq: null }] };
     return { err: 'unexpected call' };
   } };
   const root = document.createElement('div'); document.body.append(root);
@@ -30,5 +30,8 @@ test('ac1_ac2_the_inspection_says_history_is_not_shown_and_links_to_attitudes', 
   const panel = root.querySelector('.inspect-row')!.closest('section')!;
   expect(panel.textContent).toContain('Superseded and retracted ratings are not shown here yet.'); // F-PAG-4
   expect(panel.textContent).not.toMatch(/#29|issue/i); // #63: no issue number to a person
-  expect(panel.textContent).not.toContain('Confirm drafts on Attitudes');
+  const link = Array.from(panel.querySelectorAll<HTMLAnchorElement>('a')).find(a => a.textContent === 'Confirm drafts on Attitudes');
+  expect(link).toBeDefined();
+  expect(new URL(link!.href).search).toBe('?space=default');
+  expect(new URL(link!.href).hash).toBe('#drafts');
 });
