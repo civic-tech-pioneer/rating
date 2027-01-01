@@ -82,6 +82,7 @@ jobs:
           watane-dev test --dir rating-published/tests/consumer --json
           watane-dev test --dir attitudes --json
           watane-dev test --dir rating --json
+          watane-dev test --dir rating/tests/consumer-two --json
           watane-dev test --dir attitudes-s648/tests/fixtures/s648/consumer --json
       - name: Build pinned runner
         run: cargo build --manifest-path attitudes/runner/Cargo.toml --locked

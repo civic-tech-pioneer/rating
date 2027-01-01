@@ -6,10 +6,11 @@ For people updating from 0.3.0:
 - If you installed Rating from a publisher, it could not open a scale before. After this update, it can.
 - Update Attitudes first, then Rating; this Rating needs Attitudes 0.2.1 to start.
 - Your existing scales, entries, ratings, proposals, approvals and enabled agent roles stay. In a space approved before updating Attitudes, Rating cannot save a new number or take one back until you choose “Let it state as you” on Attitudes. Rating keeps the number you chose while you stay on that cell, and lists the entries and dimensions it could not save; after allowing it, rate those cells again, or take the rating back again.
-- Your ratings now count at once, without confirming them in Attitudes; in shared spaces they are still proposals.
-- In a space that is not shared, approved mods can add ratings for you or as agents; creators choose which agent assessments count.
+- New ratings now count at once, without confirming them in Attitudes; in shared spaces they are still proposals.
+- Drafts made before this update still wait on Attitudes: confirm or drop them there; confirming one replaces a number you rated since.
+- In a space that is not shared, approved mods can add ratings for you once you allow Rating to state as you, or as agents; creators choose which agent assessments count.
 - You can rate an entry again, and a link from another mod can open its scale and entry. The scale list shows your progress without exposing others’ numbers while scores are hidden.
-- Live updates keep unfinished edits, and rating saves and keyboard movement are steadier.
+- Live updates keep unfinished edits.
 For mod makers:
 - C2 0.3.1 adds identity, private scale progress, immediate ratings, mod judges and attribution calls; published 0.3.0 calls and records remain.
 - Pin Attitudes C1 0.2.1 with Rating 0.3.1. A consumer built for Rating 0.3.0 still links.
