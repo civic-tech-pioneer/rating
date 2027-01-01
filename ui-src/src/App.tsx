@@ -769,6 +769,7 @@ export default function App() {
   const closeInspection = () => {
     const open = inspection();
     chooseOnPage();
+    ++inspectionChoiceVersion;
     setInspection(null); setInspectionNote('');
     if (open) {
       writeAddress(scale()?.id);
@@ -780,16 +781,12 @@ export default function App() {
   let pageChoiceVersion = 0;
   const chooseOnPage = (subject?: string, dimension?: string) => {
     pageChoiceVersion++;
-    const choiceVersion = ++inspectionChoiceVersion;
+    const choiceVersion = subject !== undefined && dimension !== undefined
+      ? ++inspectionChoiceVersion : inspectionChoiceVersion;
     const oldLink = linked();
-    if (oldLink && (oldLink.subject !== subject || oldLink.dimension !== (dimension ?? null))) {
-      setInspection(null);
-      setInspectionNote('');
-    }
     setLinked(null);
     const shown = inspection();
-    const keepCell = shown?.subject === subject && shown?.dimension === dimension;
-    if (scale()) writeAddress(scale()!.id, keepCell ? subject : undefined, keepCell ? dimension : undefined);
+    if (scale() && (oldLink || !shown)) writeAddress(scale()!.id, shown?.subject, shown?.dimension);
     return choiceVersion;
   };
   const queueInspected = (subject: string, dimension: string, digit: number, basis: string) => {
@@ -1145,20 +1142,16 @@ export default function App() {
             const version = navigationVersion;
             const records = await call<History[]>('inspect', { scale: id, subject, dimension });
             if (version !== navigationVersion) return;
+            await fetchAttributions(id, records.filter(row => showScores() || isOwn(row)), version);
+            if (version !== navigationVersion) return;
+            await refreshJudgeAnnotations(id, version);
+            if (version !== navigationVersion) return;
             if (linkWins()) {
-              await fetchAttributions(id, records.filter(row => showScores() || isOwn(row)), version);
-              if (version !== navigationVersion) return;
-              if (linkWins()) {
-                await refreshJudgeAnnotations(id, version);
-                if (version !== navigationVersion) return;
-                if (linkWins()) {
-                  setInspection({ subject, title: label(subject), dimension, records });
-                  setInspectionDigit((records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
-                }
-              }
+              setInspection({ subject, title: label(subject), dimension, records });
+              setInspectionDigit((records.find(row => isOwn(row) && row.value !== null)?.value ?? 5000) / 1000);
             }
-          } else if (linkWins()) setInspection(null);
-          if (linkWins()) queueMicrotask(() => {
+          } else setInspection(null);
+          queueMicrotask(() => {
             if (!linkWins() || navigationVersion !== linkVersion) return;
             const row = rowEls.get(subject);
             const target = dimension ? Array.from(row?.querySelectorAll<HTMLElement>('[data-dimension]') ?? []).find(el => el.dataset.dimension === dimension) : row;
