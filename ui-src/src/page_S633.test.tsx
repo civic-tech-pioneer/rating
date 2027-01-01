@@ -10,7 +10,7 @@ const frame = { title: 'Backlog', purpose: '', 'open-entries': true, preset: nul
 const dimension = { id: 'd', name: 'Impact', description: '', low: 'little', high: 'large', direction: 'value', weight: 1000, dropped: false };
 const entry = { id: 'e', subject: 'item', title: 'Crossing', body: '', link: null, origin: 'page' };
 const rating = (value: number) => ({ id: `a${value}`, author: 'self', voice: 'self', basis: 'opinion', state: 'stated', value, source: 'rating page', seq: value });
-function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; cellsGate?: { enabled: boolean; promise: Promise<void> }; retractError?: string; loseMute?: boolean } = {}) {
+function mount(options: { initial?: number; outside?: boolean; unfinished?: boolean; many?: boolean; secondScale?: boolean; shared?: boolean; targetSpace?: string; draft?: boolean; dropped?: boolean; rateGate?: Promise<void>; rateError?: string; getGate?: Promise<void>; inspectGate?: Promise<void>; getError?: { current?: string }; slowCells?: { enabled: boolean; started: number; inFlight: number; max: number }; cellsGate?: { enabled: boolean; promise: Promise<void> }; retractError?: string; loseMute?: boolean } = {}) {
   let value = options.initial ?? 7000;
   let retracted = false;
   let eventHandler: (event: { type: string; function: string; args: { scale: string } }) => void = () => undefined;
@@ -25,7 +25,7 @@ function mount(options: { initial?: number; outside?: boolean; unfinished?: bool
       if (slow?.enabled) { slow.started++; slow.inFlight++; slow.max = Math.max(slow.max, slow.inFlight); await new Promise(resolve => setTimeout(resolve, 100)); slow.inFlight--; }
       return { ok: [{ subject: 'item', dimension: 'd', count: retracted ? 0 : 1, mean: retracted ? null : value / 1000 + (slow?.enabled ? slow.started / 10 : 0), spread: 0, split: false, divergence: false, ratings: retracted ? [] : [rating(value), ...(options.many ? Array.from({ length: 1025 }, (_, id) => ({ ...rating(2000), id: `agent-${id}` })) : []), ...(options.outside && !frame.muted.includes('agent:local/rating/for:local/triage') ? [{ ...rating(2000), id: 'agent', voice: 'agent:local/rating/for:local/triage', basis: 'opinion' }] : [])], lens: args.lens, 'decided-by': 'people' }] };
     }
-    if (name === 'api.inspect') { await options.inspectGate; return { ok: retracted ? [] : [rating(value)] }; }
+    if (name === 'api.inspect') { await options.inspectGate; return { ok: retracted ? [] : [rating(value), ...(options.draft ? [{ ...rating(2000), id: 'old-draft', state: 'draft', source: 'rating page', seq: null }] : [])] }; }
     if (name === 'api.rate-as') { await options.rateGate; if (options.rateError) return { err: options.rateError }; value = args.value.milli; retracted = false; return { ok: 'new' }; }
     if (name === 'api.retract') { if (options.retractError) return { err: options.retractError }; retracted = true; return { ok: null }; }
     if (name === 'api.attributions') return { ok: options.outside ? [{ id: 'agent', 'stated-by': 'local/rating', 'named-mod': 'local/triage' }] : [] };
@@ -522,7 +522,7 @@ test('r1_successful_retract_resets_a_typed_unsaved_choice', async () => {
 });
 
 test('r1_open_scale_space_owns_the_address_and_attitudes_link', async () => {
-  const { root } = mount();
+  const { root } = mount({ draft: true });
   await openCell(root);
   const field = root.querySelector<HTMLInputElement>('.controls input')!;
   field.value = 'typed-other'; field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -530,7 +530,10 @@ test('r1_open_scale_space_owns_the_address_and_attitudes_link', async () => {
   root.querySelector<HTMLButtonElement>('.cell button')!.click();
   await vi.waitFor(() => expect(root.querySelector('.inspect-rate')).not.toBeNull());
   expect(new URL(location.href).searchParams.get('space')).toBe('default');
-  expect(root.querySelector('.inspect-row')!.closest('section')!.textContent).not.toContain('Confirm drafts on Attitudes');
+  const link = Array.from(root.querySelectorAll<HTMLAnchorElement>('.inspection a')).find(a => a.textContent === 'Confirm drafts on Attitudes');
+  expect(link).toBeDefined();
+  expect(new URL(link!.href).searchParams.get('space')).toBe('default');
+  expect(new URL(link!.href).hash).toBe('#drafts');
 });
 
 test('r1_saving_sign_stays_until_the_new_inspection_value_shows', async () => {
